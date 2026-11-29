@@ -405,10 +405,10 @@ tr.cur td{background:#2b2012}
       </div>
       <div class="card" data-tab="quadra">
         <h2>Quadra aprendida</h2>
-        <p class="note" style="margin-top:0">O app aprende o chão da sua quadra sozinho: como você tem 1,81 m, o seu tamanho na imagem em cada lugar mostra a que distância você está. Quanto mais vídeos, mais exatas ficam as distâncias.</p>
+        <p class="note" style="margin-top:0">O app aprende o chão da sua quadra sozinho: como você tem 1,83 m, o seu tamanho na imagem em cada lugar mostra a que distância você está. Quanto mais vídeos, mais exatas ficam as distâncias.</p>
         <div id="floorSt"></div>
         <h3>Medidas da sua quadra</h3>
-        <p class="note" style="margin-top:0">Medidas tiradas da imagem do seu vídeo de referência (paredes, aro e você com 1,81 m). Se souber as medidas certas, corrija aqui.</p>
+        <p class="note" style="margin-top:0">Medidas tiradas da imagem do seu vídeo de referência (paredes, aro e você com 1,83 m). Se souber as medidas certas, corrija aqui.</p>
         <div class="calin">
           <label>Da cesta até a parede esquerda <input type="number" id="cmL" min="0" max="30" step="0.1" inputmode="decimal"> m</label>
           <label>Da cesta até a parede direita <input type="number" id="cmR" min="0" max="30" step="0.1" inputmode="decimal"> m</label>
@@ -1151,6 +1151,7 @@ function camMeasure() { // chamado quando o aro está achado
   const d = FNORM * proc.width * 0.45 / h.w; if (!(d > 2 && d < 25)) return;
   camAutoD = d; $('cam').value = d.toFixed(1); A.setCam(d); try { syncCam(); } catch (e) {}
 }
+const MYH = () => { const v = +String(store('arremessos-altura') || '').replace(',', '.'); return v > 1.3 && v < 2.3 ? v : 1.83; }; // sua altura (m)
 function RIMH() { try { return CM && CM.H ? CM.H : 3.05; } catch (e) { return 3.05; } }
 const SIDE_DEG = 25; // centro = até 25° para cada lado da linha reta que sai da cesta
 function sideIdx(c) { const a = Math.atan2(c.x, Math.max(0.05, c.y)) * 180 / Math.PI; return a < -SIDE_DEG ? 0 : a > SIDE_DEG ? 2 : 1; }
@@ -1915,7 +1916,7 @@ const SIGT = { sb: 0.12, fa: 0.12, fl: 0.1, eu: 0.08, hk: 0.08, cs: 0.55, pu: 0.
 const SIG = { hardeja01: 'sb,ss,hs,eu,pu', doncilu01: 'sb,fa,hs,pu', curryst01: 'pu,cs', lillada01: 'pu,sb', youngtr01: 'fl,pu,sb', thompkl01: 'cs', allenra02: 'cs', korveky01: 'cs', redicjj01: 'cs', millere01: 'cs', hieldbu01: 'cs', nowitdi01: 'fa,pf', bryanko01: 'fa,sp,jb,pu', jordami01: 'fa,pu,jb', leonaka01: 'fa,pu', derozde01: 'pf,fa,pu,sp', bookede01: 'fa,pu', gilgesh01: 'hs,pu,la', anthoca01: 'jb,fa,pu', piercpa01: 'sb,jb,pu', paulch01: 'pu,hs,fl', parketo01: 'fl,la,sp', brunsja01: 'pf,fl,sp,pu', rosede01: 'fl,la,cr', foxde01: 'la,fl', irvinky01: 'cr,la,sp,fl,pu', iversal01: 'cr,pu,la', crawfja01: 'cr,hs,pu', ginobma01: 'eu,la', antetgi01: 'eu,la,sp', wadedw01: 'eu,la,sp,pf', jokicni01: 'hk,fa,pf', duncati01: 'hk,pf', howardw01: 'hk', jeffeal01: 'hk,pf', onealsh01: 'hk,la,sp', duranke01: 'pu,fa,sb', mcgratr01: 'pu,fa,cr', westbru01: 'la,pu', jamesle01: 'la,sb,fa', embiijo01: 'fa,sp,jb', tatumja01: 'sb,fa,pu', mitchdo01: 'pu,la', butleji01: 'pf,jb,la', lavinza01: 'la,pu', edwaran01: 'pu,la', middlkh01: 'pu,fa', francst01: 'cr,la', davisba01: 'cr,pu', thomais02: 'fl,la,cr', walkeke02: 'sb,cr', willilo02: 'pf,pu,fl' };
 function nbaExtra(M, p, pov) { // critérios além da distância e das zonas
   let d2 = 0; const wt = p[22] || 0;
-  if (wt) d2 += 0.25 * ((21.4 - wt * 0.4536 / (p[2] * 0.0254) ** 2) / 1.8) ** 2; // porte físico (IMC): você tem 1,81 m e 70 kg
+  if (wt) d2 += 0.25 * ((70 / MYH() ** 2 - wt * 0.4536 / (p[2] * 0.0254) ** 2) / 1.8) ** 2; // porte físico (IMC): você tem 70 kg
   if (M.ft != null) d2 += 0.3 * (((M.ft - M.ov) - (p[16] - pov)) / 0.12) ** 2;
   if (M.corner != null) d2 += 0.3 * ((M.corner - p[18]) / 0.12) ** 2;
   if (M.u && M.u.cs != null) { const ast = p[19] * p[10] + p[20] * (1 - p[10]); d2 += 0.4 * ((M.u.cs - ast) / 0.2) ** 2; }
@@ -1927,8 +1928,8 @@ function nbaWhy(M, p) {
   const o = [], pov = [0, 1, 2, 3, 4].reduce((t, i) => t + p[6 + i] * p[11 + i], 0);
   o.push([Math.abs(M.dist - p[5]) / 3, `distância média (você ${ftm(M.dist)}, ele ${ftm(p[5])})`]);
   const zp = [6, 7, 8, 9, 10].map(i => p[i]), a = M.z.indexOf(Math.max(...M.z)), b = zp.indexOf(Math.max(...zp)); o.push([a === b ? 0 : 1, a === b ? `zona preferida: ${ZNAME[a].toLowerCase()}` : `zona preferida (você ${ZNAME[a].toLowerCase()}, ele ${ZNAME[b].toLowerCase()})`]);
-  o.push([Math.abs(181 - p[2] * 2.54) / 8, `altura (você 1,81 m, ele ${htm(p[2])})`]);
-  if (p[22]) { const bm = p[22] * 0.4536 / (p[2] * 0.0254) ** 2; o.push([Math.abs(21.4 - bm) / 1.8, `porte físico (você 70 kg em 1,81 m, ele ${Math.round(p[22] * 0.4536)} kg em ${htm(p[2])})`]); }
+  o.push([Math.abs(MYH() * 100 - p[2] * 2.54) / 8, `altura (você ${String(MYH().toFixed(2)).replace('.', ',')} m, ele ${htm(p[2])})`]);
+  if (p[22]) { const bm = p[22] * 0.4536 / (p[2] * 0.0254) ** 2; o.push([Math.abs(70 / MYH() ** 2 - bm) / 1.8, `porte físico (você 70 kg em ${String(MYH().toFixed(2)).replace('.', ',')} m, ele ${Math.round(p[22] * 0.4536)} kg em ${htm(p[2])})`]); }
   if (M.ft != null) o.push([Math.abs((M.ft - M.ov) - (p[16] - pov)) / 0.12, `lance livre em relação à média (você ${pctS(M.ft)}, ele ${pctS(p[16])})`]);
   if (M.u && M.u.cs != null) { const ast = p[19] * p[10] + p[20] * (1 - p[10]); o.push([Math.abs(M.u.cs - ast) / 0.2, `pega e arremessa sem drible (você ${pctS(M.u.cs)}, ele ${pctS(ast)} das cestas após passe)`]); }
   if (M.corner != null) o.push([Math.abs(M.corner - p[18]) / 0.12, `zona morta (você ${pctS(M.corner)} dos arremessos longos, ele ${pctS(p[18])} das bolas de 3)`]);
@@ -1943,7 +1944,7 @@ function nbaSim(M, p) {
   // onde você é melhor ou pior que a sua média, comparado ao padrão dele
   const pov = [0, 1, 2, 3, 4].reduce((t, i) => t + p[6 + i] * p[11 + i], 0);
   for (let i = 0; i < 5; i++) if (M.n[i] >= 8 && p[6 + i] > 0.04) d2 += 0.4 * (((M.acc[i] - M.ov) - (p[11 + i] - pov)) / 0.08) ** 2;
-  d2 += 0.6 * ((71 - p[2]) / S.ht) ** 2; // você tem 1,81 m
+  d2 += 0.6 * ((MYH() / 0.0254 - p[2]) / S.ht) ** 2; // você tem 1,81 m
   d2 = Math.max(0, d2 + nbaExtra(M, p, pov));
   return Math.round(100 / (1 + d2 / 6));
 }
@@ -2026,9 +2027,9 @@ function renderComp() {
   const top = R[0], row = (k, you, them, note) => `<tr><td>${k}<br><small style="color:var(--mute)">${note}</small></td><td><b>${you}</b></td><td><small>${top.n.split(' ').pop()}: ${them}</small></td></tr>`;
   h += row('Tempo de soltura', nf2(M.tp, 2) + ' s', nf2(top.tp, 2) + ' s', tag(M.tp, 0.5, 0.8, 'rápido', 'médio', 'lento') + ' · NBA em média ~0,55 s');
   h += row('Estilo', M.mo < 0.5 ? '1 tempo' : '2 tempos', top.mo < 0.5 ? '1 tempo' : '2 tempos', M.mo < 0.5 ? 'a bola sobe sem parar' : 'a bola para no alto antes de sair');
-  h += row('Altura da soltura', nf2(M.rr * 1.81, 2) + ' m', nf2(top.rr * 1.81, 2) + ' m*', tag(M.rr, 1.24, 1.33, 'baixa (bolso baixo)', 'média', 'alta, acima da cabeça'));
-  h += row('Salto', Math.round(M.jr * 181) + ' cm', Math.round(top.jr * 181) + ' cm*', tag(M.jr, 0.06, 0.12, 'pequeno', 'médio', 'alto'));
-  h += row('Para trás (fadeaway)', Math.round(M.fd * 181) + ' cm', Math.round(top.fd * 181) + ' cm*', tag(M.fd, 0.05, 0.1, 'reto, equilibrado', 'um pouco', 'bastante'));
+  h += row('Altura da soltura', nf2(M.rr * MYH(), 2) + ' m', nf2(top.rr * MYH(), 2) + ' m*', tag(M.rr, 1.24, 1.33, 'baixa (bolso baixo)', 'média', 'alta, acima da cabeça'));
+  h += row('Salto', Math.round(M.jr * MYH() * 100) + ' cm', Math.round(top.jr * MYH() * 100) + ' cm*', tag(M.jr, 0.06, 0.12, 'pequeno', 'médio', 'alto'));
+  h += row('Para trás (fadeaway)', Math.round(M.fd * MYH() * 100) + ' cm', Math.round(top.fd * MYH() * 100) + ' cm*', tag(M.fd, 0.05, 0.1, 'reto, equilibrado', 'um pouco', 'bastante'));
   if (M.e != null) h += row('Cotovelo na soltura', Math.round(M.e) + '°', '–', M.e >= 160 ? 'braço bem esticado' : 'braço ainda dobrado ao soltar');
   h += '</tbody></table></div>';
   const tips = [];
@@ -2444,7 +2445,7 @@ function fitFloor() { // altura do corpo na imagem = a·(y dos pés − horizont
     const a = sxy / sxx, b = my - a * mx, res = O.map(o => Math.abs(o[2] - (a * o[1] + b))), mad = res.slice().sort((x, y) => x - y)[res.length >> 1] || 1e-3;
     if (it < 2) { const K = O.filter((o, k) => res[k] <= 2.5 * mad + 0.004); if (K.length >= 8) O = K; continue; }
     const ys = O.map(o => o[1]).sort((x, y) => x - y), span = ys[Math.floor(ys.length * 0.9)] - ys[Math.floor(ys.length * 0.1)];
-    const y0 = -b / a, hc = 1.81 / a;
+    const y0 = -b / a, hc = MYH() / a;
     FLOOR.fit = a > 0 && hc > 0.3 && hc < 4 && y0 < ys[0] && span > 0.05 ? { a, b, y0, hc, n: O.length, span } : null;
   }
 }
@@ -3040,10 +3041,10 @@ function pfAttrs(cut) {
   const B = S.filter(x => x.body), m = f => { const v = B.map(f).filter(x => x != null && isFinite(x)); return v.length >= 10 ? medN(v) : null; };
   { const c = B.length >= 20 ? consistency(B.slice(-50)) : null; add('Consistência', c, 50, 85, c == null ? 'precisa de 20 arremessos com o corpo analisado' : `nota ${c} de 100`); }
   { const v = m(x => x.body.tp); add('Soltura rápida', v == null ? null : -v, -1.0, -0.5, v == null ? 'precisa do corpo analisado' : `${v.toFixed(2).replace('.', ',')} s para soltar`); }
-  { const v = m(x => x.body.rr); add('Soltura alta', v, 1.18, 1.32, v == null ? 'precisa do corpo analisado' : `${(v * 1.81).toFixed(2).replace('.', ',')} m do chão`); }
-  { const v = m(x => x.body.jr); add('Salto', v, 0.03, 0.12, v == null ? 'precisa do corpo analisado' : `${Math.round(v * 181)} cm`); }
+  { const v = m(x => x.body.rr); add('Soltura alta', v, 1.18, 1.32, v == null ? 'precisa do corpo analisado' : `${(v * MYH()).toFixed(2).replace('.', ',')} m do chão`); }
+  { const v = m(x => x.body.jr); add('Salto', v, 0.03, 0.12, v == null ? 'precisa do corpo analisado' : `${Math.round(v * MYH() * 100)} cm`); }
   { const v = m(x => x.body.e); add('Braço esticado', v, 145, 172, v == null ? 'precisa do corpo analisado' : `cotovelo ${Math.round(v)}° na soltura`); }
-  { const v = m(x => x.body.fd); add('Equilíbrio', v == null ? null : -v, -0.10, -0.02, v == null ? 'precisa do corpo analisado' : `${Math.round(v * 181)} cm de deslocamento para trás`); }
+  { const v = m(x => x.body.fd); add('Equilíbrio', v == null ? null : -v, -0.10, -0.02, v == null ? 'precisa do corpo analisado' : `${Math.round(v * MYH() * 100)} cm de deslocamento para trás`); }
   // físico
   { const T = H.filter(h => (h.a || 0) >= 30), d = T.map(h => { const L = h.shots || []; const f = L.slice(0, 10), l = L.slice(-10); return 100 * (l.filter(x => x[0]).length - f.filter(x => x[0]).length) / 10; }); add('Resistência', d.length >= 2 ? mean(d) : null, -15, 5, d.length >= 2 ? `fim do treino ${mean(d) >= 0 ? '+' : ''}${Math.round(mean(d))} pontos vs começo` : 'precisa de 2 treinos com 30+ arremessos'); }
   { const r = H.filter(h => h.dur > 120 && h.a).slice(-10).map(h => h.a / (h.dur / 60)); add('Ritmo', r.length ? mean(r) : null, 2, 6, r.length ? `${mean(r).toFixed(1).replace('.', ',')} arremessos por minuto` : 'precisa de treinos com duração'); }
@@ -3161,7 +3162,7 @@ $('pfRep').onclick = async () => { // relatório em imagem
   x.fillStyle = '#1a0c03'; x.font = '800 130px "Barlow Condensed", sans-serif'; x.textAlign = 'center'; x.fillText(String(D.G.ovr ?? '–'), 165, 210); x.font = '800 28px Barlow, sans-serif'; x.fillText('GERAL', 165, 252);
   x.textAlign = 'left'; x.fillStyle = '#f2ece4'; x.font = '800 64px "Barlow Condensed", sans-serif'; x.fillText(D.name, 300, 130);
   x.fillStyle = '#3fd0e0'; x.font = '700 32px Barlow, sans-serif'; x.fillText(D.arch, 300, 180);
-  x.fillStyle = '#b5a798'; x.font = '600 26px Barlow, sans-serif'; x.fillText(D.tags.join(' · ').slice(0, 60), 300, 222); x.fillText(`1,81 m · nível ${D.lv.L + 1}${D.nbaTop ? ' · NBA: ' + D.nbaTop.p[0] + ' (' + D.nbaTop.s + '%)' : ''}`, 300, 262);
+  x.fillStyle = '#b5a798'; x.font = '600 26px Barlow, sans-serif'; x.fillText(D.tags.join(' · ').slice(0, 60), 300, 222); x.fillText(`${String(MYH().toFixed(2)).replace('.', ',')} m · nível ${D.lv.L + 1}${D.nbaTop ? ' · NBA: ' + D.nbaTop.p[0] + ' (' + D.nbaTop.s + '%)' : ''}`, 300, 262);
   // radar
   const img = new Image(), svg = radarSvg(D.radar, D.radar0).replace('<svg ', '<svg xmlns="http://www.w3.org/2000/svg" width="620" height="645" ');
   await new Promise(r => { img.onload = r; img.onerror = r; img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg); });
@@ -3531,8 +3532,11 @@ function bodyMetrics(F, t0) {
   F = F.filter(f => f.lm); if (F.length < 4) return null;
   const P = (f, i) => f.lm[i], vis = (f, i) => f.lm[i].v;
   const ank = f => (P(f, 27).y + P(f, 28).y) / 2;
-  const body = medN(F.map(f => (ank(f) - P(f, 0).y) * 1.07)); if (!body || body < 20) return null; // altura do corpo em pixels (você tem 1,81 m)
-  const cm = px => px / body * 181;
+  const HN = 1.15; // altura total ÷ (nariz até o tornozelo)
+  const body = medN(F.map(f => (ank(f) - P(f, 0).y) * HN)); if (!body || body < 20) return null; // altura do corpo em pixels
+  const HM = MYH(), cm = px => px / body * HM * 100;
+  // ponto mais baixo de cada pé (calcanhar ou ponta): é ele que sai do chão no salto
+  const lowF = f => (Math.max(P(f, 29).y, P(f, 31).y, P(f, 27).y) + Math.max(P(f, 30).y, P(f, 32).y, P(f, 28).y)) / 2;
   const relF = F.filter(f => f.t >= t0 - 0.45 && f.t <= t0 + 0.25); if (!relF.length) return null;
   const top = f => Math.min(P(f, 15).y, P(f, 16).y);
   const R = relF.reduce((b, f) => top(f) < top(b) ? f : b); // quadro da soltura: mãos no ponto mais alto
@@ -3547,30 +3551,34 @@ function bodyMetrics(F, t0) {
   const k = pre.length ? Math.min(...pre.map(knee).filter(v => v != null)) : null;
   // salto: o chão sob os pés é o da decolagem e o da aterrissagem (andar para a frente ou para trás não vira "salto")
   const G = F.filter(f => vis(f, 27) > 0.4 || vis(f, 28) > 0.4);
-  const hpx = (() => { const v = F.filter(f => f.t <= t0 - 0.3 && vis(f, 0) > 0.5).map(f => (ank(f) - P(f, 0).y) * 1.07).sort((a, b) => b - a); return v.length >= 2 ? v[Math.floor(v.length * 0.2)] : body; })(); // você em pé, em pixels
-  const vel = i => (ank(G[i]) - ank(G[i - 1])) / Math.max(0.02, G[i].t - G[i - 1].t) / hpx;
+  const hpx = (() => { const v = F.filter(f => f.t <= t0 - 0.3 && vis(f, 0) > 0.5).map(f => (ank(f) - P(f, 0).y) * HN).sort((a, b) => b - a); return v.length >= 2 ? v[Math.floor(v.length * 0.2)] : body; })(); // você em pé, em pixels
+  const vel = i => (lowF(G[i]) - lowF(G[i - 1])) / Math.max(0.02, G[i].t - G[i - 1].t) / hpx;
   let toI = -1, laI = -1;
   for (let i = 1; i < G.length; i++) if (G[i].t > t0 - 0.7 && G[i].t < t0 + 0.25 && vel(i) < -0.8) { toI = i - 1; break; }
-  if (toI >= 0) { let pk = toI; for (let i = toI; i < G.length && G[i].t < G[toI].t + 0.9; i++) if (ank(G[i]) < ank(G[pk])) pk = i; for (let i = pk + 1; i < G.length; i++) if (ank(G[i]) >= ank(G[toI]) - hpx * 0.03 || (i > pk + 1 && vel(i) < 0.3 && ank(G[i]) > ank(G[pk]) + hpx * 0.05)) { laI = i; break; } }
-  const ground = t => { if (toI < 0) { const pr = G.filter(f => f.t >= t0 - 0.6 && f.t <= t0 - 0.25); return medN((pr.length ? pr : F.slice(0, 3)).map(ank)); } const a = G[toI], b = laI >= 0 ? G[laI] : null; if (!b || t <= a.t) return ank(a); if (t >= b.t) return ank(b); return ank(a) + (ank(b) - ank(a)) * (t - a.t) / (b.t - a.t); };
+  if (toI >= 0) { let pk = toI; for (let i = toI; i < G.length && G[i].t < G[toI].t + 0.9; i++) if (lowF(G[i]) < lowF(G[pk])) pk = i; for (let i = pk + 1; i < G.length; i++) if (lowF(G[i]) >= lowF(G[toI]) - hpx * 0.03 || (i > pk + 1 && vel(i) < 0.3 && lowF(G[i]) > lowF(G[pk]) + hpx * 0.05)) { laI = i; break; } }
+  const ground = t => { if (toI < 0) { const pr = G.filter(f => f.t >= t0 - 0.6 && f.t <= t0 - 0.25); return medN((pr.length ? pr : F.slice(0, 3)).map(lowF)); } const a = G[toI], b = laI >= 0 ? G[laI] : null; if (!b || t <= a.t) return lowF(a); if (t >= b.t) return lowF(b); return lowF(a) + (lowF(b) - lowF(a)) * (t - a.t) / (b.t - a.t); };
   const base = ground(R.t);
-  let lift = 0; if (toI >= 0) for (let i = toI + 1; i < G.length && (laI < 0 || i < laI); i++) lift = Math.max(lift, ground(G[i].t) - ank(G[i]));
+  let lift = 0; if (toI >= 0) for (let i = toI + 1; i < G.length && (laI < 0 || i < laI); i++) lift = Math.max(lift, ground(G[i].t) - lowF(G[i]));
   // altura pelo tamanho do corpo: em pé, o tornozelo fica numa altura da imagem que depende só da distância (o tamanho do corpo diz a distância);
   // no ar, o corpo tem o mesmo tamanho e o tornozelo sobe. Funciona mesmo andando para a frente ou para trás (com as marcas no chão, fica ainda mais preciso)
-  let jcm = lift / hpx * 181;
+  let jcm = lift / hpx * HM * 100;
   try {
-    const FL = floorNow(), kk0 = (FL.hc - 0.08) / 1.62, Q = F.filter(f => vis(f, 0) > 0.5 && (ank(f) - P(f, 0).y) > 15).map(f => ({ t: f.t, bp: ank(f) - P(f, 0).y, a: ank(f) }));
+    const LT = HM * 0.388, FL = floorNow(), kk0 = (FL.hc - 0.02) / LT, Q = F.filter(f => vis(f, 0) > 0.5 && (ank(f) - P(f, 0).y) > 15).map(f => ({ t: f.t, bp: (P(f, 23).y + P(f, 24).y) / 2 - P(f, 0).y, a: lowF(f) })).filter(q => q.bp > 8); // tamanho pelo tronco (nariz até o quadril): não muda quando o pé estica no salto
     // chão aprendido no próprio arremesso: com os pés no chão, altura do tornozelo na imagem = a + k × tamanho do corpo (vale em qualquer distância)
     const gnd = Q.filter(q => q.t <= t0 - 0.5 || q.t >= t0 + 0.45);
     if (gnd.length >= 4) {
       const mb = gnd.reduce((t, q) => t + q.bp, 0) / gnd.length, spread = Math.max(...gnd.map(q => q.bp)) - Math.min(...gnd.map(q => q.bp));
-      let k = kk0; if (spread > mb * 0.08) { const ma = gnd.reduce((t, q) => t + q.a, 0) / gnd.length; let sxy = 0, sxx = 0; for (const q of gnd) { sxy += (q.bp - mb) * (q.a - ma); sxx += (q.bp - mb) ** 2; } const kf = sxy / sxx; if (kf > 0.3 && kf < 1.5) k = kf; }
-      const a0 = medN(gnd.map(q => q.a - k * q.bp)), lmm = q => ((a0 + k * q.bp) - q.a) * 1.62 / q.bp;
+      let k = kk0; if (spread > mb * 0.08) { const ma = gnd.reduce((t, q) => t + q.a, 0) / gnd.length; let sxy = 0, sxx = 0; for (const q of gnd) { sxy += (q.bp - mb) * (q.a - ma); sxx += (q.bp - mb) ** 2; } const kf = sxy / sxx; if (kf > 0.6 && kf < 4.5) k = kf; }
+      const a0 = medN(gnd.map(q => q.a - k * q.bp)), lmm = q => ((a0 + k * q.bp) - q.a) * LT / q.bp;
       const fl = Q.filter(q => q.t >= t0 - 0.35 && q.t <= t0 + 0.4).map(lmm).sort((x, y) => y - x);
-      if (fl.length >= 3) { const j2 = Math.max(0, fl[1] * 100); jcm = j2; lift = j2 / 181 * hpx; }
+      if (fl.length >= 3) { const j2 = Math.max(0, fl[1] * 100); jcm = j2; lift = j2 / (HM * 100) * hpx; }
     }
   } catch (e) {}
-  const relH = (base - top(R)) / body * 1.81;
+  // soltura: centro da bola quando sai da mão, medido do chão; sem a bola, o punho mais 17 cm (mão e meia bola)
+  const tor = medN(F.filter(f => Math.abs(f.t - R.t) < 0.3 && vis(f, 0) > 0.5).map(f => (P(f, 23).y + P(f, 24).y) / 2 - P(f, 0).y)), pxm = tor && tor > 8 ? tor / (HM * 0.388) : body / HM; let relH = (base - top(R)) / pxm + 0.17;
+  try { const W = A.plPts(R.t - 0.12, R.t + 0.2).filter(g => g.b), wx = P(R, side[2]).x, wy = P(R, side[2]).y;
+    const nb = W.filter(g => Math.hypot(g.b.x - wx, g.b.y - wy) < 0.45 * pxm).sort((a, b) => Math.abs(a.t - R.t) - Math.abs(b.t - R.t))[0];
+    if (nb) { const v = (base - nb.b.y) / pxm; if (v > 1.3 && v < 3.3) relH = v; } } catch (e) {}
   const plant = F.filter(f => f.t <= t0 - 0.3), PL2 = plant.length ? plant : F.slice(0, 3);
   const footOf = f => { const ids = [29, 30, 31, 32].filter(i => f.lm[i] && f.lm[i].v > 0.3), U = ids.length ? ids : [27, 28]; return [U.reduce((t, i) => t + f.lm[i].x, 0) / U.length, U.reduce((t, i) => t + f.lm[i].y, 0) / U.length]; };
   const fp = [medN(PL2.map(f => footOf(f)[0])), medN(PL2.map(f => footOf(f)[1]))];
@@ -3583,7 +3591,7 @@ function bodyMetrics(F, t0) {
   const hipX = f => (P(f, 23).x + P(f, 24).x) / 2, fd = Wf.length ? Math.abs(hipX(R) - hipX(Wf[di])) / body : null;
   const xs = FIG.map(i => P(R, i).x), ys = FIG.map(i => P(R, i).y), x0 = Math.min(...xs), y0 = Math.min(...ys), sc = Math.max(Math.max(...xs) - x0, Math.max(...ys) - y0) || 1;
   const phh = proc.height || 270;
-  return { tp: tp == null ? null : +tp.toFixed(2), pz: +pz.toFixed(2), fd: fd == null ? null : +fd.toFixed(3), rr: +((base - top(R)) / body).toFixed(3), jr: +(lift / hpx).toFixed(3), f: fp[0] != null ? [+(fp[0] / 480).toFixed(4), +(fp[1] / phh).toFixed(4)] : null, o: fp[0] != null && hStand ? [+(fp[0] / 480).toFixed(4), +(fp[1] / phh).toFixed(4), +(hStand / phh).toFixed(4)] : null, h, e: e == null ? null : Math.round(e), k: isFinite(k) ? Math.round(k) : null, j: jcm > 95 ? null : Math.round(jcm), r: +relH.toFixed(2), lm: FIG.map(i => [+((P(R, i).x - x0) / sc).toFixed(2), +((P(R, i).y - y0) / sc).toFixed(2)]) };
+  return { tp: tp == null ? null : +tp.toFixed(2), pz: +pz.toFixed(2), fd: fd == null ? null : +fd.toFixed(3), rr: +(relH / HM).toFixed(3), jr: +(lift / hpx).toFixed(3), f: fp[0] != null ? [+(fp[0] / 480).toFixed(4), +(fp[1] / phh).toFixed(4)] : null, o: fp[0] != null && hStand ? [+(fp[0] / 480).toFixed(4), +(fp[1] / phh).toFixed(4), +(hStand / phh).toFixed(4)] : null, h, e: e == null ? null : Math.round(e), k: isFinite(k) ? Math.round(k) : null, j: jcm > 95 ? null : Math.round(jcm), r: +relH.toFixed(2), lm: FIG.map(i => [+((P(R, i).x - x0) / sc).toFixed(2), +((P(R, i).y - y0) / sc).toFixed(2)]) };
 }
 function showBody(s) {
   const b = s && s.body, box = $('fxBody');
