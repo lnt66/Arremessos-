@@ -2641,14 +2641,20 @@ function detectMarks(img, hp) {
   return { ok: true, H: Hm, Hi, X: [X[0] / W, X[1] / H], rays: rays.length, cross: found.length, err: +err.toFixed(2), rad: R };
 }
 function marksGeo(ft) { // ponto da imagem (0–1) -> chão em metros, com a origem embaixo do aro
-  if (!MARKS || !MARKS.Hi) return null; const p = hApply(MARKS.Hi, ft[0], ft[1]); if (!isFinite(p[0]) || !isFinite(p[1])) return null;
+  if (!MARKS || !MARKS.Hi) return null;
+  if (MARKS.builtin && MARKS.hoop && A && A.hoop && proc.width) { // calibração fixa: o ao vivo pode enquadrar um pouco diferente do vídeo gravado
+    const W = proc.width, H = proc.height || 270, hx = A.hoop.cx / W, hy = A.hoop.y / H, hw = A.hoop.w / W, m = MARKS.hoop;
+    if (Math.abs(hx - m.cx) > m.w * 1.5 || Math.abs(hy - m.y) > m.w * 1.5 * W / H || hw < m.w * 0.75 || hw > m.w * 1.33) return null; // a câmera mudou de lugar: não usa
+    ft = [ft[0] + (m.cx - hx), ft[1] + (m.y - hy)]; // corrige o pequeno deslocamento do enquadramento pelo aro
+  }
+  const p = hApply(MARKS.Hi, ft[0], ft[1]); if (!isFinite(p[0]) || !isFinite(p[1])) return null;
   const dist = Math.hypot(p[0], p[1]); return dist < 20 ? { dx: p[0], dz: p[1], dist, cx: p[0], cy: p[1], mk: 1 } : null;
 }
 function setMarks(r, hoop) {
   const sameHoop = !!(MARKS && MARKS.hoop && hoop && Math.abs(MARKS.hoop.cx * 480 - hoop.cx) < hoop.w * 0.5 && Math.abs(MARKS.hoop.y * (proc.height || 270) - hoop.y) < hoop.w * 0.5);
   if (r && r.ok && MARKS && MARKS.builtin && sameHoop) { try { renderMarks(r); } catch (e) {} return; } // a calibração medida da sua quadra vale mais que a leitura automática
   if (r && r.ok) { try { mkPicture(r); } catch (e) {} MARKS = { H: r.H, Hi: r.Hi, X: r.X, rays: r.rays, cross: r.cross, err: r.err, rad: r.rad, hoop: hoop ? { cx: hoop.cx / 480, y: hoop.y / (proc.height || 270), w: hoop.w / 480 } : null, date: new Date().toISOString() }; store('arremessos-marcas', JSON.stringify(MARKS)); }
-  else if (MARKS && MARKS.hoop && hoop) { const same = Math.abs(MARKS.hoop.cx * 480 - hoop.cx) < hoop.w * 0.5 && Math.abs(MARKS.hoop.y * (proc.height || 270) - hoop.y) < hoop.w * 0.5; if (!same) { MARKS = null; store('arremessos-marcas', 'null'); } } // a câmera mudou: as marcas antigas não valem
+  else if (MARKS && MARKS.hoop && hoop && !MARKS.builtin) { const same = Math.abs(MARKS.hoop.cx * 480 - hoop.cx) < hoop.w * 0.5 && Math.abs(MARKS.hoop.y * (proc.height || 270) - hoop.y) < hoop.w * 0.5; if (!same) { MARKS = null; store('arremessos-marcas', 'null'); } } // a câmera mudou: as marcas antigas não valem
   try { renderMarks(r); } catch (e) {}
 }
 function mkPicture(r) { // foto da quadra com o desenho que a conta encontrou por cima, para você conferir
