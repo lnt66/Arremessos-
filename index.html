@@ -1133,6 +1133,9 @@ const MY_COURT = { "sizeBias": 0.804, "builtin": true, "videos": 0, "shots": 0, 
 let profile = (() => { try { return JSON.parse(localStorage.getItem(PK) || 'null'); } catch (e) { return null; } })() || JSON.parse(JSON.stringify(MY_COURT));
 // a câmera mudou de lugar em 27/11 (10,2 m, de frente): o aro guardado da posição antiga não vale mais, uma vez só
 try { if (localStorage.getItem('arremessos-aro-v2') !== '1') { if (profile && profile.hoop && (!profile.hoopFixed || !profile.updated || profile.updated < '2026-11-27T19:30:00Z')) { profile.hoop = null; profile.hoopFixed = false; localStorage.setItem(PK, JSON.stringify(profile)); } localStorage.setItem('arremessos-aro-v2', '1'); } } catch (e) {}
+// quadra pintada, câmera de frente a ~10 m (vídeo de 29/11): o aro fica aqui na imagem. Sem isso o ao vivo pegava o alto do portão enferrujado como aro
+const MY_HOOP = { cx: 0.5396, y: 0.2333, w: 0.0479, x0: 0.5167, x1: 0.5625, top: 0.2222, bot: 0.2444 };
+try { if (localStorage.getItem('arremessos-aro-v3') !== '1') { profile = profile || JSON.parse(JSON.stringify(MY_COURT)); profile.hoop = { ...MY_HOOP }; profile.hoopFixed = true; profile.updated = new Date().toISOString(); localStorage.setItem(PK, JSON.stringify(profile)); localStorage.removeItem('arremessos-cena'); localStorage.setItem('arremessos-aro-v3', '1'); } } catch (e) {}
 const camSaved = (() => { try { return +localStorage.getItem('arremessos-cam') || 0; } catch (e) { return 0; } })();
 let A = createAnalyzer({ hfov: 68, camDist: camSaved || 7, profile }), stream = null, running = false, live = false, lastBall = null, trail = [], tapMode = false, startT = 0, foundAt = null;
 const store = (k, v) => { try { v === undefined ? 0 : localStorage.setItem(k, v); return localStorage.getItem(k); } catch (e) { return null; } };
@@ -2484,7 +2487,7 @@ function sceneSave(src) { try { store(SCK(), JSON.stringify(sceneThumb(src))); }
 function forgetCourt() { // esquece aro, chão aprendido e marcas desta câmera; o histórico fica
   if (live && facing === 'user') store('arremessos-aro-frontal', 'null');
   else if (profile) { profile.hoop = null; profile.hoopFixed = false; profile.builtin = false; profile.updated = new Date().toISOString(); saveProfile(); }
-  FLOOR = { obs: [], fit: null }; store('arremessos-chao', JSON.stringify(FLOOR)); MARKS = null; store('arremessos-marcas', 'null'); store(SCK(), 'null');
+  FLOOR = { obs: [], fit: null }; store('arremessos-chao', JSON.stringify(FLOOR)); if (!(MARKS && MARKS.builtin)) { MARKS = null; store('arremessos-marcas', 'null'); } store(SCK(), 'null');
   $('camAuto').checked = true; store('arremessos-cam-auto', '1');
   A.setProfile(live ? liveProfile() : profile); A.relearn(); try { renderMarks(); renderLearn(); } catch (e) {}
 }
@@ -2980,7 +2983,7 @@ async function liveStart() {
   await vid.play().catch(() => {});
   try { wakeL = await navigator.wakeLock.request('screen'); } catch (e) { wakeL = null; }
   A.setProfile(liveProfile()); prep(); cur.src = 'Ao vivo'; liveSaid = []; liveEnding = false; calStart(); vid.playbackRate = 1;
-  setTimeout(() => { try { if (!live || !proc.width) return; const sim = sceneSim(proc); if (sim != null && sim < 0.5) { forgetCourt(); calStart(); $('hudL').innerHTML = '<span style="color:var(--cyan)">Câmera em lugar novo: procurando o aro. Se demorar, toque em Marcar aro.</span>'; if ($('spk').checked) say('Câmera em lugar novo. Procurando o aro.', true); } } catch (e) { console.error(e); } }, 1800);
+  setTimeout(() => { try { if (!live || !proc.width) return; const sim = sceneSim(proc); if (sim == null && A.hoop) sceneSave(proc); if (sim != null && sim < 0.5) { forgetCourt(); calStart(); $('hudL').innerHTML = '<span style="color:var(--cyan)">Câmera em lugar novo: procurando o aro. Se demorar, toque em Marcar aro.</span>'; if ($('spk').checked) say('Câmera em lugar novo. Procurando o aro.', true); } } catch (e) { console.error(e); } }, 1800);
   $('bLive').classList.add('on'); $('bLive').textContent = '■ Parar o ao vivo'; $('bStop').hidden = true; $('hud').hidden = false; hudUpdate();
   progHud(); if (PROG) pgSay(`${PROG.p.name}. Vou achar o aro primeiro.`, true);
   status('Ao vivo: procurando o aro…', 'warn'); if ($('spk').checked && !PROG) say(GOAL ? `Série de ${GOAL} arremessos. Pode começar.` : 'Pode começar.', true);
@@ -2998,6 +3001,7 @@ async function liveStart() {
     if (lightSamples.length < 6 && proc.width) { lightSamples.push(pctx.getImageData(0, 0, proc.width, proc.height).data.slice()); if (lightSamples.length === 6) { const nt = setLight(lightSamples); A.setThr(nt ? 55 * Math.pow(GAINV, 0.25) : 55); if (nt) msg('Modo noturno ligado.'); } }
     const now = (performance.now() - startT) / 1000;
     A.finalize(); try { classifyAll(); } catch (e) {}
+    try { setFeet(); applyGeo(); } catch (e) {} // distância pelos pés e pelas marcas do chão já no ao vivo
     const S = A.shots;
     for (const sh of S) {
       if (sh.manual || now - (sh.ta || sh.t + 1.2) < 1.2) continue;
