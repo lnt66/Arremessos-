@@ -104,7 +104,7 @@ h3{font:600 17px/1.2 Barlow,sans-serif;color:var(--mute);margin:14px 0 8px}
 .det table{font-size:14px}.det td,.det th{padding:5px 3px}
 .fx{color:#ffc531;font-size:12px}
 .lr{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.4fr);gap:6px;padding:7px 0;border-bottom:1px solid var(--line);font-size:15px}.lr b{font-weight:600;text-align:right}
-.lr .ok{color:var(--ok)}.lr .wait{color:#ffc531}
+.lr .ok{color:var(--ok)}.lr .bad{color:var(--bad)}.lr .wait{color:#ffc531}
 .doubt{background:#2b2012;border:1px solid #8a6420;border-radius:12px;padding:10px 12px;margin:10px 0}.doubt .btns{margin:8px 0 0}
 .revbox{background:#10262a;border:1px solid #2a5b62;border-radius:12px;padding:12px;margin:10px 0}.revbox #revTxt{font-weight:600}
 .rv{flex:1 1 40%;justify-content:center;min-height:56px;font-size:19px}.rv.ok{background:#173d24;border-color:var(--ok);color:var(--ok)}.rv.no{background:#3d1717;border-color:var(--bad);color:var(--bad)}
@@ -351,6 +351,14 @@ tr.cur td{background:#2b2012}
         <div id="cqTime"></div>
       </div>
       <div class="card" data-tab="tec">
+        <h2>Mecânica do arremesso</h2>
+        <div id="tcMech"><p class="note">Aparece depois de um vídeo analisado com a leitura do corpo ligada.</p></div>
+      </div>
+      <div class="card" data-tab="tec">
+        <h2>Controle de bola e movimentos</h2>
+        <div id="tcHand"><p class="note">Aparece depois de um vídeo analisado.</p></div>
+      </div>
+      <div class="card" data-tab="tec">
         <h2>Consistência do arremesso</h2>
         <div id="tcCons"><p class="note">Aparece depois de alguns arremessos analisados com o reconhecimento do corpo ligado (Ajustes).</p></div>
       </div>
@@ -414,7 +422,7 @@ tr.cur td{background:#2b2012}
         <h2>Temporada</h2>
         <div id="season"><p class="note">Aparece depois do primeiro treino.</p></div>
       </div>
-      <div class="card" data-tab="stats">
+      <div class="card" data-tab="stats tec">
         <h2>Tipos de arremesso e movimentos</h2>
         <div id="mvSt"><p class="note">Aparece depois do primeiro treino.</p></div>
       </div>
@@ -1552,7 +1560,7 @@ function court() {
 
 try { window.__A = () => A; } catch (e) {}
 try { window.__mk = () => ({ mkRefine, mkLastRefine, setMarks, mkCam, headGeo, shotGeo, MARKS, marksGeo, detectMarks, mkLast, DBGM }); } catch (e) {}
-try { window.__mv = () => ({ bodyMetrics, classifyShot, poseMoves, ballMoves, geoK, floorNow, floorGeo, toCourt, proc, cam: () => +$('cam').value || 7, angDeg }); } catch (e) {}
+try { window.__mv = () => ({ poseTrk, poseMore, bodyMetrics, classifyShot, poseMoves, ballMoves, geoK, floorNow, floorGeo, toCourt, proc, cam: () => +$('cam').value || 7, angDeg }); } catch (e) {}
 try { window.__arcs = () => arcsSince(0); window.__cands = () => rimCands(); } catch (e) {}
 try { window.__shots = () => A.shots.map(x => ({ t: x.ta ? (x.t + x.ta) / 2 : x.t, made: x.made, p: x.p, f: x.f, occ: x.occ, dn: x.dNear, body: x.body })); } catch (e) {}
 async function openVid(f) { if (!f) return; if ($('mkAsk').checked) { try { await lineMarker(f); } catch (e) { console.error(e); msg('A marcação das linhas falhou; analisando sem ela.'); } } startFile(f); }
@@ -1890,7 +1898,7 @@ function recDate(m, file) { // dia e hora em que o vídeo foi gravado (não quan
 function snapshotCur() {
   const S = A.shots;
   return { id: cur.id, date: cur.date, src: cur.src, dur: Math.round(cur.dur || (cur.src === 'Ao vivo' && cur.t0 ? (Date.now() - cur.t0) / 1000 : 0)), a: S.length, c: S.filter(s => s.made).length, fix: S.filter(s => s.fixed).length, cam: +$('cam').value || 7,
-    shots: S.map(s => [s.made ? 1 : 0, s.geo ? +s.geo.dist.toFixed(2) : null, s.geo ? +s.geo.dx.toFixed(2) : null, s.geo ? +s.geo.dz.toFixed(2) : null, +(+s.t || 0).toFixed(1), s.fixed ? 1 : 0, s.manual ? 1 : 0, s.f ? [s.f.cross, s.f.xin, s.f.emerge, s.f.slow, s.f.net, s.f.size, s.f.rebound, s.f.dwell, s.f.vx || 0].map(v => +(+v || 0).toFixed(3)) : null, s.p == null ? null : +s.p.toFixed(3), s.rev ? 1 : 0, s.doubt ? 1 : 0, s.body || null, s.geo && s.geo.cx != null ? [+s.geo.cx.toFixed(2), +s.geo.cy.toFixed(2)] : null, s.arc || null, s.mv ? [s.mv.ty || '', (s.mv.fl || []).join(','), s.mv.nd == null ? -1 : s.mv.nd, s.mv.po == null ? -1 : s.mv.po, s.mv.u ? 1 : 0, s.mv.pose || 0] : null]) };
+    shots: S.map(s => [s.made ? 1 : 0, s.geo ? +s.geo.dist.toFixed(2) : null, s.geo ? +s.geo.dx.toFixed(2) : null, s.geo ? +s.geo.dz.toFixed(2) : null, +(+s.t || 0).toFixed(1), s.fixed ? 1 : 0, s.manual ? 1 : 0, s.f ? [s.f.cross, s.f.xin, s.f.emerge, s.f.slow, s.f.net, s.f.size, s.f.rebound, s.f.dwell, s.f.vx || 0].map(v => +(+v || 0).toFixed(3)) : null, s.p == null ? null : +s.p.toFixed(3), s.rev ? 1 : 0, s.doubt ? 1 : 0, s.body || null, s.geo && s.geo.cx != null ? [+s.geo.cx.toFixed(2), +s.geo.cy.toFixed(2)] : null, s.arc || null, s.mv ? [s.mv.ty || '', (s.mv.fl || []).join(','), s.mv.nd == null ? -1 : s.mv.nd, s.mv.po == null ? -1 : s.mv.po, s.mv.u ? 1 : 0, s.mv.pose || 0, s.mv.mk || null] : null]) };
 }
 function saveCur() {
   if (!cur || demo || !A.shots.length) return;
@@ -1907,7 +1915,7 @@ function delSess(id) {
   renderHist(); court();
 }
 let per = 0, openDet = null, mapMode = 'cur';
-const unpack = x => ({ made: !!x[0], geo: x[1] == null ? null : Object.assign({ dist: x[1], dx: x[2], dz: x[3] }, x[12] ? { cx: x[12][0], cy: x[12][1] } : {}), t: x[4] || 0, fixed: !!x[5], manual: !!x[6], fv: x[7] || null, p: x[8], rev: !!x[9], doubt: !!x[10], body: x[11] || null, arc: x[13] || null, mv: x[14] ? { ty: x[14][0] || null, fl: x[14][1] ? x[14][1].split(',') : [], nd: x[14][2] < 0 ? null : x[14][2], po: x[14][3] < 0 ? null : x[14][3], u: !!x[14][4], pose: x[14][5] } : null });
+const unpack = x => ({ made: !!x[0], geo: x[1] == null ? null : Object.assign({ dist: x[1], dx: x[2], dz: x[3] }, x[12] ? { cx: x[12][0], cy: x[12][1] } : {}), t: x[4] || 0, fixed: !!x[5], manual: !!x[6], fv: x[7] || null, p: x[8], rev: !!x[9], doubt: !!x[10], body: x[11] || null, arc: x[13] || null, mv: x[14] ? { ty: x[14][0] || null, fl: x[14][1] ? x[14][1].split(',') : [], nd: x[14][2] < 0 ? null : x[14][2], po: x[14][3] < 0 ? null : x[14][3], u: !!x[14][4], pose: x[14][5], mk: x[14][6] || null } : null });
 const pc = (c, a) => a ? Math.round(100 * c / a) + '%' : '–';
 function zonesHTML(list) {
   const Z = ZN.map(n => ({ n, a: 0, c: 0 }));
@@ -2983,11 +2991,11 @@ function applyGeo() { for (const s of A.shots) { const g = shotGeo(s); if (g) s.
 function shotGeo(s) {
   const b = s.body || {}, fo = (b.f && b.f[1] < 0.995) ? b.f : (!b.f ? s.foot : null); // pé "fora da imagem" (perna cortada) não vale
   const g = fo ? floorGeo(fo) : null; let h = null;
-  try { if (b.nz) h = headGeo(b.nz, MYH() * 0.907); else if (s.head) h = headGeo(s.head, MYH()); } catch (e) {}
+  try { if (b.nz) h = headGeo(b.nz, MYH() * (b.sh ? 0.818 : 0.907)); else if (s.head) h = headGeo(s.head, MYH()); } catch (e) {}
   if (h) { const c = toCourt(h); h = { ...h, cx: c.x, cy: c.y, dist: Math.hypot(c.x, c.y) }; if (h.dist > 14) h = null; }
   // o tamanho do seu tronco na imagem diz a que distância da câmera você está: é o juiz quando o pé e a cabeça discordam
   let c = null; try { c = mkCam(); } catch (e) {}
-  const zb = c && b.tq ? c.f * (MYH() * 0.388) / (b.tq * 480) : null, zOf = q => q && c ? Math.hypot(q.cx - c.pos[0], q.cy - c.pos[1]) : null;
+  const zb = c && b.tq ? c.f * (MYH() * (b.sh ? 0.30 : 0.388)) / (b.tq * 480) : null, zOf = q => q && c ? Math.hypot(q.cx - c.pos[0], q.cy - c.pos[1]) : null;
   const bad = q => q && zb && Math.abs(zOf(q) - zb) > Math.max(1.5, 0.22 * zb);
   if (g && h) { const gap = Math.hypot(g.cx - h.cx, g.cy - h.cy); if (gap <= Math.max(0.5, 0.1 * h.dist)) return g;
     if (zb) return Math.abs(zOf(g) - zb) <= Math.abs(zOf(h) - zb) ? g : h;
@@ -2996,8 +3004,8 @@ function shotGeo(s) {
   if (g && bad(g) && h) return h; return g || h;
 }
 // ---------- movimentos: tipo de arremesso, dribles e fintas (bola + esqueleto) ----------
-const MVT = { parado: 'Parado', jumper: 'Jumper', stepback: 'Step back', fadeaway: 'Fadeaway', sidestep: 'Side step', bandeja: 'Bandeja', floater: 'Floater', gancho: 'Gancho' };
-const MVF = { pull: 'depois do drible', sem: 'sem drible', cross: 'crossover', hid: 'troca de mão escondida (provável entre as pernas ou por trás)', hes: 'hesitação', pf: 'pump fake', jab: 'jab step', spin: 'giro', euro: 'euro step', rev: 'bandeja reversa', fade: 'caindo para trás', run: 'correndo (runner)' };
+const MVT = { parado: 'Parado (set shot)', jumper: 'Jumper', stepback: 'Step back', fadeaway: 'Fadeaway', oneleg: 'Fadeaway de uma perna', turnaround: 'Turnaround', sidestep: 'Side step', bandeja: 'Bandeja', floater: 'Floater', gancho: 'Gancho' };
+const MVF = { pull: 'depois do drible', sem: 'sem drible', cross: 'crossover', hid: 'troca de mão escondida (provável entre as pernas ou por trás)', hes: 'hesitação', pf: 'pump fake', jab: 'jab step', spin: 'giro', euro: 'euro step', rev: 'bandeja reversa', fade: 'caindo para trás', run: 'correndo (runner)', hop: 'jump stop (para nos dois pés)', s12: 'passada 1-2', one: 'sai de um pé só', two: 'sai dos dois pés', lean: 'inclinado para o lado (leaner)', btl: 'entre as pernas', btb: 'por trás das costas', dbl: 'step back duplo' };
 function geoK() {
   const F = floorNow(), h = A.hoop; if (!F || !h || !proc.width) return null;
   const ph = proc.height || 270, cd = +$('cam').value || 7; return { f: h.w * cd / 0.45, ph, cd, y0: F.y0 * ph, hc: F.hc };
@@ -3014,7 +3022,7 @@ function ballMoves(s, K, from) {
   }
   let k = B.length - 1; while (k >= 0 && B[k].t > s.t + 0.15) k--;
   const C = []; if (k >= 0 && B[k].t >= s.t - 1.6) { C.unshift(B[k]); for (let j = k - 1; j >= 0 && C[0].t - B[j].t <= 1.2; j--) C.unshift(B[j]); }
-  const r = { nd: C.length, last: C.length ? +(s.t - C[C.length - 1].t).toFixed(2) : null, cross: 0, hid: 0, hes: 0, pf: 0, seen: H.filter(o => o.t >= s.t - 1.6).length };
+  const r = { nd: C.length, last: C.length ? +(s.t - C[C.length - 1].t).toFixed(2) : null, cross: 0, hid: 0, hes: 0, pf: 0, seen: H.filter(o => o.t >= s.t - 1.6).length, ts: C.map(c => c.t) };
   for (let j = 2; j < C.length; j++) { const a = C[j - 1].X - C[j - 2].X, b = C[j].X - C[j - 1].X; if (Math.abs(a) >= 0.35 && Math.abs(b) >= 0.35 && Math.sign(a) !== Math.sign(b)) r.cross++; }
   for (let j = 1; j < C.length; j++) { const gap = C[j].t - C[j - 1].t, n = H.filter(q => q.t > C[j - 1].t + 0.05 && q.t < C[j].t - 0.05).length; if (gap > 0.3 && n <= 1 && Math.abs(C[j].X - C[j - 1].X) >= 0.4) r.hid++; }
   if (C.length >= 4) { const g = C.slice(1).map((c, j) => c.t - C[j].t), md = g.slice().sort((x, y) => x - y)[g.length >> 1]; for (let j = 0; j < g.length - 1; j++) if (g[j] > md * 1.7 && g[j + 1] < g[j] * 0.7) r.hes++; }
@@ -3028,9 +3036,41 @@ function poseTrk(F) {
   for (const f of F) {
     if (!f.lm) continue; const P = i => f.lm[i], ok = i => f.lm[i] && f.lm[i].v > 0.3;
     const foot = ids => { const U = ids.filter(ok), V = U.length ? U : [ids[0]]; return [V.reduce((t, i) => t + P(i).x, 0) / V.length, Math.max(...V.map(i => P(i).y))]; };
-    out.push({ t: f.t, L: foot([27, 29, 31]), R: foot([28, 30, 32]), hx: (P(23).x + P(24).x) / 2, sl: P(11).x, sr: P(12).x, wl: [P(15).x, P(15).y], wr: [P(16).x, P(16).y], ny: P(0).y, sy: (P(11).y + P(12).y) / 2, ay: (P(27).y + P(28).y) / 2 });
+    out.push({ t: f.t, L: foot([27, 29, 31]), R: foot([28, 30, 32]), hx: (P(23).x + P(24).x) / 2, hy: (P(23).y + P(24).y) / 2, sl: P(11).x, sr: P(12).x, sx: (P(11).x + P(12).x) / 2, wl: [P(15).x, P(15).y], wr: [P(16).x, P(16).y], el: [P(13).x, P(13).y], er: [P(14).x, P(14).y], kl: P(25).y, kr: P(26).y, ny: P(0).y, nv: P(0).v || 0, sy: (P(11).y + P(12).y) / 2, ay: (P(27).y + P(28).y) / 2 });
   }
   return out;
+}
+// mais do esqueleto: saída de um ou dois pés, passada antes do salto, perna levantada, giro de costas, inclinação e a mecânica da soltura
+function poseMore(T, Rf, tr, to, la, body, fg, mid) {
+  const m = {}, gy = k => T.map(o => o[k][1]), Ly = gy('L'), Ry = gy('R');
+  const groundOf = Y => { const v = T.filter(o => o.t <= tr - 0.6).map((o, i) => Y[T.indexOf(o)]); return v.length ? Math.max(...v.slice().sort((a, b) => a - b).slice(Math.floor(v.length * 0.5))) : Math.max(...Y); };
+  const gL = groundOf(Ly), gR = groundOf(Ry), off = (Y, g, i) => Y[i] < g - body * 0.045;
+  // saída: cada pé deixa o chão em que momento
+  if (to != null) { const first = (Y, g) => { for (let i = Math.max(0, to - 8); i < T.length && T[i].t <= tr + 0.2; i++) if (off(Y, g, i) && (i + 1 >= T.length || off(Y, g, i + 1))) return T[i].t; return null; };
+    const a = first(Ly, gL), b = first(Ry, gR); if (a != null && b != null) { m.tf = Math.abs(a - b) <= 0.07 ? 2 : 1; m.tfoot = a < b ? 'R' : 'L'; } else if (a != null || b != null) { m.tf = 1; m.tfoot = a != null ? 'R' : 'L'; } }
+  // passada antes do salto: os pés pousam juntos (jump stop) ou um depois do outro (1-2)
+  if (to != null) { const land = (Y, g) => { const t = []; for (let i = 1; i < to + 1 && i < T.length; i++) if (T[i].t >= T[to].t - 0.7 && off(Y, g, i - 1) && !off(Y, g, i)) t.push(T[i].t); return t; };
+    const a = land(Ly, gL), b = land(Ry, gR), la2 = a.length ? a[a.length - 1] : null, lb = b.length ? b[b.length - 1] : null;
+    if (la2 != null && lb != null) { if (Math.abs(la2 - lb) <= 0.08) m.hop = 1; else if (Math.abs(la2 - lb) <= 0.5) m.s12 = 1; } }
+  // perna levantada no ar (fadeaway de uma perna): na soltura um pé fica bem mais alto que o outro e o joelho dele sobe
+  const iR = T.indexOf(Rf); if (iR >= 0) { const dL = gL - Ly[iR], dR = gR - Ry[iR], kn = Math.min(Rf.kl, Rf.kr); m.leg = Math.abs(dL - dR) > body * 0.13 && kn < Rf.hy + body * 0.12; }
+  // giro de costas (turnaround): antes você estava de frente para a câmera (de costas para a cesta) e solta de costas para a câmera
+  const pre = T.filter(o => o.t >= tr - 1.3 && o.t <= tr - 0.45), atR = T.filter(o => Math.abs(o.t - tr) <= 0.12);
+  if (pre.length >= 3 && atR.length) { const fr = pre.filter(o => o.nv > 0.8).length / pre.length, bk = atR.filter(o => o.nv < 0.5).length / atR.length; m.turn = fr >= 0.6 && bk >= 0.5; }
+  // inclinação do tronco na soltura (leaner)
+  const lean = Math.atan2(Rf.sx - Rf.hx, Rf.hy - Rf.sy) * 180 / Math.PI; m.lean = Math.round(lean);
+  // mecânica
+  let pk = null; if (to != null) { pk = to; for (let i = to; i < T.length && T[i].t < T[to].t + 0.9; i++) if (Math.min(Ly[i], Ry[i]) < Math.min(Ly[pk], Ry[pk])) pk = i; }
+  const mk = {};
+  if (pk != null) mk.ra = +(tr - T[pk].t).toFixed(2); // soltar antes (−) ou depois (+) do ponto mais alto do salto
+  const hiW = o => o.wl[1] < o.wr[1] ? 'l' : 'r', wS = Rf['w' + hiW(Rf)], eS = Rf['e' + hiW(Rf)];
+  mk.ea = Math.round(Math.abs(eS[0] - wS[0]) / body * 100); // cotovelo fora da linha do punho (% da altura)
+  const sw = T.map(o => Math.abs(o.sr - o.sl)), swMax = Math.max(...sw) || 1; mk.sq = Math.round(Math.abs(Rf.sr - Rf.sl) / swMax * 100); // ombros de frente para o aro (100 = totalmente)
+  let ft = 0; for (const o of T.filter(o => o.t > tr && o.t <= tr + 1.2)) { if (Math.min(o.wl[1], o.wr[1]) < o.ny) ft = o.t - tr; else break; } mk.ft = +ft.toFixed(2); // braço lá em cima depois de soltar
+  const lF = la != null ? T[la] : null; if (lF) { const a = fg(mid(lF)), b0 = to != null ? fg(mid(T[to])) : null; if (a && b0) { mk.ldx = +(a.x - b0.x).toFixed(2); mk.ldz = +(a.d - b0.d).toFixed(2); } mk.lw = +(Math.abs(lF.L[0] - lF.R[0]) / Math.max(1, Math.abs(lF.sr - lF.sl))).toFixed(2); } // pousou longe de onde saiu? base no pouso
+  const setF = T.filter(o => o.t >= tr - 0.5 && o.t <= tr); if (setF.length) { const sp = setF.reduce((b, o) => { const y = Math.min(o.wl[1], o.wr[1]); return y > (b.y ?? -1e9) && y < o.ny + body * 0.05 ? { y, o } : b; }, {}); if (sp.o) mk.sp = Math.round((sp.o.ny - sp.y) / body * 100); } // ponto de armação: punho em relação à cabeça
+  m.mk = mk;
+  return m;
 }
 function poseMoves(s, T) {
   if (!T || T.length < 8) return null;
@@ -3067,7 +3107,22 @@ function poseMoves(s, T) {
   m.hook = Math.abs(Rf.sr - Rf.sl) < preSw * 0.55 && Math.abs(wR[0] - Rf.hx) >= body * 0.2;
   // finta: mãos acima da cabeça, descem até a cintura e depois o arremesso de verdade
   const Wp = win(-1.6, -0.45); const up = Wp.findIndex(o => top(o) < o.ny); m.pf = up >= 0 && Wp.slice(up).some(o => Math.max(o.wl[1], o.wr[1]) > o.sy + body * 0.12 && Math.min(o.wl[1], o.wr[1]) > o.sy);
+  try { Object.assign(m, poseMore(T, Rf, tr, to, la, body, fg, mid)); } catch (e) {}
   return m;
+}
+// em qual mão a bola estava em cada drible (bola × punhos do esqueleto); troca na frente, entre as pernas ou por trás
+function dribbleHands(s, T, ts) {
+  if (!T || !ts || ts.length < 1) return null; const ph = proc.height || 270, out = { L: 0, R: 0, x: 0, btl: 0, btb: 0 }; let last = null;
+  const seg = [s.t - 2.5, ...ts]; for (let j = 0; j < ts.length; j++) {
+    const a = j ? ts[j - 1] : ts[j] - 0.6, b = ts[j], B = A.plPts(a + 0.03, b - 0.03).filter(q => q.b); if (!B.length) continue;
+    const top = B.reduce((m, q) => q.b.y < m.b.y ? q : m), o = T.reduce((m, q) => Math.abs(q.t - top.t) < Math.abs(m.t - top.t) ? q : m); if (Math.abs(o.t - top.t) > 0.15) continue;
+    const dl = Math.hypot(o.wl[0] - top.b.x, o.wl[1] - top.b.y), dr = Math.hypot(o.wr[0] - top.b.x, o.wr[1] - top.b.y), hd = dl < dr ? 'L' : 'R';
+    if (Math.min(dl, dr) > 60) continue; out[hd]++;
+    if (last && last !== hd) { out.x++; const Bt = A.plPts(b - 0.12, b + 0.12).filter(q => q.b), fo = T.reduce((m, q) => Math.abs(q.t - b) < Math.abs(m.t - b) ? q : m);
+      const lo = Math.min(fo.L[0], fo.R[0]), hi = Math.max(fo.L[0], fo.R[0]);
+      if (!Bt.length) out.btb++; else if (Bt.some(q => q.b.x > lo && q.b.x < hi && q.b.y > fo.hy)) out.btl++; }
+    last = hd; }
+  return out.L + out.R ? out : null;
 }
 function classifyShot(s, K, from) {
   const dist = s.geo ? s.geo.dist : null, b = K ? ballMoves(s, K, from) : null, p = poseMoves(s, s.trk);
@@ -3075,6 +3130,8 @@ function classifyShot(s, K, from) {
   if (s.layup || (dist != null && dist <= 1.2) || (p && dist != null && dist <= 1.7 && back <= -0.4)) ty = 'bandeja';
   else if (p && dist != null && dist > 1.7 && dist <= 4.2 && back <= -0.4 && s.arc && s.arc.a >= 1.5) ty = 'floater';
   else if (p && p.hook && dist != null && dist <= 4.5) ty = 'gancho';
+  else if (p && p.jumped && p.leg && drift >= -0.1) ty = 'oneleg';
+  else if (p && p.turn) ty = 'turnaround';
   else if (p && back >= 0.45 && (dist == null || dist >= 2.3)) ty = 'stepback';
   else if (p && p.jumped && drift >= 0.3) ty = 'fadeaway';
   else if (p && p.lat != null && Math.abs(p.lat) >= 0.6 && Math.abs(back) < 0.45 && (dist == null || dist >= 2.3)) ty = 'sidestep';
@@ -3083,8 +3140,12 @@ function classifyShot(s, K, from) {
   if (p && ty !== 'bandeja' && drift <= -0.35) fl.push('run');
   if (b && b.seen >= 4) { fl.push(b.nd && b.last <= 1.3 ? 'pull' : 'sem'); if (b.cross) fl.push('cross'); if (b.hid) fl.push('hid'); if (b.hes) fl.push('hes'); }
   if ((b && b.pf) || (p && p.pf)) fl.push('pf');
-  if (p) { if (p.jab) fl.push('jab'); if (p.spin) fl.push('spin'); if (ty === 'bandeja' && p.euro) fl.push('euro'); if (ty === 'bandeja' && p.rev) fl.push('rev'); }
-  return { ty, fl, nd: b && b.seen >= 4 ? b.nd : null, po: b && b.nd ? b.last : null, pose: p ? 1 : 0 };
+  if (p) { if (p.jab) fl.push('jab'); if (p.spin) fl.push('spin'); if (ty === 'bandeja' && p.euro) fl.push('euro'); if (ty === 'bandeja' && p.rev) fl.push('rev');
+    if (p.hop) fl.push('hop'); else if (p.s12) fl.push('s12'); if (p.jumped && p.tf === 1) fl.push('one'); else if (p.jumped && p.tf === 2 && ty === 'bandeja') fl.push('two'); if (p.lean != null && Math.abs(p.lean) >= 15 && ty !== 'bandeja') fl.push('lean'); }
+  let hd = null; try { hd = p && b ? dribbleHands(s, s.trk, b.ts) : null; } catch (e) {}
+  if (hd) { if (hd.btl) fl.push('btl'); if (hd.btb && !fl.includes('hid')) fl.push('btb'); if (hd.x && !fl.includes('cross') && hd.x > hd.btl + hd.btb) fl.push('cross'); }
+  const mk = p && p.mk ? { ...p.mk } : null; if (mk && hd) { mk.hl = hd.L; mk.hr = hd.R; } if (mk && p.lean != null) mk.ln = p.lean;
+  return { ty, fl, nd: b && b.seen >= 4 ? b.nd : null, po: b && b.nd ? b.last : null, pose: p ? 1 : 0, mk };
 }
 function classifyAll() {
   const K = geoK(); let from = -1e9;
@@ -3635,7 +3696,39 @@ function typical(L) { // o arremesso mais "típico" do grupo (mais perto da medi
   let best = null, bd = 1e9; for (const x of L) { if (!x.body || !x.body.lm) continue; let d = 0; for (const m of TM) { const v = m.g(x); if (v != null && med[m.k] != null) d += ((v - med[m.k]) / m.sc) ** 2; } if (d < bd) { bd = d; best = x; } }
   return best;
 }
+// técnica: a mecânica de cada arremesso e o controle de bola, com o que é bom e o que corrigir
+function renderTec2() {
+  const L = hist.slice().sort((a, b) => a.date < b.date ? -1 : 1).flatMap(h => (h.shots || []).map(x => ({ ...unpack(x), date: h.date }))).slice(-80);
+  const av = f => { const v = L.map(f).filter(x => x != null && isFinite(x)); return v.length >= 3 ? { m: v.reduce((t, x) => t + x, 0) / v.length, n: v.length } : null; };
+  const mk = x => x.mv && x.mv.mk, n2 = (v, d = 2) => v.toFixed(d).replace('.', ',');
+  const row = (name, val, verdict, cls) => `<div class="lr"><span>${name}</span><b>${val}<br><small class="${cls || ''}" style="font-weight:600">${verdict}</small></b></div>`;
+  const R = [];
+  { const a = av(x => x.body && x.body.tp); if (a) R.push(row('Tempo de soltura (da mão baixa até soltar)', n2(a.m) + ' s', a.m <= 0.6 ? 'rápido, bom para jogo' : a.m <= 0.8 ? 'normal' : 'lento: o defensor chega', a.m <= 0.8 ? 'ok' : 'bad')); }
+  { const a = av(x => x.body && x.body.pz); if (a) R.push(row('Pausa no alto antes de soltar', n2(a.m) + ' s', a.m < 0.1 ? 'movimento contínuo (um tempo)' : 'dois tempos: para em cima e depois solta', 'ok')); }
+  { const a = av(x => mk(x) && mk(x).ra); if (a) R.push(row('Soltura × topo do salto', (a.m >= 0 ? '+' : '') + n2(a.m) + ' s', a.m < -0.12 ? 'solta ainda subindo (rápido, menos força das pernas)' : a.m <= 0.06 ? 'solta no topo do salto: ideal' : 'solta já caindo: perde força e alcance', a.m > 0.06 ? 'bad' : 'ok')); }
+  { const a = av(x => mk(x) && mk(x).sp); if (a) R.push(row('Ponto de armação (punho × cabeça)', (a.m >= 0 ? '+' : '') + Math.round(a.m) + '%', a.m > 4 ? 'bola acima da testa: difícil de bloquear' : a.m >= -6 ? 'na altura dos olhos' : 'bola baixa: suba mais antes de soltar', a.m < -6 ? 'bad' : 'ok')); }
+  { const a = av(x => x.body && x.body.e); if (a) R.push(row('Cotovelo ao soltar', Math.round(a.m) + '°', a.m >= 155 ? 'braço esticado até o fim: ótimo' : a.m >= 140 ? 'quase esticado' : 'braço ainda dobrado: estique até o fim', a.m < 140 ? 'bad' : 'ok')); }
+  { const a = av(x => mk(x) && mk(x).ea); if (a) R.push(row('Cotovelo alinhado embaixo da bola', Math.round(a.m) + '% fora', a.m <= 7 ? 'alinhado' : a.m <= 13 ? 'um pouco aberto' : 'cotovelo aberto para fora: a bola sai torta', a.m > 13 ? 'bad' : 'ok')); }
+  { const a = av(x => mk(x) && mk(x).sq); if (a) R.push(row('Ombros de frente para o aro', Math.round(a.m) + '%', a.m >= 80 ? 'de frente' : a.m >= 60 ? 'um pouco de lado' : 'bem de lado', a.m < 60 ? 'bad' : 'ok')); }
+  { const a = av(x => mk(x) && mk(x).ft); if (a) R.push(row('Braço lá em cima depois de soltar', n2(a.m) + ' s', a.m >= 0.3 ? 'segura a finalização: ótimo' : a.m >= 0.15 ? 'segura pouco' : 'abaixa o braço logo: segure o punho caído', a.m < 0.15 ? 'bad' : 'ok')); }
+  { const a = av(x => x.body && x.body.k); if (a) R.push(row('Joelho dobrado antes de subir', Math.round(a.m) + '°', a.m <= 115 ? 'carrega bem as pernas' : a.m <= 140 ? 'dobra pouco' : 'quase sem dobrar: falta força das pernas', a.m > 140 ? 'bad' : 'ok')); }
+  { const a = av(x => x.body && x.body.j); if (a) R.push(row('Salto (pés fora do chão)', Math.round(a.m) + ' cm', a.m >= 15 ? 'bom salto' : a.m >= 6 ? 'salto curto' : 'quase parado', 'ok')); }
+  { const a = av(x => mk(x) && mk(x).ldz != null ? Math.hypot(mk(x).ldx, mk(x).ldz) : null); if (a) R.push(row('Pouso × saída (equilíbrio)', n2(a.m) + ' m', a.m <= 0.3 ? 'pousa onde saiu: equilibrado' : a.m <= 0.6 ? 'pousa um pouco deslocado' : 'pousa longe de onde saiu: desequilíbrio', a.m > 0.6 ? 'bad' : 'ok')); }
+  { const a = av(x => mk(x) && mk(x).ln != null ? Math.abs(mk(x).ln) : null); if (a) R.push(row('Tronco inclinado na soltura', Math.round(a.m) + '°', a.m <= 8 ? 'reto' : a.m <= 15 ? 'um pouco inclinado' : 'inclinado: só em arremesso difícil', a.m > 15 ? 'bad' : 'ok')); }
+  $('tcMech').innerHTML = R.length ? R.join('') + `<p class="note">Média dos seus últimos ${L.length} arremessos. Verde = bom; vermelho = o que mais vale corrigir.</p>` : '<p class="note">Aparece depois de um vídeo analisado com a leitura do corpo ligada.</p>';
+  // controle de bola
+  const MV = L.filter(x => x.mv), has = f => MV.filter(x => (x.mv.fl || []).includes(f)).length, pc = (a, b) => b ? Math.round(100 * a / b) + '%' : '–';
+  if (MV.length < 3) { $('tcHand').innerHTML = '<p class="note">Aparece depois de um vídeo analisado.</p>'; return; }
+  const hl = MV.reduce((t, x) => t + ((x.mv.mk && x.mv.mk.hl) || 0), 0), hr = MV.reduce((t, x) => t + ((x.mv.mk && x.mv.mk.hr) || 0), 0), dn = MV.filter(x => x.mv.nd != null), nd = dn.length ? dn.reduce((t, x) => t + x.mv.nd, 0) / dn.length : null;
+  const H = [];
+  H.push(row('Dribles antes de arremessar (média)', nd == null ? '–' : n2(nd, 1), `${pc(has('pull'), MV.length)} depois de driblar · ${pc(has('sem'), MV.length)} sem drible (recebe e arremessa)`));
+  if (hl + hr >= 6) { const pl = hl / (hl + hr); H.push(row('Mão do drible', `D ${Math.round(100 * (1 - pl))}% · E ${Math.round(100 * pl)}%`, pl >= 0.3 ? 'usa bem as duas mãos' : 'quase só a direita: treine a esquerda', pl >= 0.3 ? 'ok' : 'bad')); }
+  const cnt = [['cross', 'Crossover'], ['btl', 'Entre as pernas'], ['btb', 'Por trás das costas'], ['hid', 'Troca escondida'], ['hes', 'Hesitação'], ['pf', 'Finta de arremesso'], ['jab', 'Jab step'], ['spin', 'Giro'], ['euro', 'Euro step'], ['hop', 'Jump stop'], ['s12', 'Passada 1-2'], ['one', 'Sai de um pé'], ['two', 'Sai dos dois pés'], ['lean', 'Leaner'], ['run', 'Runner']].map(([k, n]) => [n, has(k)]).filter(r => r[1]);
+  H.push(`<h3>Quantas vezes você usou</h3><div class="tags">${cnt.length ? cnt.map(r => `<span>${r[0]}: ${r[1]}</span>`).join('') : '<span>nenhum movimento ainda</span>'}</div>`);
+  $('tcHand').innerHTML = H.join('') + '<p class="note">Dribles e fintas vêm da bola; a mão, a passada e a saída do chão vêm da leitura do corpo. Entre as pernas e por trás das costas são prováveis, não certos.</p>';
+}
 function renderTec() {
+  try { renderTec2(); } catch (e) { console.error(e); }
   const all = hist.slice().sort((a, b) => a.date < b.date ? -1 : 1).flatMap(h => (h.shots || []).map(x => ({ ...unpack(x), date: h.date }))).filter(x => x.body);
   if (all.length < 8) { $('tcCons').innerHTML = `<p class="note">Preciso de pelo menos 8 arremessos analisados com o reconhecimento do corpo (agora: ${all.length}). Envie um vídeo de treino com "Analisar o corpo" ligado em Ajustes.</p>`; $('tcCmp').innerHTML = $('tcEvo').innerHTML = $('tcTips').innerHTML = ''; return; }
   // ---- consistência
@@ -3859,7 +3952,7 @@ function bodyMetrics(F, t0) {
   const body = medN(F.map(f => (ank(f) - P(f, 0).y) * HN)); if (!body || body < 20) return null; // altura do corpo em pixels
   const HM = MYH(), cm = px => px / body * HM * 100;
   // ponto mais baixo de cada pé (calcanhar ou ponta): é ele que sai do chão no salto
-  const lowF = f => (Math.max(P(f, 29).y, P(f, 31).y, P(f, 27).y) + Math.max(P(f, 30).y, P(f, 32).y, P(f, 28).y)) / 2;
+  const lowF = f => Math.max(P(f, 29).y, P(f, 31).y, P(f, 27).y, P(f, 30).y, P(f, 32).y, P(f, 28).y); // o pé mais baixo: o salto conta quando os dois saem do chão
   const relF = F.filter(f => f.t >= t0 - 0.45 && f.t <= t0 + 0.25); if (!relF.length) return null;
   const top = f => Math.min(P(f, 15).y, P(f, 16).y);
   const R = relF.reduce((b, f) => top(f) < top(b) ? f : b); // quadro da soltura: mãos no ponto mais alto
@@ -3886,7 +3979,7 @@ function bodyMetrics(F, t0) {
   // no ar, o corpo tem o mesmo tamanho e o tornozelo sobe. Funciona mesmo andando para a frente ou para trás (com as marcas no chão, fica ainda mais preciso)
   let jcm = lift / hpx * HM * 100;
   try {
-    const LT = HM * 0.388, FL = floorNow(), kk0 = (FL.hc - 0.02) / LT, Q = F.filter(f => vis(f, 0) > 0.5 && (ank(f) - P(f, 0).y) > 15).map(f => ({ t: f.t, bp: (P(f, 23).y + P(f, 24).y) / 2 - P(f, 0).y, a: lowF(f) })).filter(q => q.bp > 8); // tamanho pelo tronco (nariz até o quadril): não muda quando o pé estica no salto
+    const LT = HM * 0.30, FL = floorNow(), kk0 = (FL.hc - 0.02) / LT, Q = F.filter(f => vis(f, 11) > 0.5 && vis(f, 12) > 0.5 && (ank(f) - P(f, 0).y) > 15).map(f => ({ t: f.t, bp: (P(f, 23).y + P(f, 24).y) / 2 - (P(f, 11).y + P(f, 12).y) / 2, a: lowF(f) })).filter(q => q.bp > 6); // tamanho pelo tronco (nariz até o quadril): não muda quando o pé estica no salto
     // chão aprendido no próprio arremesso: com os pés no chão, altura do tornozelo na imagem = a + k × tamanho do corpo (vale em qualquer distância)
     const gnd = Q.filter(q => q.t <= t0 - 0.5 || q.t >= t0 + 0.45);
     if (gnd.length >= 4) {
@@ -3898,7 +3991,7 @@ function bodyMetrics(F, t0) {
     }
   } catch (e) {}
   // soltura: centro da bola quando sai da mão, medido do chão; sem a bola, o punho mais 17 cm (mão e meia bola)
-  const tor = medN(F.filter(f => Math.abs(f.t - R.t) < 0.3 && vis(f, 0) > 0.5).map(f => (P(f, 23).y + P(f, 24).y) / 2 - P(f, 0).y)), pxm = tor && tor > 8 ? tor / (HM * 0.388) : body / HM; let relH = (base - top(R)) / pxm + 0.17;
+  const tor = medN(F.filter(f => Math.abs(f.t - R.t) < 0.3 && vis(f, 11) > 0.5).map(f => (P(f, 23).y + P(f, 24).y) / 2 - (P(f, 11).y + P(f, 12).y) / 2)), pxm = tor && tor > 6 ? tor / (HM * 0.30) : body / HM; let relH = (base - top(R)) / pxm + 0.17;
   try { const W = A.plPts(R.t - 0.12, R.t + 0.2).filter(g => g.b), wx = P(R, side[2]).x, wy = P(R, side[2]).y;
     const nb = W.filter(g => Math.hypot(g.b.x - wx, g.b.y - wy) < 0.45 * pxm).sort((a, b) => Math.abs(a.t - R.t) - Math.abs(b.t - R.t))[0];
     if (nb) { const v = (base - nb.b.y) / pxm; if (v > 1.3 && v < 3.3) relH = v; } } catch (e) {}
@@ -3908,7 +4001,7 @@ function bodyMetrics(F, t0) {
   const footOf = f => { const ids = [29, 30, 31, 32].filter(i => f.lm[i] && f.lm[i].v > 0.3), U = ids.length ? ids : [27, 28]; return [U.reduce((t, i) => t + f.lm[i].x, 0) / U.length, U.reduce((t, i) => t + f.lm[i].y, 0) / U.length]; };
   const oneFoot = (f, a, b, c) => [(P(f, a).x + P(f, b).x) / 2, Math.max(P(f, a).y, P(f, b).y, P(f, c).y)]; // calcanhar e ponta de cada pé
   const fL = [medN(PL2.map(f => oneFoot(f, 29, 31, 27)[0])), medN(PL2.map(f => oneFoot(f, 29, 31, 27)[1]))], fR = [medN(PL2.map(f => oneFoot(f, 30, 32, 28)[0])), medN(PL2.map(f => oneFoot(f, 30, 32, 28)[1]))];
-  const fp = [medN(PL2.map(f => footOf(f)[0])), medN(PL2.map(f => footOf(f)[1]))], NZ = PL2.filter(f => vis(f, 0) > 0.5), nz = NZ.length >= 2 ? [medN(NZ.map(f => P(f, 0).x)), medN(NZ.map(f => P(f, 0).y))] : null, tor2 = NZ.length >= 2 ? medN(NZ.map(f => (P(f, 23).y + P(f, 24).y) / 2 - P(f, 0).y)) : null;
+  const fp = [medN(PL2.map(f => footOf(f)[0])), medN(PL2.map(f => footOf(f)[1]))], NZ = PL2.filter(f => vis(f, 11) > 0.5 && vis(f, 12) > 0.5), sh2 = f => [(P(f, 11).x + P(f, 12).x) / 2, (P(f, 11).y + P(f, 12).y) / 2], nz = NZ.length >= 2 ? [medN(NZ.map(f => sh2(f)[0])), medN(NZ.map(f => sh2(f)[1]))] : null, tor2 = NZ.length >= 2 ? medN(NZ.map(f => (P(f, 23).y + P(f, 24).y) / 2 - sh2(f)[1])) : null; // ombros: aparecem de frente e de costas
   const hs = PL2.filter(f => f.lm[0].v > 0.5).map(f => (footOf(f)[1] - P(f, 0).y) / 0.93).sort((x, y) => x - y), hStand = hs.length >= 2 ? hs[Math.floor(hs.length * 0.8)] : null;
   // mecânica: tempo de soltura (do ponto mais baixo da mão até soltar), pausa no alto (2 tempos), deslocamento para trás
   const Wf = F.filter(f => f.t >= t0 - 1.3 && f.t <= R.t), wi = side[2], si = side[0];
@@ -3918,7 +4011,7 @@ function bodyMetrics(F, t0) {
   const hipX = f => (P(f, 23).x + P(f, 24).x) / 2, fd = Wf.length ? Math.abs(hipX(R) - hipX(Wf[di])) / body : null;
   const xs = FIG.map(i => P(R, i).x), ys = FIG.map(i => P(R, i).y), x0 = Math.min(...xs), y0 = Math.min(...ys), sc = Math.max(Math.max(...xs) - x0, Math.max(...ys) - y0) || 1;
   const phh = proc.height || 270;
-  return { tp: tp == null ? null : +tp.toFixed(2), pz: +pz.toFixed(2), fd: fd == null ? null : +fd.toFixed(3), rr: +(relH / HM).toFixed(3), jr: +(lift / hpx).toFixed(3), f: fp[0] != null ? [+(fp[0] / 480).toFixed(4), +(fp[1] / phh).toFixed(4)] : null, nz: nz ? [+(nz[0] / 480).toFixed(4), +(nz[1] / phh).toFixed(4)] : null, tq: tor2 > 5 ? +(tor2 / 480).toFixed(4) : null, ft2: fL[0] != null && fR[0] != null ? [+(fL[0] / 480).toFixed(4), +(fL[1] / phh).toFixed(4), +(fR[0] / 480).toFixed(4), +(fR[1] / phh).toFixed(4)] : null, o: fp[0] != null && hStand ? [+(fp[0] / 480).toFixed(4), +(fp[1] / phh).toFixed(4), +(hStand / phh).toFixed(4)] : null, h, e: e == null ? null : Math.round(e), k: isFinite(k) ? Math.round(k) : null, j: jcm > 95 ? null : Math.round(jcm), r: +relH.toFixed(2), lm: FIG.map(i => [+((P(R, i).x - x0) / sc).toFixed(2), +((P(R, i).y - y0) / sc).toFixed(2)]) };
+  return { tp: tp == null ? null : +tp.toFixed(2), pz: +pz.toFixed(2), fd: fd == null ? null : +fd.toFixed(3), rr: +(relH / HM).toFixed(3), jr: +(lift / hpx).toFixed(3), f: fp[0] != null ? [+(fp[0] / 480).toFixed(4), +(fp[1] / phh).toFixed(4)] : null, nz: nz ? [+(nz[0] / 480).toFixed(4), +(nz[1] / phh).toFixed(4)] : null, tq: tor2 > 5 ? +(tor2 / 480).toFixed(4) : null, sh: 1, ft2: fL[0] != null && fR[0] != null ? [+(fL[0] / 480).toFixed(4), +(fL[1] / phh).toFixed(4), +(fR[0] / 480).toFixed(4), +(fR[1] / phh).toFixed(4)] : null, o: fp[0] != null && hStand ? [+(fp[0] / 480).toFixed(4), +(fp[1] / phh).toFixed(4), +(hStand / phh).toFixed(4)] : null, h, e: e == null ? null : Math.round(e), k: isFinite(k) ? Math.round(k) : null, j: jcm > 95 ? null : Math.round(jcm), r: +relH.toFixed(2), lm: FIG.map(i => [+((P(R, i).x - x0) / sc).toFixed(2), +((P(R, i).y - y0) / sc).toFixed(2)]) };
 }
 function showBody(s) {
   const b = s && s.body, box = $('fxBody');
