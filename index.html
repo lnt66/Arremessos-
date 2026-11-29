@@ -1485,7 +1485,7 @@ function court() {
   g += `<path d="M50,${Y(0)} L${L1[0]},${L1[1]} L${R1[0]},${R1[1]} Z" fill="#3fd0e0" opacity=".07"/>`; // faixa do centro
   g += `<g fill="none" stroke="#7a6248" stroke-width=".35">`; for (let r = 1; r <= 12; r++) g += `<circle cx="50" cy="${Y(0)}" r="${r * k}" ${r % 2 ? 'stroke-dasharray="1 1.2"' : ''}/>`; g += '</g>';
   if (MARKS) { g += `<g fill="none" stroke="#111" stroke-width=".9" opacity=".85">`; for (const r of (MARKS.rad || [2, 4, 6])) g += `<circle cx="50" cy="${Y(0)}" r="${r * k}"/>`; g += '</g>'; // os círculos pintados na sua quadra
-    g += `<line x1="${X(-LM_FTL / 2) - 0.6}" y1="${Y(LM_FT)}" x2="${X(LM_FTL / 2) + 0.6}" y2="${Y(LM_FT)}" stroke="#fff" stroke-width="1.6" stroke-linecap="round"/>`; } // marca do lance livre
+    g += `<line x1="${X(-LM_FTL / 2)}" y1="${Y(LM_FT)}" x2="${X(LM_FTL / 2)}" y2="${Y(LM_FT)}" stroke="#fff" stroke-width="1.6" stroke-linecap="round"/>`; } // marca do lance livre
   for (let r = 2; r <= 12; r += 2) { const ty = Y(0) + r * k + 3.2; if (ty < 90) g += `<text x="51" y="${ty}" fill="#a8927a" font-size="2.8" font-family="Barlow, system-ui, sans-serif">${r} m</text>`; }
   g += `<line x1="50" y1="${Y(0)}" x2="50" y2="92" stroke="#3fd0e0" stroke-width=".6"/>`; // linha reta do centro
   g += `<line x1="50" y1="${Y(0)}" x2="${L1[0]}" y2="${L1[1]}" stroke="#3fd0e0" stroke-width=".35" stroke-dasharray="1.5 1.2" opacity=".8"/><line x1="50" y1="${Y(0)}" x2="${R1[0]}" y2="${R1[1]}" stroke="#3fd0e0" stroke-width=".35" stroke-dasharray="1.5 1.2" opacity=".8"/>`;
@@ -2828,10 +2828,10 @@ function lmFit(P, R) { // P: { v: [x,y], c: [[x,y]], arcs: [[raio, [[x,y]...]]] 
   return { Hi, H: hInv(Hi), rms, mx, ok: toward && rms < 0.15 };
 }
 let LMK = null;
-const LM_FT = 4.2, LM_FTL = 0.1; // marca branca do lance livre: a ~4,2 m do aro, de frente para a cesta, com uns 10 cm
-// lance livre só vale em cima da marca branca, de frente para a cesta: os pés em volta dela (folga de uns 30 cm pela precisão da medida)
+const LM_FT = 4.2, LM_FTL = 0.6, LM_FTW = 0.1; // linha branca do lance livre: a ~4,2 m do aro, uns 60 cm de comprido e 10 cm de largura (de frente para a cesta)
+// lance livre só vale com os DOIS pés em cima da linha branca (folga de uns 25 cm pela precisão da medida)
 function isFT(s) {
-  const g = s && s.geo; if (!g) return false; const mid = p => p && Math.abs(p.cx) <= 0.35 && Math.abs(p.cy - LM_FT) <= 0.35, foot = p => p && Math.abs(p.cx) <= 0.55 && Math.abs(p.cy - LM_FT) <= 0.45;
+  const g = s && s.geo; if (!g) return false; const TOL = 0.25, on = (p, k) => p && Math.abs(p.cx) <= LM_FTL / 2 + TOL * k && Math.abs(p.cy - LM_FT) <= LM_FTW / 2 + TOL, mid = p => on(p, 0), foot = p => on(p, 0.6);
   const f2 = s.body && s.body.ft2; if (f2 && typeof marksGeo === 'function' && MARKS) { const a = marksGeo([f2[0], f2[1]]), b = marksGeo([f2[2], f2[3]]); if (a && b) return foot(a) && foot(b) && mid({ cx: (a.cx + b.cx) / 2, cy: (a.cy + b.cy) / 2 }); }
   const c = toCourt(g); return mid({ cx: c.x, cy: c.y });
 }
@@ -3634,7 +3634,7 @@ const ST = (sd, d, n) => ({ sd, d, n }), SK = (sd, d, n, cue, need) => ({ sd, d,
 const PROGS = [
   { id: 'volta', name: 'Volta ao mundo', desc: '5 posições ao redor da cesta, 5 arremessos em cada.', mode: 'count', st: [ST(0, 'p', 5), ST(0, 'm', 5), ST(1, 'm', 5), ST(2, 'm', 5), ST(2, 'p', 5)] },
   { id: 'avance', name: 'Avance quando acertar', desc: 'Mesmas 5 posições: só muda de lugar quando fizer a cesta. Recorde = menos arremessos.', mode: 'make', st: [ST(0, 'p', 10), ST(0, 'm', 10), ST(1, 'm', 10), ST(2, 'm', 10), ST(2, 'p', 10)] },
-  { id: 'll', name: 'Lances livres', desc: '10 arremessos em cima da marca branca do lance livre, de frente para a cesta (4,2 m).', mode: 'count', st: [ST(1, 'll', 10)] },
+  { id: 'll', name: 'Lances livres', desc: '10 arremessos com os dois pés em cima da linha branca do lance livre (4,2 m).', mode: 'count', st: [ST(1, 'll', 10)] },
   { id: 'media', name: 'Média distância', desc: '10 arremessos de cada lado e de frente, a 4 metros.', mode: 'count', st: [ST(0, 'm', 10), ST(1, 'm', 10), ST(2, 'm', 10)] },
   { id: 'bandeja', name: 'Bandejas', desc: '10 bandejas, de qualquer lado.', mode: 'count', st: [ST(null, 'b', 10)] },
   { id: 'min', name: '1 minuto', desc: 'Quantas cestas você faz em 60 segundos, de qualquer lugar.', mode: 'time', sec: 60, st: [ST(null, null, 999)] },
