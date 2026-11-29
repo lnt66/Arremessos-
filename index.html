@@ -1475,7 +1475,8 @@ function court() {
   if (viewSess) $('viewTxt').textContent = 'Mostrando o treino de ' + fmtD(viewSess.date);
   // vista de cima, aberta: cesta no alto, linha reta do centro saindo da cesta e os três lados
   const pts = list.filter(s => s.geo).map(s => ({ c: toCourt(s.geo), made: s.made }));
-  const cd = +$('cam').value || 7, fa = angDeg() * Math.PI / 180, cam = { x: cd * Math.sin(fa), y: cd * Math.cos(fa) };
+  let cd = +$('cam').value || 7, fa = angDeg() * Math.PI / 180, cam = { x: cd * Math.sin(fa), y: cd * Math.cos(fa) };
+  try { const mc = mkCam(); if (mc && mc.pos[1] > 2) { cam = { x: mc.pos[0], y: mc.pos[1] }; cd = Math.hypot(cam.x, cam.y); } } catch (e) {} // câmera calculada pelas linhas pintadas
   const mx = Math.max(4, Math.abs(cam.x), ...pts.map(p => Math.abs(p.c.x))) + 0.8, my = Math.max(5, cam.y + 0.8, ...pts.map(p => p.c.y)) + 0.6;
   const k = Math.min(47 / mx, 80 / my), X = m => 50 + m * k, Y = m => 8 + m * k, R = Math.hypot(50, 92) * 1.2;
   const ray = deg => { const a = deg * Math.PI / 180; return [50 + Math.sin(a) * R, Y(0) + Math.cos(a) * R]; };
@@ -1483,6 +1484,8 @@ function court() {
   let g = `<rect x="0" y="0" width="100" height="92" fill="#2a1f15" rx="3"/>`;
   g += `<path d="M50,${Y(0)} L${L1[0]},${L1[1]} L${R1[0]},${R1[1]} Z" fill="#3fd0e0" opacity=".07"/>`; // faixa do centro
   g += `<g fill="none" stroke="#7a6248" stroke-width=".35">`; for (let r = 1; r <= 12; r++) g += `<circle cx="50" cy="${Y(0)}" r="${r * k}" ${r % 2 ? 'stroke-dasharray="1 1.2"' : ''}/>`; g += '</g>';
+  if (MARKS) { g += `<g fill="none" stroke="#111" stroke-width=".9" opacity=".85">`; for (const r of (MARKS.rad || [2, 4, 6])) g += `<circle cx="50" cy="${Y(0)}" r="${r * k}"/>`; g += '</g>'; // os círculos pintados na sua quadra
+    g += `<line x1="${X(-LM_FTL / 2)}" y1="${Y(LM_FT)}" x2="${X(LM_FTL / 2)}" y2="${Y(LM_FT)}" stroke="#fff" stroke-width="1.1"/>`; } // linha do lance livre
   for (let r = 2; r <= 12; r += 2) { const ty = Y(0) + r * k + 3.2; if (ty < 90) g += `<text x="51" y="${ty}" fill="#a8927a" font-size="2.8" font-family="Barlow, system-ui, sans-serif">${r} m</text>`; }
   g += `<line x1="50" y1="${Y(0)}" x2="50" y2="92" stroke="#3fd0e0" stroke-width=".6"/>`; // linha reta do centro
   g += `<line x1="50" y1="${Y(0)}" x2="${L1[0]}" y2="${L1[1]}" stroke="#3fd0e0" stroke-width=".35" stroke-dasharray="1.5 1.2" opacity=".8"/><line x1="50" y1="${Y(0)}" x2="${R1[0]}" y2="${R1[1]}" stroke="#3fd0e0" stroke-width=".35" stroke-dasharray="1.5 1.2" opacity=".8"/>`;
@@ -1934,7 +1937,7 @@ function myStyle(recent) { // seu perfil de arremessos (os 300 mais recentes ou 
   R.mvN = nm;
   R.u = nm >= 25 ? { sb: sh(x => x.mv.ty === 'stepback'), fa: sh(x => x.mv.ty === 'fadeaway' || has(x, 'fade')), fl: sh(x => x.mv.ty === 'floater'), eu: sh(x => has(x, 'euro')), hk: sh(x => x.mv.ty === 'gancho'), la: sh(x => x.mv.ty === 'bandeja'), pu: nb.length >= 15 ? nb.filter(x => has(x, 'pull')).length / nb.length : 0, cs: nb.length >= 15 ? nb.filter(x => has(x, 'sem')).length / nb.length : null, cr: sh(x => has(x, 'cross')), pf: sh(x => has(x, 'pf')), jb: sh(x => has(x, 'jab')), sp: sh(x => has(x, 'spin')), hs: sh(x => has(x, 'hes')), ss: sh(x => x.mv.ty === 'sidestep') } : null;
   const lg = G.filter(x => x.geo.dist >= 4); R.corner = lg.length >= 20 ? lg.filter(x => { const cc = toCourt(x.geo); return Math.atan2(Math.abs(cc.x), Math.max(0.01, cc.y)) * 180 / Math.PI >= 60; }).length / lg.length : null;
-  const ftz = G.filter(x => x.geo.dist >= 3.9 && x.geo.dist <= 4.7 && sideIdx(toCourt(x.geo)) === 1); R.ft = ftz.length >= 10 ? ftz.filter(x => x.made).length / ftz.length : null;
+  const ftz = G.filter(x => isFT(x)); R.ft = ftz.length >= 10 ? ftz.filter(x => x.made).length / ftz.length : null;
   const J = L.filter(x => x.body && x.body.j != null); R.jump = J.length >= 10 ? J.reduce((t, x) => t + x.body.j, 0) / J.length : null;
   return R;
 }
@@ -2825,7 +2828,13 @@ function lmFit(P, R) { // P: { v: [x,y], c: [[x,y]], arcs: [[raio, [[x,y]...]]] 
   return { Hi, H: hInv(Hi), rms, mx, ok: toward && rms < 0.15 };
 }
 let LMK = null;
-const LM_FT = 4.2; // linha branca do lance livre: centro da tinta a ~4,2 m do aro
+const LM_FT = 4.2, LM_FTL = 0.6; // linha branca do lance livre: centro da tinta a ~4,2 m do aro; ela tem uns 60 cm de comprimento
+// lance livre só vale com os dois pés atrás da linha e dentro do comprimento dela (sem o corpo, vale o ponto entre os pés)
+function isFT(s) {
+  const g = s && s.geo; if (!g) return false; const ok = p => p && Math.abs(p.cx) <= LM_FTL / 2 + 0.15 && p.cy >= LM_FT - 0.2 && p.cy <= LM_FT + 0.7;
+  const f2 = s.body && s.body.ft2; if (f2 && typeof marksGeo === 'function' && MARKS) { const a = marksGeo([f2[0], f2[1]]), b = marksGeo([f2[2], f2[3]]); if (a && b) return ok(a) && ok(b); }
+  const c = toCourt(g); return ok({ cx: c.x, cy: c.y });
+}
 function lineMarker(file) { // abre a tela de marcação; resolve true quando você confirma
   return new Promise(async done => {
     status('Abrindo a imagem do vídeo para marcar as linhas…', 'warn'); msg('Abrindo a imagem do vídeo para marcar as linhas…');
@@ -3620,12 +3629,12 @@ function renderTec() {
 let PROG_TIPS = [];
 // ---------- treinos guiados ao vivo ----------
 const SIDES = ['esquerda', 'frente', 'direita'], SIDE_AT = ['na esquerda', 'de frente', 'na direita'], SIDE_TO = ['para a esquerda', 'para a frente da cesta', 'para a direita'], SIDE_UI = ['Esquerda', 'De frente', 'Direita'];
-const DIST = { p: [0.8, 3, 'a 2 metros', 'Perto (2 m)'], m: [3, 5, 'a 4 metros', 'Média (4 m)'], l: [4.8, 8, 'a 6 metros', 'Longe (6 m)'], b: [0, 1.6, 'bandeja', 'Bandeja'], ll: [3.8, 5.4, 'na linha do lance livre', 'Lance livre (4,6 m)'] };
+const DIST = { p: [0.8, 3, 'a 2 metros', 'Perto (2 m)'], m: [3, 5, 'a 4 metros', 'Média (4 m)'], l: [4.8, 8, 'a 6 metros', 'Longe (6 m)'], b: [0, 1.6, 'bandeja', 'Bandeja'], ll: [3.8, 5.4, 'na linha do lance livre', 'Lance livre (4,2 m)'] };
 const ST = (sd, d, n) => ({ sd, d, n }), SK = (sd, d, n, cue, need) => ({ sd, d, n, cue, need });
 const PROGS = [
   { id: 'volta', name: 'Volta ao mundo', desc: '5 posições ao redor da cesta, 5 arremessos em cada.', mode: 'count', st: [ST(0, 'p', 5), ST(0, 'm', 5), ST(1, 'm', 5), ST(2, 'm', 5), ST(2, 'p', 5)] },
   { id: 'avance', name: 'Avance quando acertar', desc: 'Mesmas 5 posições: só muda de lugar quando fizer a cesta. Recorde = menos arremessos.', mode: 'make', st: [ST(0, 'p', 10), ST(0, 'm', 10), ST(1, 'm', 10), ST(2, 'm', 10), ST(2, 'p', 10)] },
-  { id: 'll', name: 'Lances livres', desc: '10 arremessos de frente, na distância do lance livre (4,6 m).', mode: 'count', st: [ST(1, 'll', 10)] },
+  { id: 'll', name: 'Lances livres', desc: '10 arremessos na linha do lance livre, com os dois pés atrás dela (4,2 m).', mode: 'count', st: [ST(1, 'll', 10)] },
   { id: 'media', name: 'Média distância', desc: '10 arremessos de cada lado e de frente, a 4 metros.', mode: 'count', st: [ST(0, 'm', 10), ST(1, 'm', 10), ST(2, 'm', 10)] },
   { id: 'bandeja', name: 'Bandejas', desc: '10 bandejas, de qualquer lado.', mode: 'count', st: [ST(null, 'b', 10)] },
   { id: 'min', name: '1 minuto', desc: 'Quantas cestas você faz em 60 segundos, de qualquer lugar.', mode: 'time', sec: 60, st: [ST(null, null, 999)] },
@@ -3683,7 +3692,7 @@ function progShot(sh) {
   if (!PROG || !PROG.started || PROG.done) return;
   const P = PROG, st = P.p.st[P.i], R = P.res[P.i], w = progWhere(sh);
   let ok = true;
-  if ($('pgPos').checked && w && P.p.mode !== 'time') { const dOk = !st.d || (w.d >= DIST[st.d][0] - 0.4 && w.d <= DIST[st.d][1] + 0.4), sOk = st.sd == null || w.side === st.sd; ok = dOk && sOk; }
+  if ($('pgPos').checked && w && P.p.mode !== 'time') { const dOk = !st.d || (st.d === 'll' ? isFT(sh) : (w.d >= DIST[st.d][0] - 0.4 && w.d <= DIST[st.d][1] + 0.4)), sOk = st.sd == null || w.side === st.sd; ok = dOk && sOk; }
   if (!ok) { R.out++; P.out++; pgSay(`Fora do lugar: você estava ${w.side != null ? SIDE_AT[w.side] : ''}, a ${w.d.toFixed(1).replace('.', ',')} metros.${st.sd != null && w.side !== st.sd ? ' Vá ' + SIDE_TO[st.sd] + '.' : ''}${st.d && (w.d < DIST[st.d][0] || w.d > DIST[st.d][1]) ? (w.d < DIST[st.d][0] ? ' Mais longe da cesta.' : ' Mais perto da cesta.') : ''}`, false); progHud(); return; }
   if (st.need && $('pgPos').checked && sh.mv && (sh.mv.fl || []).some(f => f === 'pull' || f === 'sem') && !sh.mv.fl.includes(st.need)) { R.out++; P.out++; pgSay(st.need === 'pull' ? 'Não contou: faltou o drible antes.' : 'Não contou: este é sem drible.', false); progHud(); return; }
   R.a++; R.c += sh.made ? 1 : 0; P.a++; P.c += sh.made ? 1 : 0;
@@ -3833,8 +3842,12 @@ function bodyMetrics(F, t0) {
   try { const W = A.plPts(R.t - 0.12, R.t + 0.2).filter(g => g.b), wx = P(R, side[2]).x, wy = P(R, side[2]).y;
     const nb = W.filter(g => Math.hypot(g.b.x - wx, g.b.y - wy) < 0.45 * pxm).sort((a, b) => Math.abs(a.t - R.t) - Math.abs(b.t - R.t))[0];
     if (nb) { const v = (base - nb.b.y) / pxm; if (v > 1.3 && v < 3.3) relH = v; } } catch (e) {}
-  const plant = F.filter(f => f.t <= t0 - 0.3), PL2 = plant.length ? plant : F.slice(0, 3);
+  // onde você estava: os pés logo antes de sair do chão (ou logo antes de soltar a bola), não a caminhada até lá
+  const near = toI >= 0 ? G.filter(f => f.t >= G[toI].t - 0.25 && f.t <= G[toI].t) : F.filter(f => f.t >= R.t - 0.5 && f.t <= R.t - 0.05);
+  const plant = F.filter(f => f.t <= t0 - 0.3), PL2 = near.length >= 2 ? near : (plant.length ? plant.slice(-6) : F.slice(0, 3));
   const footOf = f => { const ids = [29, 30, 31, 32].filter(i => f.lm[i] && f.lm[i].v > 0.3), U = ids.length ? ids : [27, 28]; return [U.reduce((t, i) => t + f.lm[i].x, 0) / U.length, U.reduce((t, i) => t + f.lm[i].y, 0) / U.length]; };
+  const oneFoot = (f, a, b, c) => [(P(f, a).x + P(f, b).x) / 2, Math.max(P(f, a).y, P(f, b).y, P(f, c).y)]; // calcanhar e ponta de cada pé
+  const fL = [medN(PL2.map(f => oneFoot(f, 29, 31, 27)[0])), medN(PL2.map(f => oneFoot(f, 29, 31, 27)[1]))], fR = [medN(PL2.map(f => oneFoot(f, 30, 32, 28)[0])), medN(PL2.map(f => oneFoot(f, 30, 32, 28)[1]))];
   const fp = [medN(PL2.map(f => footOf(f)[0])), medN(PL2.map(f => footOf(f)[1]))], NZ = PL2.filter(f => vis(f, 0) > 0.5), nz = NZ.length >= 2 ? [medN(NZ.map(f => P(f, 0).x)), medN(NZ.map(f => P(f, 0).y))] : null;
   const hs = PL2.filter(f => f.lm[0].v > 0.5).map(f => (footOf(f)[1] - P(f, 0).y) / 0.93).sort((x, y) => x - y), hStand = hs.length >= 2 ? hs[Math.floor(hs.length * 0.8)] : null;
   // mecânica: tempo de soltura (do ponto mais baixo da mão até soltar), pausa no alto (2 tempos), deslocamento para trás
@@ -3845,7 +3858,7 @@ function bodyMetrics(F, t0) {
   const hipX = f => (P(f, 23).x + P(f, 24).x) / 2, fd = Wf.length ? Math.abs(hipX(R) - hipX(Wf[di])) / body : null;
   const xs = FIG.map(i => P(R, i).x), ys = FIG.map(i => P(R, i).y), x0 = Math.min(...xs), y0 = Math.min(...ys), sc = Math.max(Math.max(...xs) - x0, Math.max(...ys) - y0) || 1;
   const phh = proc.height || 270;
-  return { tp: tp == null ? null : +tp.toFixed(2), pz: +pz.toFixed(2), fd: fd == null ? null : +fd.toFixed(3), rr: +(relH / HM).toFixed(3), jr: +(lift / hpx).toFixed(3), f: fp[0] != null ? [+(fp[0] / 480).toFixed(4), +(fp[1] / phh).toFixed(4)] : null, nz: nz ? [+(nz[0] / 480).toFixed(4), +(nz[1] / phh).toFixed(4)] : null, o: fp[0] != null && hStand ? [+(fp[0] / 480).toFixed(4), +(fp[1] / phh).toFixed(4), +(hStand / phh).toFixed(4)] : null, h, e: e == null ? null : Math.round(e), k: isFinite(k) ? Math.round(k) : null, j: jcm > 95 ? null : Math.round(jcm), r: +relH.toFixed(2), lm: FIG.map(i => [+((P(R, i).x - x0) / sc).toFixed(2), +((P(R, i).y - y0) / sc).toFixed(2)]) };
+  return { tp: tp == null ? null : +tp.toFixed(2), pz: +pz.toFixed(2), fd: fd == null ? null : +fd.toFixed(3), rr: +(relH / HM).toFixed(3), jr: +(lift / hpx).toFixed(3), f: fp[0] != null ? [+(fp[0] / 480).toFixed(4), +(fp[1] / phh).toFixed(4)] : null, nz: nz ? [+(nz[0] / 480).toFixed(4), +(nz[1] / phh).toFixed(4)] : null, ft2: fL[0] != null && fR[0] != null ? [+(fL[0] / 480).toFixed(4), +(fL[1] / phh).toFixed(4), +(fR[0] / 480).toFixed(4), +(fR[1] / phh).toFixed(4)] : null, o: fp[0] != null && hStand ? [+(fp[0] / 480).toFixed(4), +(fp[1] / phh).toFixed(4), +(hStand / phh).toFixed(4)] : null, h, e: e == null ? null : Math.round(e), k: isFinite(k) ? Math.round(k) : null, j: jcm > 95 ? null : Math.round(jcm), r: +relH.toFixed(2), lm: FIG.map(i => [+((P(R, i).x - x0) / sc).toFixed(2), +((P(R, i).y - y0) / sc).toFixed(2)]) };
 }
 function showBody(s) {
   const b = s && s.body, box = $('fxBody');
