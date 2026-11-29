@@ -1154,10 +1154,10 @@ function camMeasure() { // chamado quando o aro está achado
 function RIMH() { try { return CM && CM.H ? CM.H : 3.05; } catch (e) { return 3.05; } }
 const SIDE_DEG = 25; // centro = até 25° para cada lado da linha reta que sai da cesta
 function sideIdx(c) { const a = Math.atan2(c.x, Math.max(0.05, c.y)) * 180 / Math.PI; return a < -SIDE_DEG ? 0 : a > SIDE_DEG ? 2 : 1; }
-function toCourt(g) {
-  if (g && g.cx != null) return { x: g.cx, y: g.cy };
+function toCourt(g) { // não existe arremesso atrás da tabela: a quadra acaba logo atrás do aro
+  if (g && g.cx != null) return { x: g.cx, y: Math.max(0, g.cy) };
   const f = angDeg() * Math.PI / 180, sn = Math.sin(f), cs = Math.cos(f);
-  return { x: g.dz * sn + g.dx * cs, y: g.dz * cs - g.dx * sn };
+  return { x: g.dz * sn + g.dx * cs, y: Math.max(0, g.dz * cs - g.dx * sn) };
 }
 
 function msg(t) { const m = $('msg'); m.textContent = t || ''; m.classList.toggle('show', !!t); }
@@ -2663,7 +2663,8 @@ function renderMarks(r) {
   el.innerHTML += `<p class="note">Círculos medidos: ${R} m. Se pintou com outras medidas, ajuste aqui: <input id="mkR" value="${MK_R().join(' ')}" style="width:90px" inputmode="decimal"> <button id="mkRs">Salvar</button></p>`;
   $('mkRs').onclick = () => { const v = String($('mkR').value).replace(/,/g, '.').split(/[\s;/]+/).map(Number).filter(x => x > 0.5 && x < 10); if (v.length === 3) { store('arremessos-marcas-raios', JSON.stringify(v.sort((a, b) => a - b))); msg('Medidas salvas: valem a partir do próximo vídeo.'); renderMarks(); } else msg('Digite as três medidas, por exemplo: 2 4 6'); };
 }
-function floorGeo(ft) {
+function floorGeo(ft) { const g = floorGeo0(ft); if (!g) return g; const c = toCourt(g); return { ...g, cx: c.x, cy: c.y, dist: Math.hypot(c.x, c.y) }; }
+function floorGeo0(ft) {
   if (MARKS && ft) { const g = marksGeo(ft); if (g) return g; }
   const F = floorNow(), h = A.hoop; if (!F || !h || !ft) return null;
   const ph = proc.height || 270, cd = +$('cam').value || 7, f = h.w * cd / 0.45, Dh = cd;
