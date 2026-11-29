@@ -1504,7 +1504,7 @@ function court() {
 }
 
 try { window.__A = () => A; } catch (e) {}
-try { window.__mk = () => ({ MARKS, marksGeo, detectMarks, mkLast, DBGM }); } catch (e) {}
+try { window.__mk = () => ({ mkCam, headGeo, MARKS, marksGeo, detectMarks, mkLast, DBGM }); } catch (e) {}
 try { window.__mv = () => ({ bodyMetrics, classifyShot, poseMoves, ballMoves, geoK, floorNow, floorGeo, toCourt, proc, cam: () => +$('cam').value || 7, angDeg }); } catch (e) {}
 try { window.__arcs = () => arcsSince(0); window.__cands = () => rimCands(); } catch (e) {}
 try { window.__shots = () => A.shots.map(x => ({ t: x.ta ? (x.t + x.ta) / 2 : x.t, made: x.made, p: x.p, f: x.f, occ: x.occ, dn: x.dNear, body: x.body })); } catch (e) {}
@@ -2494,7 +2494,14 @@ function shotArc(s) { // altura do arco acima do aro, ângulo de saída e para o
   return { a: +a.toFixed(2), g, d };
 }
 function setArcs() { for (const s of A.shots) { if (!s.arc) s.arc = shotArc(s); } }
-function setFeet() { const ph = proc.height || 270; for (const s of A.shots) { if (s.foot || s.manual) continue; const b = A.plBox(s.t - 0.7, s.t - 0.15); if (b) s.foot = [(b[0] + b[2]) / 2 / 480, b[3] / ph]; } }
+function setFeet() { const ph = proc.height || 270; for (const s of A.shots) { if (s.foot || s.manual) continue; const b = A.plBox(s.t - 0.7, s.t - 0.15); if (b) s.foot = [(b[0] + b[2]) / 2 / 480, b[3] / ph];
+  // quadro a quadro: o topo (cabeça) e o pé têm que concordar com uma pessoa da sua altura; reflexo no chão molhado e sombra não concordam
+  try { const W = A.plPts(s.t - 0.9, s.t - 0.15).filter(g => g.pl && g.pl[1] > 2 && g.pl[3] < ph - 1), ok = [], tops = [];
+    for (const g of W) { const cx = (g.pl[0] + g.pl[2]) / 2 / 480, hd = headGeo([cx, g.pl[1] / ph], MYH()); if (!hd) continue; tops.push([cx, g.pl[1] / ph]); const ft = marksGeo([cx, g.pl[3] / ph]); if (ft && Math.hypot(ft.cx - hd.cx, ft.cy - hd.cy) < 0.8) ok.push([cx, g.pl[3] / ph]); }
+    const md = a => a.slice().sort((x, y) => x - y)[a.length >> 1];
+    if (ok.length >= 2) s.foot = [md(ok.map(p => p[0])), md(ok.map(p => p[1]))];
+    if (tops.length >= 2) s.head = [md(tops.map(p => p[0])), md(tops.map(p => p[1]))];
+  } catch (e) {} } }
 // medido na imagem de referência da sua quadra: horizonte (ponto de fuga das paredes) a 57% da altura e câmera a ~1,27 m do chão
 const FLOOR0B = { y0: 0.573, hc: 1.27 };
 const FLOOR0 = { get hc() { return FLOOR0B.hc; }, get y0() { const h = A.hoop, ph = proc.height || 270; return h && h.w ? (h.y + (RIMH() - this.hc) * h.w / 0.45) / ph : FLOOR0B.y0; } }; // horizonte calculado pelo aro (3,05 m) e pela altura da câmera
@@ -2679,6 +2686,35 @@ function marksGeo(ft) { // ponto da imagem (0–1) -> chão em metros, com a ori
   }
   const p = hApply(MARKS.Hi, ft[0], ft[1]); if (!isFinite(p[0]) || !isFinite(p[1])) return null;
   const dist = Math.hypot(p[0], p[1]); return dist < 20 ? { dx: p[0], dz: p[1], dist, cx: p[0], cy: p[1], mk: 1 } : null;
+}
+// câmera calculada pelas marcas: com ela, a cabeça (que nunca some no reflexo do chão molhado) também diz onde você está
+function mkCam() {
+  if (!MARKS || !MARKS.H) return null; if (MARKS._cam !== undefined) return MARKS._cam; MARKS._cam = null;
+  try {
+    const W = 480, Hh = proc.height || 270, h = MARKS.H, cx = W / 2, cy = Hh / 2;
+    const G = [0, 1, 2].map(j => { const a = h[j] * W, b = h[3 + j] * Hh, c = h[6 + j]; return [a - cx * c, b - cy * c, c]; }); // colunas, com o centro da imagem na origem
+    const [g1, g2, g3] = G;
+    const fa = -(g1[0] * g2[0] + g1[1] * g2[1]) / (g1[2] * g2[2]), fb = (g1[0] ** 2 + g1[1] ** 2 - g2[0] ** 2 - g2[1] ** 2) / (g2[2] ** 2 - g1[2] ** 2);
+    const fs = [fa, fb].filter(v => isFinite(v) && v > (W * 0.4) ** 2 && v < (W * 8) ** 2); if (!fs.length) return null;
+    const f = Math.sqrt(fs.length === 2 && Math.abs(Math.log(fs[0] / fs[1])) < 1.2 ? Math.sqrt(fs[0] * fs[1]) : fs[0]);
+    const kv = g => [g[0] / f, g[1] / f, g[2]], n = v => Math.hypot(...v);
+    let r1 = kv(g1), r2 = kv(g2), t = kv(g3); const lam = (n(r1) + n(r2)) / 2; r1 = r1.map(v => v / lam); r2 = r2.map(v => v / lam); t = t.map(v => v / lam);
+    if (t[2] < 0) { r1 = r1.map(v => -v); r2 = r2.map(v => -v); t = t.map(v => -v); } // o chão fica na frente da câmera
+    let r3 = [r1[1] * r2[2] - r1[2] * r2[1], r1[2] * r2[0] - r1[0] * r2[2], r1[0] * r2[1] - r1[1] * r2[0]];
+    const C = M => [-(M[0][0] * t[0] + M[1][0] * t[1] + M[2][0] * t[2]), -(M[0][1] * t[0] + M[1][1] * t[1] + M[2][1] * t[2]), -(M[0][2] * t[0] + M[1][2] * t[1] + M[2][2] * t[2])];
+    let cam = C([[r1[0], r2[0], r3[0]], [r1[1], r2[1], r3[1]], [r1[2], r2[2], r3[2]]]);
+    if (cam[2] < 0) { r3 = r3.map(v => -v); cam = C([[r1[0], r2[0], r3[0]], [r1[1], r2[1], r3[1]], [r1[2], r2[2], r3[2]]]); } // para cima é o lado da câmera
+    if (!(cam[2] > 0.3 && cam[2] < 4)) return null;
+    MARKS._cam = { f, r1, r2, r3, t, cx, cy, W, Hh, hc: cam[2], pos: cam };
+  } catch (e) {}
+  return MARKS._cam;
+}
+function headGeo(pt, hgt) { // ponto da imagem (0–1) que está a "hgt" metros do chão -> lugar no chão embaixo dele
+  const c = mkCam(); if (!c || !pt) return null;
+  const col = j => [c.r1, c.r2, null][j], M = [0, 1, 2].map(j => { const v = j < 2 ? col(j) : c.t.map((x, i) => x + hgt * c.r3[i]); return [v[0] * c.f + c.cx * v[2], v[1] * c.f + c.cy * v[2], v[2]]; });
+  const Hm = [M[0][0], M[1][0], M[2][0], M[0][1], M[1][1], M[2][1], M[0][2], M[1][2], M[2][2]], Hi = hInv(Hm); if (!Hi) return null;
+  const p = hApply(Hi, pt[0] * c.W, pt[1] * c.Hh); if (!isFinite(p[0]) || !isFinite(p[1])) return null;
+  const dist = Math.hypot(p[0], p[1]); return dist < 20 ? { dx: p[0], dz: p[1], dist, cx: p[0], cy: p[1], mk: 1, hd: 1 } : null;
 }
 function setMarks(r, hoop) {
   const sameHoop = !!(MARKS && MARKS.hoop && hoop && Math.abs(MARKS.hoop.cx * 480 - hoop.cx) < hoop.w * 0.5 && Math.abs(MARKS.hoop.y * (proc.height || 270) - hoop.y) < hoop.w * 0.5);
@@ -2875,7 +2911,15 @@ function floorGeo0(ft) {
   const dx = X - Xh, dz = Dh - Z, d = Math.hypot(dx, dz);
   return d < 20 ? { dx, dz, dist: d } : null;
 }
-function applyGeo() { for (const s of A.shots) { const g = floorGeo((s.body && s.body.f) || s.foot); if (g) s.geo = g; } }
+function applyGeo() { for (const s of A.shots) { const g = shotGeo(s); if (g) s.geo = g; } }
+// lugar do arremesso: pelos pés; se a cabeça (nariz ou topo do corpo) discordar muito, vale a cabeça, que não some no reflexo nem sai da imagem
+function shotGeo(s) {
+  const g = floorGeo((s.body && s.body.f) || s.foot); let h = null;
+  try { if (s.body && s.body.nz) h = headGeo(s.body.nz, MYH() * 0.907); else if (s.head) h = headGeo(s.head, MYH()); } catch (e) {}
+  if (h) { const c = toCourt(h); h = { ...h, cx: c.x, cy: c.y, dist: Math.hypot(c.x, c.y) }; }
+  if (!g) return h; if (!h || h.dist > 14) return g;
+  return Math.hypot(g.cx - h.cx, g.cy - h.cy) > Math.max(1.0, 0.25 * h.dist) ? h : g;
+}
 // ---------- movimentos: tipo de arremesso, dribles e fintas (bola + esqueleto) ----------
 const MVT = { parado: 'Parado', jumper: 'Jumper', stepback: 'Step back', fadeaway: 'Fadeaway', sidestep: 'Side step', bandeja: 'Bandeja', floater: 'Floater', gancho: 'Gancho' };
 const MVF = { pull: 'depois do drible', sem: 'sem drible', cross: 'crossover', hid: 'troca de mão escondida (provável entre as pernas ou por trás)', hes: 'hesitação', pf: 'pump fake', jab: 'jab step', spin: 'giro', euro: 'euro step', rev: 'bandeja reversa', fade: 'caindo para trás', run: 'correndo (runner)' };
@@ -3785,7 +3829,7 @@ function bodyMetrics(F, t0) {
     if (nb) { const v = (base - nb.b.y) / pxm; if (v > 1.3 && v < 3.3) relH = v; } } catch (e) {}
   const plant = F.filter(f => f.t <= t0 - 0.3), PL2 = plant.length ? plant : F.slice(0, 3);
   const footOf = f => { const ids = [29, 30, 31, 32].filter(i => f.lm[i] && f.lm[i].v > 0.3), U = ids.length ? ids : [27, 28]; return [U.reduce((t, i) => t + f.lm[i].x, 0) / U.length, U.reduce((t, i) => t + f.lm[i].y, 0) / U.length]; };
-  const fp = [medN(PL2.map(f => footOf(f)[0])), medN(PL2.map(f => footOf(f)[1]))];
+  const fp = [medN(PL2.map(f => footOf(f)[0])), medN(PL2.map(f => footOf(f)[1]))], NZ = PL2.filter(f => vis(f, 0) > 0.5), nz = NZ.length >= 2 ? [medN(NZ.map(f => P(f, 0).x)), medN(NZ.map(f => P(f, 0).y))] : null;
   const hs = PL2.filter(f => f.lm[0].v > 0.5).map(f => (footOf(f)[1] - P(f, 0).y) / 0.93).sort((x, y) => x - y), hStand = hs.length >= 2 ? hs[Math.floor(hs.length * 0.8)] : null;
   // mecânica: tempo de soltura (do ponto mais baixo da mão até soltar), pausa no alto (2 tempos), deslocamento para trás
   const Wf = F.filter(f => f.t >= t0 - 1.3 && f.t <= R.t), wi = side[2], si = side[0];
@@ -3795,7 +3839,7 @@ function bodyMetrics(F, t0) {
   const hipX = f => (P(f, 23).x + P(f, 24).x) / 2, fd = Wf.length ? Math.abs(hipX(R) - hipX(Wf[di])) / body : null;
   const xs = FIG.map(i => P(R, i).x), ys = FIG.map(i => P(R, i).y), x0 = Math.min(...xs), y0 = Math.min(...ys), sc = Math.max(Math.max(...xs) - x0, Math.max(...ys) - y0) || 1;
   const phh = proc.height || 270;
-  return { tp: tp == null ? null : +tp.toFixed(2), pz: +pz.toFixed(2), fd: fd == null ? null : +fd.toFixed(3), rr: +(relH / HM).toFixed(3), jr: +(lift / hpx).toFixed(3), f: fp[0] != null ? [+(fp[0] / 480).toFixed(4), +(fp[1] / phh).toFixed(4)] : null, o: fp[0] != null && hStand ? [+(fp[0] / 480).toFixed(4), +(fp[1] / phh).toFixed(4), +(hStand / phh).toFixed(4)] : null, h, e: e == null ? null : Math.round(e), k: isFinite(k) ? Math.round(k) : null, j: jcm > 95 ? null : Math.round(jcm), r: +relH.toFixed(2), lm: FIG.map(i => [+((P(R, i).x - x0) / sc).toFixed(2), +((P(R, i).y - y0) / sc).toFixed(2)]) };
+  return { tp: tp == null ? null : +tp.toFixed(2), pz: +pz.toFixed(2), fd: fd == null ? null : +fd.toFixed(3), rr: +(relH / HM).toFixed(3), jr: +(lift / hpx).toFixed(3), f: fp[0] != null ? [+(fp[0] / 480).toFixed(4), +(fp[1] / phh).toFixed(4)] : null, nz: nz ? [+(nz[0] / 480).toFixed(4), +(nz[1] / phh).toFixed(4)] : null, o: fp[0] != null && hStand ? [+(fp[0] / 480).toFixed(4), +(fp[1] / phh).toFixed(4), +(hStand / phh).toFixed(4)] : null, h, e: e == null ? null : Math.round(e), k: isFinite(k) ? Math.round(k) : null, j: jcm > 95 ? null : Math.round(jcm), r: +relH.toFixed(2), lm: FIG.map(i => [+((P(R, i).x - x0) / sc).toFixed(2), +((P(R, i).y - y0) / sc).toFixed(2)]) };
 }
 function showBody(s) {
   const b = s && s.body, box = $('fxBody');
