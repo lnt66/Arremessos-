@@ -2959,7 +2959,7 @@ function calTick() {
   const el = (performance.now() - calib.ms) / 1000;
   $('hudL').innerHTML = arcs.length >= 6 || el > 90 ? '<span style="color:#ffb347">Não consegui achar o aro. Toque em ◎ Marcar aro</span>' : `<span style="color:var(--cyan)">Calibrando: faça 3 arremessos (${Math.min(3, arcs.length)}/3)</span>`;
 }
-let GOAL = +(store('arremessos-serie') || 0); $('spk').checked = store('arremessos-falar') === '1';
+let GOAL = +(store('arremessos-serie') || 0); $('spk').checked = store('arremessos-falar') !== '0'; // voz ligada, a menos que você desligue
 $('spk').onchange = e => store('arremessos-falar', e.target.checked ? '1' : '0');
 $('bip').checked = store('arremessos-bipe') !== '0'; $('bip').onchange = e => store('arremessos-bipe', e.target.checked ? '1' : '0');
 let AC = null;
