@@ -2981,12 +2981,19 @@ function floorGeo0(ft) {
 function applyGeo() { for (const s of A.shots) { const g = shotGeo(s); if (g) s.geo = g; } }
 // lugar do arremesso: pelos pés; se a cabeça (nariz ou topo do corpo) discordar muito, vale a cabeça, que não some no reflexo nem sai da imagem
 function shotGeo(s) {
-  const g = floorGeo((s.body && s.body.f) || s.foot); let h = null;
-  try { if (s.body && s.body.nz) h = headGeo(s.body.nz, MYH() * 0.907); else if (s.head) h = headGeo(s.head, MYH()); } catch (e) {}
-  if (h) { const c = toCourt(h); h = { ...h, cx: c.x, cy: c.y, dist: Math.hypot(c.x, c.y) }; }
-  if (!g) return h; if (!h || h.dist > 14) return g;
-  if (!(s.body && s.body.nz) && g.dist < 6.5) return g; // sem o corpo, o topo da silhueta é pouco confiável: só corrige o pé quando ele cai fora da quadra
-  return Math.hypot(g.cx - h.cx, g.cy - h.cy) > Math.max(0.7, 0.15 * h.dist) ? h : g;
+  const b = s.body || {}, fo = (b.f && b.f[1] < 0.995) ? b.f : (!b.f ? s.foot : null); // pé "fora da imagem" (perna cortada) não vale
+  const g = fo ? floorGeo(fo) : null; let h = null;
+  try { if (b.nz) h = headGeo(b.nz, MYH() * 0.907); else if (s.head) h = headGeo(s.head, MYH()); } catch (e) {}
+  if (h) { const c = toCourt(h); h = { ...h, cx: c.x, cy: c.y, dist: Math.hypot(c.x, c.y) }; if (h.dist > 14) h = null; }
+  // o tamanho do seu tronco na imagem diz a que distância da câmera você está: é o juiz quando o pé e a cabeça discordam
+  let c = null; try { c = mkCam(); } catch (e) {}
+  const zb = c && b.tq ? c.f * (MYH() * 0.388) / (b.tq * 480) : null, zOf = q => q && c ? Math.hypot(q.cx - c.pos[0], q.cy - c.pos[1]) : null;
+  const bad = q => q && zb && Math.abs(zOf(q) - zb) > Math.max(1.5, 0.22 * zb);
+  if (g && h) { const gap = Math.hypot(g.cx - h.cx, g.cy - h.cy); if (gap <= Math.max(0.5, 0.1 * h.dist)) return g;
+    if (zb) return Math.abs(zOf(g) - zb) <= Math.abs(zOf(h) - zb) ? g : h;
+    if (!b.nz && g.dist < 6.5) return g; // sem o corpo, o topo da silhueta é pouco confiável
+    return gap > Math.max(0.7, 0.15 * h.dist) ? h : g; }
+  if (g && bad(g) && h) return h; return g || h;
 }
 // ---------- movimentos: tipo de arremesso, dribles e fintas (bola + esqueleto) ----------
 const MVT = { parado: 'Parado', jumper: 'Jumper', stepback: 'Step back', fadeaway: 'Fadeaway', sidestep: 'Side step', bandeja: 'Bandeja', floater: 'Floater', gancho: 'Gancho' };
@@ -3901,7 +3908,7 @@ function bodyMetrics(F, t0) {
   const footOf = f => { const ids = [29, 30, 31, 32].filter(i => f.lm[i] && f.lm[i].v > 0.3), U = ids.length ? ids : [27, 28]; return [U.reduce((t, i) => t + f.lm[i].x, 0) / U.length, U.reduce((t, i) => t + f.lm[i].y, 0) / U.length]; };
   const oneFoot = (f, a, b, c) => [(P(f, a).x + P(f, b).x) / 2, Math.max(P(f, a).y, P(f, b).y, P(f, c).y)]; // calcanhar e ponta de cada pé
   const fL = [medN(PL2.map(f => oneFoot(f, 29, 31, 27)[0])), medN(PL2.map(f => oneFoot(f, 29, 31, 27)[1]))], fR = [medN(PL2.map(f => oneFoot(f, 30, 32, 28)[0])), medN(PL2.map(f => oneFoot(f, 30, 32, 28)[1]))];
-  const fp = [medN(PL2.map(f => footOf(f)[0])), medN(PL2.map(f => footOf(f)[1]))], NZ = PL2.filter(f => vis(f, 0) > 0.5), nz = NZ.length >= 2 ? [medN(NZ.map(f => P(f, 0).x)), medN(NZ.map(f => P(f, 0).y))] : null;
+  const fp = [medN(PL2.map(f => footOf(f)[0])), medN(PL2.map(f => footOf(f)[1]))], NZ = PL2.filter(f => vis(f, 0) > 0.5), nz = NZ.length >= 2 ? [medN(NZ.map(f => P(f, 0).x)), medN(NZ.map(f => P(f, 0).y))] : null, tor2 = NZ.length >= 2 ? medN(NZ.map(f => (P(f, 23).y + P(f, 24).y) / 2 - P(f, 0).y)) : null;
   const hs = PL2.filter(f => f.lm[0].v > 0.5).map(f => (footOf(f)[1] - P(f, 0).y) / 0.93).sort((x, y) => x - y), hStand = hs.length >= 2 ? hs[Math.floor(hs.length * 0.8)] : null;
   // mecânica: tempo de soltura (do ponto mais baixo da mão até soltar), pausa no alto (2 tempos), deslocamento para trás
   const Wf = F.filter(f => f.t >= t0 - 1.3 && f.t <= R.t), wi = side[2], si = side[0];
@@ -3911,7 +3918,7 @@ function bodyMetrics(F, t0) {
   const hipX = f => (P(f, 23).x + P(f, 24).x) / 2, fd = Wf.length ? Math.abs(hipX(R) - hipX(Wf[di])) / body : null;
   const xs = FIG.map(i => P(R, i).x), ys = FIG.map(i => P(R, i).y), x0 = Math.min(...xs), y0 = Math.min(...ys), sc = Math.max(Math.max(...xs) - x0, Math.max(...ys) - y0) || 1;
   const phh = proc.height || 270;
-  return { tp: tp == null ? null : +tp.toFixed(2), pz: +pz.toFixed(2), fd: fd == null ? null : +fd.toFixed(3), rr: +(relH / HM).toFixed(3), jr: +(lift / hpx).toFixed(3), f: fp[0] != null ? [+(fp[0] / 480).toFixed(4), +(fp[1] / phh).toFixed(4)] : null, nz: nz ? [+(nz[0] / 480).toFixed(4), +(nz[1] / phh).toFixed(4)] : null, ft2: fL[0] != null && fR[0] != null ? [+(fL[0] / 480).toFixed(4), +(fL[1] / phh).toFixed(4), +(fR[0] / 480).toFixed(4), +(fR[1] / phh).toFixed(4)] : null, o: fp[0] != null && hStand ? [+(fp[0] / 480).toFixed(4), +(fp[1] / phh).toFixed(4), +(hStand / phh).toFixed(4)] : null, h, e: e == null ? null : Math.round(e), k: isFinite(k) ? Math.round(k) : null, j: jcm > 95 ? null : Math.round(jcm), r: +relH.toFixed(2), lm: FIG.map(i => [+((P(R, i).x - x0) / sc).toFixed(2), +((P(R, i).y - y0) / sc).toFixed(2)]) };
+  return { tp: tp == null ? null : +tp.toFixed(2), pz: +pz.toFixed(2), fd: fd == null ? null : +fd.toFixed(3), rr: +(relH / HM).toFixed(3), jr: +(lift / hpx).toFixed(3), f: fp[0] != null ? [+(fp[0] / 480).toFixed(4), +(fp[1] / phh).toFixed(4)] : null, nz: nz ? [+(nz[0] / 480).toFixed(4), +(nz[1] / phh).toFixed(4)] : null, tq: tor2 > 5 ? +(tor2 / 480).toFixed(4) : null, ft2: fL[0] != null && fR[0] != null ? [+(fL[0] / 480).toFixed(4), +(fL[1] / phh).toFixed(4), +(fR[0] / 480).toFixed(4), +(fR[1] / phh).toFixed(4)] : null, o: fp[0] != null && hStand ? [+(fp[0] / 480).toFixed(4), +(fp[1] / phh).toFixed(4), +(hStand / phh).toFixed(4)] : null, h, e: e == null ? null : Math.round(e), k: isFinite(k) ? Math.round(k) : null, j: jcm > 95 ? null : Math.round(jcm), r: +relH.toFixed(2), lm: FIG.map(i => [+((P(R, i).x - x0) / sc).toFixed(2), +((P(R, i).y - y0) / sc).toFixed(2)]) };
 }
 function showBody(s) {
   const b = s && s.body, box = $('fxBody');
