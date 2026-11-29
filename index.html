@@ -167,6 +167,14 @@ tr.cur td{background:#2b2012}
 .pfd{border-top:1px solid var(--line);padding:8px 0}.pfd summary{cursor:pointer;font:700 17px Barlow,sans-serif;min-height:40px;display:flex;align-items:center}.pfd[open] summary{color:var(--ball)}
 .plan{display:grid;gap:8px}.plan .pd{background:#0b0907;border:1px solid var(--line);border-radius:12px;padding:10px;display:grid;grid-template-columns:1fr auto;gap:8px;align-items:center}.plan b{font:700 16px Barlow,sans-serif}.plan small{display:block;color:var(--mute);font-size:13px}.plan button{background:var(--ball);color:#1a0c03;border-color:var(--ball);font-weight:800}
 @media(prefers-reduced-motion:reduce){.flash{transition:none}}
+#lmBox{position:fixed;inset:0;z-index:9999;background:#000;display:flex;flex-direction:column;color:#fff}
+.lmTop{padding:10px 12px;display:flex;gap:10px;align-items:flex-start;justify-content:space-between;font-size:15px;line-height:1.35;background:#111}
+.lmTop span{color:#ffd23f;font-weight:700;white-space:nowrap}
+.lmView{flex:1;position:relative;overflow:hidden;touch-action:none}
+#lmC{width:100%;height:100%;object-fit:contain;display:block;touch-action:none}
+#lmLoupe{position:absolute;display:none;width:160px;height:160px;border-radius:50%;border:3px solid #ffd23f;pointer-events:none;background:#000}
+.lmBtns{display:flex;gap:8px;padding:10px;background:#111;flex-wrap:wrap}
+.lmBtns button{flex:1;min-width:80px;padding:12px 8px;font-size:15px}
 </style>
 </head>
 <body data-t="treino">
@@ -216,6 +224,7 @@ tr.cur td{background:#2b2012}
           <label class="row"><input type="checkbox" id="bip"> Bipe de cesta e de erro</label>
           <label class="row"><input type="checkbox" id="spk"> Falar a contagem a cada arremesso</label></div>
         <label class="btn pick alt">Não abriu a galeria? Toque aqui<input type="file" id="fAny" aria-label="Escolher arquivo de vídeo"></label>
+        <label class="row"><input type="checkbox" id="mkAsk"> Marcar as linhas do chão antes de analisar o vídeo</label>
         <button id="bStop" hidden>Parar</button>
       </div>
       <div class="board">
@@ -402,6 +411,7 @@ tr.cur td{background:#2b2012}
       <div class="card" data-tab="quadra">
         <h2>Marcas no chão</h2>
         <div id="mkSt"></div>
+        <div class="btns"><label class="btn main pick">Marcar as linhas num vídeo<input type="file" accept="video/*" id="fMk" aria-label="Escolher vídeo para marcar as linhas"></label></div>
       </div>
       <div class="card" data-tab="quadra">
         <h2>Quadra aprendida</h2>
@@ -1495,8 +1505,11 @@ try { window.__mk = () => ({ MARKS, marksGeo, detectMarks, mkLast, DBGM }); } ca
 try { window.__mv = () => ({ bodyMetrics, classifyShot, poseMoves, ballMoves, geoK, floorNow, floorGeo, toCourt, proc, cam: () => +$('cam').value || 7, angDeg }); } catch (e) {}
 try { window.__arcs = () => arcsSince(0); window.__cands = () => rimCands(); } catch (e) {}
 try { window.__shots = () => A.shots.map(x => ({ t: x.ta ? (x.t + x.ta) / 2 : x.t, made: x.made, p: x.p, f: x.f, occ: x.occ, dn: x.dNear, body: x.body })); } catch (e) {}
-$('fOpen').onchange = e => { startFile(e.target.files[0]); e.target.value = ''; };
-$('fAny').onchange = e => { startFile(e.target.files[0]); e.target.value = ''; };
+async function openVid(f) { if (!f) return; if ($('mkAsk').checked) await lineMarker(f); startFile(f); }
+$('fOpen').onchange = e => { const f = e.target.files[0]; e.target.value = ''; openVid(f); };
+$('fAny').onchange = e => { const f = e.target.files[0]; e.target.value = ''; openVid(f); };
+$('mkAsk').checked = store('arremessos-marcar-linhas') === '1'; $('fMk').onchange = async e => { const f = e.target.files[0]; e.target.value = ''; if (!f) return; if (await lineMarker(f)) { document.querySelector('[data-t="treino"]').click(); startFile(f); } };
+$('mkAsk').onchange = e => store('arremessos-marcar-linhas', e.target.checked ? '1' : '0');
 $('bStop').onclick = () => { const wasLive = live && running; stopAll(); status('Parado', ''); if (wasLive) commitLearning(); };
 $('bHoop').onclick = () => { A.relearn(); startT = performance.now(); status('Procurando aro…', 'warn'); };
 $('bTap').onclick = startMark;
@@ -2689,6 +2702,122 @@ function renderMarks(r) {
   el.innerHTML = MARKS ? `${pic ? `<img src="${pic}" alt="Sua quadra com os círculos encontrados" style="width:100%;border-radius:10px;margin:4px 0"><p class="note">Em azul tracejado: os círculos que o app calculou. Eles devem cair em cima dos seus círculos pretos.</p>` : ''}<p class="ok">✓ Marcas achadas: ${MARKS.rays} ${MARKS.rays === 1 ? 'linha laranja' : 'linhas laranja'} e ${MARKS.cross} cruzamentos com os círculos (erro ${String(MARKS.err).replace('.', ',')} px). As distâncias e os lados vêm das marcas.</p>` : `<p class="note">${mkLast && !mkLast.ok ? '✗ Não achei as marcas no último vídeo: ' + mkLast.why + '. ' : ''}Sem marcas: as distâncias são estimadas pelo aro e pelo seu tamanho na imagem.</p>`;
   el.innerHTML += `<p class="note">Círculos medidos: ${R} m. Se pintou com outras medidas, ajuste aqui: <input id="mkR" value="${MK_R().join(' ')}" style="width:90px" inputmode="decimal"> <button id="mkRs">Salvar</button></p>`;
   $('mkRs').onclick = () => { const v = String($('mkR').value).replace(/,/g, '.').split(/[\s;/]+/).map(Number).filter(x => x > 0.5 && x < 10); if (v.length === 3) { store('arremessos-marcas-raios', JSON.stringify(v.sort((a, b) => a - b))); msg('Medidas salvas: valem a partir do próximo vídeo.'); renderMarks(); } else msg('Digite as três medidas, por exemplo: 2 4 6'); };
+}
+// ---------- marcar as linhas do chão à mão: aro, ponto embaixo dele, linha do meio e vários pontos em cada arco ----------
+// cada toque é puxado para a tinta mais próxima; a conta usa todos os pontos juntos e mostra os arcos calculados para conferir
+async function lmFrame(file) { // um quadro do começo do vídeo, em resolução alta
+  const url = URL.createObjectURL(file), v = document.createElement('video'); v.muted = true; v.playsInline = true; v.preload = 'auto'; v.src = url;
+  try {
+    await new Promise((res, rej) => { v.onloadeddata = res; v.onerror = rej; setTimeout(res, 8000); });
+    v.currentTime = Math.min(0.4, (v.duration || 2) / 4); await new Promise(r => { v.onseeked = r; setTimeout(r, 3000); });
+    if (!v.videoWidth) return null;
+    const k = Math.min(1, 1920 / v.videoWidth), c = document.createElement('canvas'); c.width = Math.round(v.videoWidth * k); c.height = Math.round(v.videoHeight * k);
+    c.getContext('2d').drawImage(v, 0, 0, c.width, c.height); return c;
+  } catch (e) { return null; } finally { URL.revokeObjectURL(url); }
+}
+function lmSnap(img, x, y, kind) { // puxa o toque para a tinta: preta (arcos) ou laranja (linhas)
+  const W = img.width, H = img.height, d = img.data, R = Math.max(6, Math.round(W / 140));
+  const at = (xx, yy) => { const k = ((yy | 0) * W + (xx | 0)) * 4; return [d[k], d[k + 1], d[k + 2]]; };
+  if (kind === 'or') {
+    let sx = 0, sy = 0, n = 0;
+    for (let yy = Math.max(0, y - R * 1.5); yy < Math.min(H, y + R * 1.5); yy++) for (let xx = Math.max(0, x - R * 1.5); xx < Math.min(W, x + R * 1.5); xx++) { const [r, g, b] = at(xx, yy); if (r > 110 && r - b > 60 && r - g > 25) { sx += xx; sy += yy; n++; } }
+    return n >= 6 ? [sx / n, sy / n, true] : [x, y, false];
+  }
+  const lum = (xx, yy) => { let s = 0; for (let oy = -1; oy <= 1; oy++) for (let ox = -1; ox <= 1; ox++) { const [r, g, b] = at(Math.min(W - 1, Math.max(0, xx + ox)), Math.min(H - 1, Math.max(0, yy + oy))); s += 0.3 * r + 0.59 * g + 0.11 * b; } return s / 9; };
+  const L = []; for (let yy = Math.max(1, y - R); yy < Math.min(H - 1, y + R); yy++) for (let xx = Math.max(1, x - R); xx < Math.min(W - 1, x + R); xx++) { const dd = Math.hypot(xx - x, yy - y); if (dd <= R) L.push([lum(xx, yy) + dd * 0.8, xx, yy]); }
+  if (!L.length) return [x, y, false];
+  L.sort((a, b) => a[0] - b[0]); const med = L[L.length >> 1][0];
+  if (med - L[0][0] < 18) return [x, y, false]; // não há linha preta perto: fica onde você tocou
+  const best = L.slice(0, Math.max(3, Math.round(L.length * 0.04))); // centro da faixa preta
+  return [best.reduce((t, p) => t + p[1], 0) / best.length, best.reduce((t, p) => t + p[2], 0) / best.length, true];
+}
+function lmFit(P, R) { // P: { v: [x,y], c: [[x,y]], arcs: [[raio, [[x,y]...]]] } em 0–1 -> Hi (imagem -> chão em metros)
+  const base = (MARKS && MARKS.Hi && MARKS.X) ? MARKS : MY_MARKS, dx = P.v[0] - base.X[0], dy = P.v[1] - base.X[1];
+  const B = base.Hi, T = [1, 0, -dx, 0, 1, -dy, 0, 0, 1], M = [0, 1, 2].map(i => [0, 1, 2].map(j => B[i * 3] * T[j] + B[i * 3 + 1] * T[3 + j] + B[i * 3 + 2] * T[6 + j])).flat();
+  let h = M.map(v => v / M[8]).slice(0, 8);
+  const ap = (hh, x, y) => { const w = hh[6] * x + hh[7] * y + 1; return [(hh[0] * x + hh[1] * y + hh[2]) / w, (hh[3] * x + hh[4] * y + hh[5]) / w]; };
+  const res = hh => { const r = [], o = ap(hh, P.v[0], P.v[1]); r.push(o[0] * 3, o[1] * 3); for (const p of P.c) r.push(ap(hh, p[0], p[1])[0]); for (const [rr, L] of P.arcs) for (const p of L) { const q = ap(hh, p[0], p[1]); r.push(Math.hypot(q[0], q[1]) - rr); } return r; };
+  let lam = 1e-3, r0 = res(h), c0 = r0.reduce((t, v) => t + v * v, 0);
+  for (let it = 0; it < 200; it++) {
+    const J = []; for (let k = 0; k < 8; k++) { const e = Math.max(1e-7, Math.abs(h[k]) * 1e-6), h2 = h.slice(); h2[k] += e; const r2 = res(h2); J.push(r2.map((v, i) => (v - r0[i]) / e)); }
+    const N = Array.from({ length: 8 }, (_, a) => Array.from({ length: 8 }, (_, b) => J[a].reduce((t, v, i) => t + v * J[b][i], 0))), g = J.map(col => col.reduce((t, v, i) => t + v * r0[i], 0));
+    let done = false;
+    for (let tries = 0; tries < 10 && !done; tries++) {
+      const Nl = N.map((row, a) => row.map((v, b) => a === b ? v * (1 + lam) + 1e-12 : v)), st = solveLin(Nl, g.map(v => -v)); if (!st) { lam *= 10; continue; }
+      const h2 = h.map((v, k) => v + st[k]), r2 = res(h2), c2 = r2.reduce((t, v) => t + v * v, 0);
+      if (c2 < c0) { h = h2; r0 = r2; const dc = c0 - c2; c0 = c2; lam = Math.max(1e-9, lam / 5); done = true; if (dc < 1e-12) it = 999; } else lam *= 10;
+    }
+    if (!done) break;
+  }
+  const Hi = [...h, 1], arcErr = []; for (const [rr, L] of P.arcs) for (const p of L) { const q = ap(h, p[0], p[1]); arcErr.push(Math.hypot(q[0], q[1]) - rr); }
+  const rms = Math.sqrt(arcErr.reduce((t, v) => t + v * v, 0) / Math.max(1, arcErr.length)), mx = Math.max(0, ...arcErr.map(Math.abs));
+  const toward = P.c.length ? P.c.every(p => ap(h, p[0], p[1])[1] > 0) : true;
+  return { Hi, H: hInv(Hi), rms, mx, ok: toward && rms < 0.15 };
+}
+let LMK = null;
+function lineMarker(file) { // abre a tela de marcação; resolve true quando você confirma
+  return new Promise(async done => {
+    const fr = file ? await lmFrame(file) : null;
+    if (!fr) { msg('Não consegui abrir uma imagem desse vídeo para marcar as linhas.'); done(false); return; }
+    const W = fr.width, H = fr.height, img = fr.getContext('2d').getImageData(0, 0, W, H), R = MK_R();
+    const S = [
+      { k: 'h', txt: 'Toque no aro (o anel laranja).', min: 1, max: 1, col: '#ffd23f' },
+      { k: 'v', txt: 'Toque no ponto embaixo do aro, onde as linhas laranja se encontram.', min: 1, max: 1, col: '#ff7a1a', snap: 'or' },
+      { k: 'c', txt: 'Toque em 2 ou 3 pontos da linha laranja do meio (a reta que vem para a câmera).', min: 2, max: 5, col: '#ff7a1a', snap: 'or' },
+      { k: 'a0', r: R[0], txt: `Arco de ${String(R[0]).replace('.', ',')} m: toque em pelo menos 6 pontos em cima da linha preta, espalhados de uma ponta à outra.`, min: 6, max: 30, col: '#3fd0e0', snap: 'dk' },
+      { k: 'a1', r: R[1], txt: `Arco de ${String(R[1]).replace('.', ',')} m: toque em pelo menos 6 pontos em cima da linha preta, de uma ponta à outra.`, min: 6, max: 30, col: '#7cff6b', snap: 'dk' },
+      { k: 'a2', r: R[2], txt: `Arco de ${String(R[2]).replace('.', ',')} m (opcional): toque em pelo menos 4 pontos, ou em "Pular".`, min: 4, max: 30, col: '#ff6bd6', snap: 'dk', opt: true }
+    ];
+    const pts = Object.fromEntries(S.map(s => [s.k, []])); let si = 0, fit = null, hoopN = null;
+    const box = document.createElement('div'); box.id = 'lmBox';
+    box.innerHTML = `<div class="lmTop"><b id="lmTxt"></b><span id="lmN"></span></div><div class="lmView" id="lmView"><canvas id="lmC"></canvas><canvas id="lmLoupe" width="160" height="160"></canvas></div><div class="lmBtns"><button id="lmUndo">Desfazer</button><button id="lmSkip">Pular</button><button class="main" id="lmNext">Próximo</button><button id="lmX">Cancelar</button></div>`;
+    document.body.appendChild(box); LMK = { pts, S, box }; try { await box.requestFullscreen({ navigationUI: 'hide' }); await screen.orientation.lock('landscape'); } catch (e) {}
+    addEventListener('resize', () => { try { if (LMK) draw(); } catch (e) {} });
+    const C = box.querySelector('#lmC'), cx = C.getContext('2d'), Lp = box.querySelector('#lmLoupe'), lx = Lp.getContext('2d'); C.width = W; C.height = H;
+    const close = ok => { try { screen.orientation.unlock(); if (document.fullscreenElement) document.exitFullscreen(); } catch (e) {} box.remove(); LMK = null; done(ok); };
+    const draw = () => {
+      cx.drawImage(fr, 0, 0); const s = W / 640;
+      for (const st of S) for (const p of pts[st.k]) { cx.fillStyle = st.col; cx.strokeStyle = '#000'; cx.lineWidth = 1.5 * s; cx.beginPath(); cx.arc(p[0] * W, p[1] * H, 4 * s, 0, 7); cx.fill(); cx.stroke(); }
+      if (fit && fit.H) { cx.setLineDash([8 * s, 6 * s]); cx.lineWidth = 2.5 * s; cx.strokeStyle = '#ffd23f';
+        for (const rr of R) { cx.beginPath(); let f0 = true; for (let a = -88; a <= 88; a += 2) { const t = a * Math.PI / 180, q = hApply(fit.H, rr * Math.sin(t), rr * Math.cos(t)); if (!isFinite(q[0])) continue; if (f0) { cx.moveTo(q[0] * W, q[1] * H); f0 = false; } else cx.lineTo(q[0] * W, q[1] * H); } cx.stroke(); }
+        for (const a of [-25, 0, 25]) { const t = a * Math.PI / 180, q0 = hApply(fit.H, 0, 0), q1 = hApply(fit.H, 7 * Math.sin(t), 7 * Math.cos(t)); cx.beginPath(); cx.moveTo(q0[0] * W, q0[1] * H); cx.lineTo(q1[0] * W, q1[1] * H); cx.stroke(); }
+        cx.setLineDash([]); }
+      const st = S[si];
+      const tall = innerHeight > innerWidth * 1.1;
+      box.querySelector('#lmTxt').textContent = (tall && !fit ? 'Deite o celular para a imagem ficar maior. ' : '') + (fit ? (fit.ok ? `Os arcos amarelos tracejados devem cair em cima dos seus arcos pretos. Erro médio: ${Math.round(fit.rms * 100)} cm.` : `Os pontos não fecharam bem (erro médio ${Math.round(fit.rms * 100)} cm). Confira se tocou nos arcos certos e refaça.`) : st.txt);
+      box.querySelector('#lmN').textContent = fit ? '' : `${pts[st.k].length}${st.max > 1 ? ' / mín. ' + st.min : ''}`;
+      box.querySelector('#lmSkip').hidden = fit || !st.opt; box.querySelector('#lmUndo').textContent = fit ? 'Refazer' : 'Desfazer';
+      const nb = box.querySelector('#lmNext'); nb.textContent = fit ? (fit.ok ? 'Confirmar' : 'Confirmar mesmo assim') : 'Próximo'; nb.disabled = !fit && pts[st.k].length < st.min;
+    };
+    const toImg = e => { const r = C.getBoundingClientRect(), s = Math.min(r.width / W, r.height / H), ox = (r.width - W * s) / 2, oy = (r.height - H * s) / 2; return [(e.clientX - r.left - ox) / s, (e.clientY - r.top - oy) / s]; };
+    const loupe = (e, p) => { const r = box.querySelector('#lmView').getBoundingClientRect(); Lp.style.display = 'block'; Lp.style.left = Math.min(r.width - 165, Math.max(5, e.clientX - r.left - 80)) + 'px'; Lp.style.top = Math.max(5, e.clientY - r.top - 200) + 'px';
+      const z = 4, sw = 160 / z; lx.imageSmoothingEnabled = false; lx.clearRect(0, 0, 160, 160); lx.drawImage(C, p[0] - sw / 2, p[1] - sw / 2, sw, sw, 0, 0, 160, 160); lx.strokeStyle = '#ffd23f'; lx.lineWidth = 1.5; lx.beginPath(); lx.moveTo(80, 60); lx.lineTo(80, 100); lx.moveTo(60, 80); lx.lineTo(100, 80); lx.stroke(); };
+    let down = false;
+    C.addEventListener('pointerdown', e => { if (fit) return; down = true; C.setPointerCapture(e.pointerId); loupe(e, toImg(e)); e.preventDefault(); });
+    C.addEventListener('pointermove', e => { if (down) loupe(e, toImg(e)); });
+    C.addEventListener('pointerup', e => {
+      if (!down) return; down = false; Lp.style.display = 'none'; const st = S[si]; let [x, y] = toImg(e); if (x < 0 || y < 0 || x >= W || y >= H) return;
+      if (st.k === 'h') { const k = 480 / W, c2 = document.createElement('canvas'); c2.width = 480; c2.height = Math.round(H * k); const g2 = c2.getContext('2d'); g2.drawImage(fr, 0, 0, c2.width, c2.height); const id = g2.getImageData(0, 0, c2.width, c2.height);
+        const rr = A.hoopFromTap(id.data, c2.width, c2.height, Math.round(x * k), Math.round(y * k)); hoopN = rr.hoop; x = rr.hoop.cx * W; y = rr.hoop.y * H; }
+      else if (st.snap) { const sp = lmSnap(img, Math.round(x), Math.round(y), st.snap); x = sp[0]; y = sp[1]; }
+      const L = pts[st.k]; if (L.length >= st.max) L.shift(); L.push([x / W, y / H]); draw();
+    });
+    const next = () => {
+      if (fit) { if (!fit.H) return; MARKS = { H: fit.H, Hi: fit.Hi, X: pts.v[0], rays: 3, cross: S.filter(s => s.r).reduce((t, s) => t + pts[s.k].length, 0), err: +(fit.rms * 100).toFixed(1), rad: R, hoop: hoopN ? { cx: hoopN.cx, y: hoopN.y, w: hoopN.w } : MY_MARKS.hoop, builtin: true, manual: true, date: new Date().toISOString() };
+        store('arremessos-marcas', JSON.stringify(MARKS));
+        if (hoopN) { const P = profile || { videos: 0, shots: 0, fixes: 0 }; P.hoop = hoopN; P.hoopFixed = true; P.updated = new Date().toISOString(); profile = P; saveProfile(); }
+        try { const c = document.createElement('canvas'), k = Math.min(1, 640 / W); c.width = Math.round(W * k); c.height = Math.round(H * k); c.getContext('2d').drawImage(C, 0, 0, c.width, c.height); store('arremessos-marcas-img', c.toDataURL('image/jpeg', 0.7)); } catch (e) {}
+        try { renderMarks(); } catch (e) {} msg(`Linhas marcadas (erro médio ${Math.round(fit.rms * 100)} cm). As distâncias deste vídeo e dos próximos, com a câmera no mesmo lugar, vêm dessas marcas.`); close(true); return; }
+      if (si < S.length - 1) { si++; draw(); return; }
+      const arcs = S.filter(s => s.r && pts[s.k].length >= s.min).map(s => [s.r, pts[s.k]]);
+      fit = lmFit({ v: pts.v[0], c: pts.c, arcs }, R); draw();
+    };
+    box.querySelector('#lmNext').onclick = next;
+    box.querySelector('#lmSkip').onclick = () => { pts[S[si].k] = []; si = S.length - 1; next(); };
+    box.querySelector('#lmUndo').onclick = () => { if (fit) { fit = null; for (const k in pts) pts[k] = []; si = 0; draw(); return; } const L = pts[S[si].k]; if (L.length) L.pop(); else if (si > 0) si--; draw(); };
+    box.querySelector('#lmX').onclick = () => close(false);
+    draw();
+  });
 }
 function floorGeo(ft) { const g = floorGeo0(ft); if (!g) return g; const c = toCourt(g); return { ...g, cx: c.x, cy: c.y, dist: Math.hypot(c.x, c.y) }; }
 function floorGeo0(ft) {
