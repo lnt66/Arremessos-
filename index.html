@@ -455,7 +455,7 @@ function createAnalyzer(opt) {
   let armed = false, shot = null, netBase = 0, netNow = 0, lockedAt = null, fromPrior = false, keepPrior = false;
   // aprendizado desta sessão
   const L = { n: 0, gr: 0, gr2: 0, br: 0, br2: 0, ratios: [], fixes: 0 };
-  const shots = []; let rejected = 0, dup = 0, recovered = 0, playerOut = null, lastPl = null; const LOG = [];
+  const shots = [], starts = []; let rejected = 0, dup = 0, recovered = 0, playerOut = null, lastPl = null; const LOG = [];
   const D = { frames: 0, ballFrames: 0, hoopFrames: 0, aboveRim: 0, sizes: [], moving: 0, cand: 0 };
 
   function alloc(w, h) {
@@ -860,7 +860,7 @@ function createAnalyzer(opt) {
       if (ball && !shot && (gesture || (armed && ball.y < hoop.top - ball.d * 0.2))) {
         armed = false;
         shot = { t0: t, obs: hist.slice(-6).map(o => ({ t: o.t, x: o.x, y: o.y, d: o.d, n: 0 })), nb: netBase, hoop: { ...hoop }, rel: release(hist), lastAbove: null, crossIn: false, outAgain: false, netHit: false, lastInside: false, wentOutside: false, below: 0 };
-        ev.push({ type: 'shot', shot });
+        ev.push({ type: 'shot', shot }); starts.push({ t, y: ball.y, up: track.length >= 2 && track[track.length - 1].y < track[track.length - 2].y - 0.5 });
         if (globalThis.DBGR) console.log('start', t.toFixed(1), gesture ? 'gesture' : 'armed', ball.x | 0, ball.y | 0, ball.d);
       }
       if (shot) {
@@ -905,10 +905,11 @@ function createAnalyzer(opt) {
     const evs = [];
     let lowSince = null, relaunch = false; // bola voltou para baixo e subiu de novo acima do aro = arremesso novo
     for (const f of pts) {
-      if (f.b.y > netB + w * 1.5) lowSince = f.t; else if (lowSince !== null && f.b.y < rimY - w * 0.3 && !f.b.w && f.t - lowSince < 2.5) relaunch = true;
+      if (f.b.y > netB + w * 1.5) lowSince = f.t; else if (lowSince !== null && f.b.y < rimY - w * 0.3 && !f.b.w && f.t - lowSince < 2.5 && (!starts.length || starts.some(s0 => s0.up && s0.t >= lowSince - 0.3 && s0.t <= f.t + 0.1))) relaunch = true; // só conta se a bola foi lançada de novo (subindo)
       if (!near(f)) continue;
       const e = evs[evs.length - 1];
-      if (e && f.t - e.t1 < 2.2 && !relaunch) e.t1 = f.t; else evs.push({ t0: f.t, t1: f.t });
+      const newLaunch = e && starts.some(s0 => s0.up && s0.y > w * 0.5 && s0.t > e.t0 + 0.6 && s0.t >= e.t1 - 0.4 && s0.t < f.t); // (bola voltando pelo topo da imagem não é lançamento novo) // lançamento novo depois do começo desta passagem pelo aro: é outro arremesso
+      if (e && f.t - e.t1 < 2.2 && !relaunch && !newLaunch) e.t1 = f.t; else evs.push({ t0: f.t, t1: f.t });
       relaunch = false; lowSince = null;
     }
     const out = [], pend = [], stats = [];
@@ -953,6 +954,15 @@ function createAnalyzer(opt) {
         else if (inNet.length >= 4 && side.length <= 1 && f.net > 0.12) p = Math.max(p, 0.7); // bola dentro da rede (ou presa nela)
         else if (layup && !inNet.length && !f.cross) p = Math.min(p, 0.3);
       }
+      { // onde a bola cruza a altura do aro descendo: dentro da largura do aro = cesta, fora = erro (câmera de frente para a tabela)
+        const ni = evs.indexOf(e) + 1, tEnd = Math.min(e.t1 + 1.2, ni < evs.length ? evs[ni].t0 - 0.05 : 1e9), yc = rimY + w * 0.3;
+        const q = pts.filter(f2 => f2.t >= e.t0 - 0.3 && f2.t <= tEnd); let above = false; const xs = [];
+        for (let i = 1; i < q.length; i++) { const a = q[i - 1], b = q[i]; if (a.b.y < rimY - w * 0.2) above = true; if (b.t - a.t > 0.12) continue;
+          if (above && a.b.y < yc && b.b.y >= yc) { const k = (yc - a.b.y) / (b.b.y - a.b.y); xs.push(Math.abs(a.b.x + k * (b.b.x - a.b.x) - h.cx) / w); e.tx = b.t; } }
+        if (xs.length) { if (xs[xs.length - 1] <= 0.58) p = Math.max(p, 0.75); else p = Math.min(p, 0.15); } // vale a última passagem (bola que quica no aro e cai dentro é cesta)
+        else if (!q.some(f2 => f2.b.y < rimY - w * 0.5)) { rejected++; continue; } // a bola nem passou acima do aro: não foi arremesso (drible, bola no alto da mão)
+        if (globalThis.DBGF) console.log('XS', e.t0.toFixed(2), JSON.stringify(xs.map(v => +v.toFixed(2))));
+      }
       if (globalThis.DBGF) console.log('EV', e.t0.toFixed(2), e.t1.toFixed(2), 'p', p.toFixed(2), JSON.stringify(f), JSON.stringify(s.obs.filter(o => o.x !== undefined && o.t >= e.t0 - 0.6 && o.t <= e.t1 + 0.8).map(o => [+o.t.toFixed(2), o.x | 0, o.y | 0, o.d | 0])));
       const rel = lo ? { x: lo.b.x, y: lo.b.y, d: lo.b.d, t: lo.t } : null;
       // onde você estava: sua silhueta no lançamento, usando a sua altura como régua
@@ -968,7 +978,7 @@ function createAnalyzer(opt) {
       if (nearN <= 4 && nearN > 0 && inBody / nearN >= 0.9) { rejected++; continue; } // a "bola" perto do aro era você (mão/corpo perto da câmera)
       let plh = 0, plOver = 0; for (const g of LOG) if (g.pl && g.t >= e.t0 - 0.5 && g.t <= e.t1 + 0.3) { plh = Math.max(plh, (g.pl[3] - g.pl[1]) / w); if (g.pl[0] < h.cx && g.pl[2] > h.cx && g.pl[1] < rimY + w) plOver++; }
       if (!lo && plh > 12 && nearN > 0 && inBody / nearN >= 0.5 && !(p >= 0.5)) { rejected++; continue; } // você passou perto da câmera com a bola: a bola grande na frente do aro não é arremesso
-      out.push(old && old.rev ? old : { n: 0, t: t0, ta: e.t0, plh, plOver, layup, gv, z, ...rec2, made: p >= 0.5, p, f, occ, dNear: dNear / E, doubt: p > 0.2 && p < 0.8, rel, geo: gp || geo(rel) });
+      out.push(old && old.rev ? old : { n: 0, t: t0, ta: e.t0, te: e.t1, tx: e.tx, plh, plOver, layup, gv, z, ...rec2, made: p >= 0.5, p, f, occ, dNear: dNear / E, doubt: p > 0.2 && p < 0.8, rel, geo: gp || geo(rel) });
     }
     // seu arremesso: tempo de voo, velocidade de chegada, altura do arco (deste vídeo + vídeos anteriores)
     const med = a => { const z = a.slice().sort((x, y) => x - y); return z.length ? z[(z.length / 2) | 0] : null; };
@@ -1090,7 +1100,7 @@ function createAnalyzer(opt) {
     flush(t) { if (shot && shot.obs.length > 5) return finish(t); shot = null; return null; },
     get hoop() { return hoop; }, get fromPrior() { return fromPrior; }, get manual() { return manual; },
     masks() { return { W, H, mov, ballM, rimM }; },
-    reset() { LOG.length = 0; D.frames = D.ballFrames = D.hoopFrames = D.aboveRim = D.moving = D.cand = 0; D.sizes = []; shots.length = 0; shot = null; armed = false; track = []; hist = []; L.n = L.gr = L.gr2 = L.br = L.br2 = 0; L.ratios = []; },
+    reset() { LOG.length = 0; starts.length = 0; D.frames = D.ballFrames = D.hoopFrames = D.aboveRim = D.moving = D.cand = 0; D.sizes = []; shots.length = 0; shot = null; armed = false; track = []; hist = []; L.n = L.gr = L.gr2 = L.br = L.br2 = 0; L.ratios = []; },
     relearn() { manual = false; hoop = null; candHits = 0; frameN = 0; W = 0; lastHoopCheck = -99; },
     flip(i) { const s = shots[i]; if (s) { s.made = !s.made; s.fixed = !s.fixed; s.rev = true; s.doubt = false; } },
     review(i, made) { const s = shots[i]; if (s) { if (s.made !== made) s.fixed = !s.fixed; s.made = made; s.rev = true; s.doubt = false; } },
@@ -1315,6 +1325,7 @@ function analyze(src, vw, vh, rot, t, show) {
     if (e.type === 'camera') status('Câmera mexeu, reaprendendo…', 'warn');
     if (e.type === 'hoopConfirmed') status('Aro da sua quadra confirmado', 'on');
     if (e.type === 'hoopMoved') { status('O aro mudou de lugar na imagem: reaprendendo a quadra', 'warn'); }
+    if (e.type === 'shot') lastShotEv = t;
     if (e.type === 'result') { if (show && !live) flash(e.rec.made); render(); saveCur(); }
   }
   if (!A.hoop && !fast && (performance.now() - startT) > 5000 && !tapMode) status('Não achei o aro. Melhore a luz ou toque nele na imagem', 'warn');
@@ -2811,7 +2822,7 @@ function renderFloor() {
 renderFloor();
 $('bFloorReset').onclick = () => { FLOOR = { obs: [], fit: null }; store('arremessos-chao', JSON.stringify(FLOOR)); A.regeo(); render(); saveCur(); renderFloor(); };
 // ---------- ao vivo com a câmera ----------
-let liveT = null, liveSaid = [], wakeL = null, liveEnding = false;
+let lastShotEv = -99, liveT = null, liveSaid = [], wakeL = null, liveEnding = false;
 async function goFull() {
   const st = $('stage');
   try { if (st.requestFullscreen) await st.requestFullscreen({ navigationUI: 'hide' }); else st.classList.add('livefs'); } catch (e) { st.classList.add('livefs'); }
@@ -2997,14 +3008,16 @@ async function liveStart() {
     if (calib) { calTick(); return; }
     if (PROG && !PROG.started) progBegin();
     progTick();
-    if ((tick++ & 1) === 0) { hudUpdate(); return; }
+    const busy = (performance.now() - startT) / 1000 - lastShotEv < 6; // arremesso em andamento: confere a cada segundo para falar logo
+    if ((tick++ & 1) === 0 && !busy) { hudUpdate(); return; }
     if (lightSamples.length < 6 && proc.width) { lightSamples.push(pctx.getImageData(0, 0, proc.width, proc.height).data.slice()); if (lightSamples.length === 6) { const nt = setLight(lightSamples); A.setThr(nt ? 55 * Math.pow(GAINV, 0.25) : 55); if (nt) msg('Modo noturno ligado.'); } }
     const now = (performance.now() - startT) / 1000;
     A.finalize(); try { classifyAll(); } catch (e) {}
     try { setFeet(); applyGeo(); } catch (e) {} // distância pelos pés e pelas marcas do chão já no ao vivo
     const S = A.shots;
     for (const sh of S) {
-      if (sh.manual || now - (sh.ta || sh.t + 1.2) < 1.2) continue;
+      if (sh.manual) continue;
+      if (sh.tx != null ? now - sh.tx < 0.6 : (now - (sh.ta || sh.t + 1.2) < 1.2 || (sh.te != null && now - sh.te < 1.0))) continue; // fala logo que a bola passou pela altura do aro (ou saiu dele)
       if (liveSaid.some(t => Math.abs(t - sh.t) < 1)) continue;
       liveSaid.push(sh.t); flash(sh.made); if ($('bip').checked) beep(sh.made);
       if (PROG) { try { setFeet(); applyGeo(); classifyAll(); } catch (e) {} progShot(A.shots.find(x => x.t === sh.t) || sh); continue; }
