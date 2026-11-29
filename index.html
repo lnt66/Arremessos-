@@ -2705,15 +2705,32 @@ function renderMarks(r) {
 }
 // ---------- marcar as linhas do chão à mão: aro, ponto embaixo dele, linha do meio e vários pontos em cada arco ----------
 // cada toque é puxado para a tinta mais próxima; a conta usa todos os pontos juntos e mostra os arcos calculados para conferir
-async function lmFrame(file) { // um quadro do começo do vídeo, em resolução alta
-  const url = URL.createObjectURL(file), v = document.createElement('video'); v.muted = true; v.playsInline = true; v.preload = 'auto'; v.src = url;
+function lmDraw(src, vw, vh, rot) { // quadro em até 1920 de largura, já virado
+  const dw = rot % 180 ? vh : vw, dh = rot % 180 ? vw : vh, k = Math.min(1, 1920 / dw), W = Math.round(dw * k), H = Math.round(dh * k);
+  const c = document.createElement('canvas'); c.width = W; c.height = H; const x = c.getContext('2d', { willReadFrequently: true });
+  if (!rot) x.drawImage(src, 0, 0, W, H); else { if (rot === 90) x.setTransform(0, 1, -1, 0, W, 0); else if (rot === 270) x.setTransform(0, -1, 1, 0, 0, H); else x.setTransform(-1, 0, 0, -1, W, H); if (rot === 180) x.drawImage(src, 0, 0, W, H); else x.drawImage(src, 0, 0, H, W); }
+  return c;
+}
+async function lmFrame(file) { // primeira imagem do vídeo, pelo mesmo leitor da análise (e, se não der, pelo player)
   try {
-    await new Promise((res, rej) => { v.onloadeddata = res; v.onerror = rej; setTimeout(res, 8000); });
-    v.currentTime = Math.min(0.4, (v.duration || 2) / 4); await new Promise(r => { v.onseeked = r; setTimeout(r, 3000); });
-    if (!v.videoWidth) return null;
-    const k = Math.min(1, 1920 / v.videoWidth), c = document.createElement('canvas'); c.width = Math.round(v.videoWidth * k); c.height = Math.round(v.videoHeight * k);
-    c.getContext('2d').drawImage(v, 0, 0, c.width, c.height); return c;
-  } catch (e) { return null; } finally { URL.revokeObjectURL(url); }
+    if ('VideoDecoder' in window && 'EncodedVideoChunk' in window) {
+      const m = await findMoov(file), info = m ? parseMoov(m) : null;
+      if (info && info.samples && info.samples.length) {
+        const cfg = { codec: info.codec, description: info.desc, codedWidth: info.w, codedHeight: info.h }, x = info.samples.find(q => q.key) || info.samples[0];
+        let out = null; const dec = new VideoDecoder({ output: fr => { try { if (!out) out = lmDraw(fr, fr.displayWidth, fr.displayHeight, info.rot || 0); } finally { fr.close(); } }, error: () => {} });
+        dec.configure(cfg); dec.decode(new EncodedVideoChunk({ type: 'key', timestamp: 0, data: await rdB(file, x.off, x.size) })); await dec.flush(); try { dec.close(); } catch (e) {}
+        if (out) return out;
+      }
+    }
+  } catch (e) { console.error('lmFrame decoder', e); }
+  const url = URL.createObjectURL(file), v = document.createElement('video'); v.muted = true; v.playsInline = true; v.autoplay = true; v.preload = 'auto'; v.src = url;
+  v.style.cssText = 'position:fixed;left:0;top:0;width:2px;height:2px;opacity:0;pointer-events:none'; document.body.appendChild(v);
+  try {
+    await new Promise(res => { v.onloadeddata = res; v.onerror = res; setTimeout(res, 6000); });
+    try { await v.play(); } catch (e) {}
+    await new Promise(res => { const t = setTimeout(res, 4000); v.ontimeupdate = () => { if (v.currentTime > 0.15) { clearTimeout(t); res(); } }; });
+    v.pause(); if (!v.videoWidth) return null; return lmDraw(v, v.videoWidth, v.videoHeight, 0);
+  } catch (e) { return null; } finally { v.remove(); URL.revokeObjectURL(url); }
 }
 function lmSnap(img, x, y, kind) { // puxa o toque para a tinta: preta (arcos) ou laranja (linhas)
   const W = img.width, H = img.height, d = img.data, R = Math.max(6, Math.round(W / 140));
@@ -2757,8 +2774,10 @@ function lmFit(P, R) { // P: { v: [x,y], c: [[x,y]], arcs: [[raio, [[x,y]...]]] 
 let LMK = null;
 function lineMarker(file) { // abre a tela de marcação; resolve true quando você confirma
   return new Promise(async done => {
+    status('Abrindo a imagem do vídeo para marcar as linhas…', 'warn'); msg('Abrindo a imagem do vídeo para marcar as linhas…');
     const fr = file ? await lmFrame(file) : null;
-    if (!fr) { msg('Não consegui abrir uma imagem desse vídeo para marcar as linhas.'); done(false); return; }
+    if (!fr) { msg('Não consegui abrir uma imagem desse vídeo para marcar as linhas. Vou analisar sem a marcação.'); done(false); return; }
+    msg('');
     const W = fr.width, H = fr.height, img = fr.getContext('2d').getImageData(0, 0, W, H), R = MK_R();
     const S = [
       { k: 'h', txt: 'Toque no aro (o anel laranja).', min: 1, max: 1, col: '#ffd23f' },
@@ -2807,6 +2826,7 @@ function lineMarker(file) { // abre a tela de marcação; resolve true quando vo
         store('arremessos-marcas', JSON.stringify(MARKS));
         if (hoopN) { const P = profile || { videos: 0, shots: 0, fixes: 0 }; P.hoop = hoopN; P.hoopFixed = true; P.updated = new Date().toISOString(); profile = P; saveProfile(); }
         try { const c = document.createElement('canvas'), k = Math.min(1, 640 / W); c.width = Math.round(W * k); c.height = Math.round(H * k); c.getContext('2d').drawImage(C, 0, 0, c.width, c.height); store('arremessos-marcas-img', c.toDataURL('image/jpeg', 0.7)); } catch (e) {}
+        try { const c3 = document.createElement('canvas'); c3.width = 480; c3.height = Math.round(480 * H / W); const g3 = c3.getContext('2d'); g3.drawImage(fr, 0, 0, c3.width, c3.height); sceneSave(g3.getImageData(0, 0, c3.width, c3.height)); } catch (e) {}
         try { renderMarks(); } catch (e) {} msg(`Linhas marcadas (erro médio ${Math.round(fit.rms * 100)} cm). As distâncias deste vídeo e dos próximos, com a câmera no mesmo lugar, vêm dessas marcas.`); close(true); return; }
       if (si < S.length - 1) { si++; draw(); return; }
       const arcs = S.filter(s => s.r && pts[s.k].length >= s.min).map(s => [s.r, pts[s.k]]);
