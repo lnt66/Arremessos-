@@ -241,24 +241,35 @@ tr.cur td{background:#2b2012}
     <section class="side">
       <div class="card" data-tab="ajustes">
         <h2>Ajustes</h2>
-        <label>Luz do treino <select id="luz"><option value="auto">Automático (detecta noite sozinho)</option><option value="noite">Noite / pouca luz</option><option value="dia">Dia</option></select></label>
-        <label class="row"><input type="checkbox" id="corpoOn" checked> Analisar o corpo: mão do arremesso, salto, braço e joelho (precisa de internet)</label>
-        <label class="row">Mão dominante <select id="domH"><option value="D">Direita (destro)</option><option value="E">Esquerda (canhoto)</option></select></label>
-        <div class="btns"><button id="bPoseT">Testar o reconhecimento do corpo</button></div>
+        <h3>Você</h3>
+        <label class="row">Mão do arremesso <select id="domH"><option value="D">Direita (destro)</option><option value="E">Esquerda (canhoto)</option></select></label>
+        <label class="row">Sua altura <input type="number" id="myH" min="1.3" max="2.3" step="0.01" inputmode="decimal" style="width:5.5em;font:16px Barlow,sans-serif;background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:8px;min-height:40px;padding:0 8px"> m</label>
+        <p class="note" style="margin-top:0">A altura é a régua do salto e da altura da bola.</p>
+
+        <h3>Leitura do corpo</h3>
+        <label class="row"><input type="checkbox" id="corpoOn" checked> <b>Ligada</b> (deixe sempre ligada)</label>
+        <p class="note" style="margin-top:0">Acha seus pés e sua cabeça em cada arremesso: é o que deixa a distância e o lugar no mapa certos. Também mede salto, braço e joelho. Na primeira vez precisa de internet.</p>
+        <div class="btns"><button id="bPoseT">Testar se está funcionando</button></div>
         <div id="poseT" hidden><p class="note" id="poseTxt"></p><canvas id="poseC" style="width:100%;height:auto;border-radius:10px;border:1px solid var(--line)"></canvas></div>
         <input type="checkbox" id="narrOn" hidden>
-        <label class="row"><input type="checkbox" id="iaView"> Mostrar o que a IA está vendo (laranja = bola, azul = aro)</label>
-        <label class="row"><input type="checkbox" id="camAuto" checked> Medir sozinho a distância e a posição da câmera (pelo tamanho do aro na imagem)</label>
-        <label class="row">Distância da câmera até a cesta
-          <input type="number" id="cam" min="2" max="20" step="0.5" value="7" inputmode="decimal" style="width:5.5em;font:16px Barlow,sans-serif;background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:8px;min-height:40px;padding:0 8px"> m</label>
-        <label class="row">Posição da câmera
-          <select id="ang"><option value="0">Quase de frente para a tabela (sua nova posição)</option><option value="auto">Encostada na parede esquerda (posição antiga)</option><option value="-37">Flanco esquerdo, como na sua quadra (37°)</option><option value="-30">Flanco esquerdo, mais de frente (30°)</option><option value="-45">Flanco esquerdo, diagonal (45°)</option><option value="-60">Flanco esquerdo, mais de lado (60°)</option><option value="-90">Lateral esquerda (90°)</option><option value="0">De frente para a cesta</option><option value="45">Flanco direito, diagonal (45°)</option><option value="90">Lateral direita (90°)</option></select></label>
-        <div class="btns">
-          <button id="bHoop">Procurar aro de novo</button>
-          <button id="bTap">Marcar o aro de novo</button><button id="bMoved">Mudei a câmera ou a tabela de lugar</button>
-          <button id="bReset">Zerar placar</button>
-          <button id="bCopy">Copiar resumo</button>
-        </div>
+
+        <h3>Câmera e quadra</h3>
+        <div id="camSt" class="note" style="margin-top:0"></div>
+        <label class="row">Luz <select id="luz"><option value="auto">Automático (detecta noite sozinho)</option><option value="noite">Noite / pouca luz</option><option value="dia">Dia</option></select></label>
+        <details class="pfd"><summary>Ajuste manual da câmera (só se as linhas do chão não forem achadas)</summary>
+          <label class="row"><input type="checkbox" id="camAuto" checked> Calcular sozinho pelo tamanho do aro</label>
+          <label class="row">Distância da câmera até a cesta <input type="number" id="cam" min="2" max="20" step="0.5" value="7" inputmode="decimal" style="width:5.5em;font:16px Barlow,sans-serif;background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:8px;min-height:40px;padding:0 8px"> m</label>
+          <label class="row">Posição da câmera <select id="ang"><option value="0">Quase de frente para a tabela (sua nova posição)</option><option value="auto">Encostada na parede esquerda (posição antiga)</option><option value="-37">Flanco esquerdo, como na sua quadra (37°)</option><option value="-30">Flanco esquerdo, mais de frente (30°)</option><option value="-45">Flanco esquerdo, diagonal (45°)</option><option value="-60">Flanco esquerdo, mais de lado (60°)</option><option value="-90">Lateral esquerda (90°)</option><option value="0">De frente para a cesta</option><option value="45">Flanco direito, diagonal (45°)</option><option value="90">Lateral direita (90°)</option></select></label>
+        </details>
+
+        <h3>Se algo der errado</h3>
+        <div class="lr lr2"><span>O círculo azul não está em cima do aro</span><button id="bHoop">Procurar o aro</button></div>
+        <div class="lr lr2"><span>Mesmo assim ficou errado</span><button id="bTap">Marcar o aro com o dedo</button></div>
+        <div class="lr lr2"><span>Mudou o lugar da câmera ou da tabela (apaga o que o app aprendeu da quadra)</span><button id="bMoved" class="danger">Mudei de lugar</button></div>
+
+        <h3>Outros</h3>
+        <label class="row" style="flex-wrap:nowrap;align-items:flex-start"><input type="checkbox" id="iaView" style="margin-top:4px"> <span style="flex:1 1 0">Desenhar na imagem o que o app enxerga (bola em laranja, aro em azul). Só para conferir; não muda a contagem.</span></label>
+        <div class="btns"><button id="bReset">Zerar o placar</button><button id="bCopy">Copiar resumo</button></div>
       </div>
       <div class="card" data-tab="quadra stats">
         <h2>Mapa da quadra</h2>
@@ -418,10 +429,10 @@ tr.cur td{background:#2b2012}
       </div>
       <div class="card" data-tab="quadra">
         <h2>Quadra aprendida</h2>
-        <p class="note" style="margin-top:0">O app aprende o chão da sua quadra sozinho: como você tem 1,83 m, o seu tamanho na imagem em cada lugar mostra a que distância você está. Quanto mais vídeos, mais exatas ficam as distâncias.</p>
+        <p class="note" style="margin-top:0">Reserva para quando as linhas pintadas não aparecem: o app usa o seu tamanho na imagem para estimar a distância.</p>
         <div id="floorSt"></div>
-        <h3>Medidas da sua quadra</h3>
-        <p class="note" style="margin-top:0">Medidas tiradas da imagem do seu vídeo de referência (paredes, aro e você com 1,83 m). Se souber as medidas certas, corrija aqui.</p>
+        <details class="pfd"><summary>Medidas antigas da quadra (só usadas se as linhas pintadas não forem achadas)</summary>
+        <p class="note" style="margin-top:0">Com as linhas pintadas calibradas, nada aqui é usado.</p>
         <div class="calin">
           <label>Da cesta até a parede esquerda <input type="number" id="cmL" min="0" max="30" step="0.1" inputmode="decimal"> m</label>
           <label>Da cesta até a parede direita <input type="number" id="cmR" min="0" max="30" step="0.1" inputmode="decimal"> m</label>
@@ -432,6 +443,7 @@ tr.cur td{background:#2b2012}
           <label>Espaço atrás da cesta <input type="number" id="cmB" min="0" max="20" step="0.1" inputmode="decimal"> m</label>
         </div>
         <div class="btns"><button id="bFloorReset">Reaprender o chão (mudei a câmera)</button></div>
+        </details>
       </div>
       <div class="card" data-tab="quadra">
         <h2>O que o app sabe</h2>
@@ -2466,7 +2478,12 @@ async function keepAwake(on) { try { if (on) { if (!wakeA) { wakeA = await navig
 document.addEventListener('visibilitychange', () => { if (!document.hidden && fast) keepAwake(true); });
 try { if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) navigator.serviceWorker.register('sw.js').catch(() => {}); } catch (e) {} // app instalável e sem internet
 // ---------- abas ----------
-for (const b of $('tabs').children) b.onclick = () => { document.body.dataset.t = b.dataset.t; for (const x of $('tabs').children) x.classList.toggle('on', x === b); window.scrollTo({ top: 0 }); if (b.dataset.t === 'quadra' || b.dataset.t === 'stats') court(); if (b.dataset.t === 'comp') renderNBA(); if (b.dataset.t === 'tec') renderTec(); if (b.dataset.t === 'conq') renderConq(); if (b.dataset.t === 'perfil') { try { renderPerfil(); } catch (e) { console.error(e); } } };
+$('myH').value = String(MYH()); $('myH').onchange = () => { const v = +String($('myH').value).replace(',', '.'); if (v > 1.3 && v < 2.3) store('arremessos-altura', String(v)); $('myH').value = String(MYH()); };
+function renderCamSt() { const el = $('camSt'); if (!el) return; let c = null; try { c = mkCam(); } catch (e) {}
+  el.innerHTML = MARKS ? `<b style="color:var(--ok)">✓ Quadra calibrada pelas linhas pintadas.</b>${c ? ` Câmera a ${String(Math.hypot(c.pos[0], c.pos[1]).toFixed(1)).replace('.', ',')} m da cesta e ${String(c.hc.toFixed(2)).replace('.', ',')} m de altura.` : ''} Não precisa ajustar nada aqui; mantenha o celular no mesmo lugar e com zoom 1x.`
+    : `<b style="color:#ffc531">Linhas do chão ainda não achadas.</b> As distâncias são estimadas pelo tamanho do aro. Para calibrar, use "Marcar as linhas num vídeo" na aba Quadra.`; }
+try { renderCamSt(); } catch (e) {}
+for (const b of $('tabs').children) b.onclick = () => { try { renderCamSt(); } catch (e) {} document.body.dataset.t = b.dataset.t; for (const x of $('tabs').children) x.classList.toggle('on', x === b); window.scrollTo({ top: 0 }); if (b.dataset.t === 'quadra' || b.dataset.t === 'stats') court(); if (b.dataset.t === 'comp') renderNBA(); if (b.dataset.t === 'tec') renderTec(); if (b.dataset.t === 'conq') renderConq(); if (b.dataset.t === 'perfil') { try { renderPerfil(); } catch (e) { console.error(e); } } };
 // ---------- quadra aprendida sozinha: chão pelo seu tamanho na imagem (você tem 1,81 m) ----------
 let FLOOR = { obs: [], fit: null }; try { const f0 = JSON.parse(store('arremessos-chao') || 'null'); if (f0 && f0.obs) FLOOR = f0; } catch (e) {}
 function fitFloor() { // altura do corpo na imagem = a·(y dos pés − horizonte)
