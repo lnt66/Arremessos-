@@ -1312,6 +1312,38 @@ function hiGrab(src, vw, vh, rot) { // quadro em resolução maior (até 1280) p
   return x.getImageData(0, 0, W, H);
 }
 function medImg(L) { const W = L[0].width, H = L[0].height, n = L.length, out = new ImageData(W, H), col = new Uint8Array(n), m = n >> 1; for (let p = 0; p < W * H * 4; p++) { if ((p & 3) === 3) { out.data[p] = 255; continue; } for (let k = 0; k < n; k++) col[k] = L[k].data[p]; col.sort(); out.data[p] = col[m]; } return out; }
+// a câmera nunca fica exatamente no mesmo lugar: a calibração guardada é "encaixada" sozinha nas linhas pintadas de cada vídeo
+// (desenha os círculos e a linha laranja com a calibração e mexe um pouco até cair em cima da tinta)
+function mkRefine(bg, base, hoop) {
+  if (!bg || !base || !base.H) return null;
+  const W = bg.width, H = bg.height, d = bg.data, N = W * H, k = W / 480, lum = new Float32Array(N);
+  for (let i = 0; i < N; i++) lum[i] = 0.3 * d[i * 4] + 0.59 * d[i * 4 + 1] + 0.11 * d[i * 4 + 2];
+  const y0 = Math.max(0, Math.round(((hoop ? hoop.bot || hoop.y : 0) + (hoop ? hoop.w : 0)) * k));
+  const I = new Float64Array((W + 1) * (H + 1)); for (let y = 0; y < H; y++) { let row = 0; for (let x = 0; x < W; x++) { row += lum[y * W + x]; I[(y + 1) * (W + 1) + x + 1] = I[y * (W + 1) + x + 1] + row; } }
+  const rq = Math.max(6, Math.round(W / 60)), mean = (x, y) => { const x1 = Math.max(0, x - rq), x2 = Math.min(W, x + rq + 1), y1 = Math.max(0, y - rq), y2 = Math.min(H, y + rq + 1); return (I[y2 * (W + 1) + x2] - I[y1 * (W + 1) + x2] - I[y2 * (W + 1) + x1] + I[y1 * (W + 1) + x1]) / ((x2 - x1) * (y2 - y1)); };
+  const MO = new Uint8Array(N), MD = new Uint8Array(N);
+  for (let y = y0; y < H; y++) for (let x = 0; x < W; x++) { const i = y * W + x, r = d[i * 4], g = d[i * 4 + 1], b = d[i * 4 + 2];
+    if (r > 100 && r - b > 45 && r - g > 18) MO[i] = 1; else if (lum[i] < 120 && lum[i] < mean(x, y) - 22) MD[i] = 1; }
+  const dt = M => { const D = new Float32Array(N); const BIG = 1e4; for (let i = 0; i < N; i++) D[i] = M[i] ? 0 : BIG;
+    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { const i = y * W + x; let v = D[i]; if (x > 0) v = Math.min(v, D[i - 1] + 1); if (y > 0) { v = Math.min(v, D[i - W] + 1); if (x > 0) v = Math.min(v, D[i - W - 1] + 1.4); if (x < W - 1) v = Math.min(v, D[i - W + 1] + 1.4); } D[i] = v; }
+    for (let y = H - 1; y >= 0; y--) for (let x = W - 1; x >= 0; x--) { const i = y * W + x; let v = D[i]; if (x < W - 1) v = Math.min(v, D[i + 1] + 1); if (y < H - 1) { v = Math.min(v, D[i + W] + 1); if (x < W - 1) v = Math.min(v, D[i + W + 1] + 1.4); if (x > 0) v = Math.min(v, D[i + W - 1] + 1.4); } D[i] = v; }
+    return D; };
+  const DO = dt(MO), DD = dt(MD), cap = 12 * W / 1280;
+  const PO = [], PD = []; for (let y = 0.4; y <= 6.2; y += 0.1) PO.push([0, y]);
+  for (const r of (base.rad || [2, 4, 6])) for (let a = -80; a <= 80; a += 1.5) { const t = a * Math.PI / 180; PD.push([r * Math.sin(t), r * Math.cos(t)]); }
+  const Hb = base.H, proj = (Dm, p) => { const w = Hb[6] * p[0] + Hb[7] * p[1] + Hb[8], u = (Hb[0] * p[0] + Hb[1] * p[1] + Hb[2]) / w, v = (Hb[3] * p[0] + Hb[4] * p[1] + Hb[5]) / w; const w2 = Dm[6] * u + Dm[7] * v + 1; return [(Dm[0] * u + Dm[1] * v + Dm[2]) / w2 * W, (Dm[3] * u + Dm[4] * v + Dm[5]) / w2 * H]; };
+  const part = (Dm, P, D) => { let s = 0, n = 0; for (const p of P) { const q = proj(Dm, p); if (!(q[0] >= 0 && q[1] >= y0 && q[0] < W && q[1] < H)) continue; n++; s += Math.min(cap, D[(q[1] | 0) * W + (q[0] | 0)]); } return n >= 8 ? { m: s / n, n } : null; };
+  const cost = Dm => { const a = part(Dm, PO, DO), b = part(Dm, PD, DD); if (!a || !b || b.n < PD.length * 0.25) return 1e9; return 0.4 * a.m + 0.6 * b.m; };
+  const sh = hoop && base.hoop ? [hoop.cx / 480 - base.hoop.cx, hoop.y / (H / k) - base.hoop.y] : [0, 0];
+  let Dm = [1, 0, sh[0], 0, 1, sh[1], 0, 0], best = cost(Dm); const c0 = cost([1, 0, 0, 0, 1, 0, 0, 0]); if (c0 < best) { Dm = [1, 0, 0, 0, 1, 0, 0, 0]; best = c0; }
+  { const D0 = Dm.slice(); for (let ty = -0.06; ty <= 0.061; ty += 0.015) for (let tx = -0.06; tx <= 0.061; tx += 0.015) for (const sc of [0.96, 1, 1.04]) { const T = [sc, 0, D0[2] + tx, 0, sc, D0[5] + ty, 0, 0], c = cost(T); if (c < best) { best = c; Dm = T; } } } // procura grossa: deslocamento e zoom
+  const start = best; let st = [0.01, 0.01, 0.006, 0.01, 0.01, 0.006, 0.006, 0.006];
+  for (let it = 0; it < 22; it++) { let moved = false;
+    for (let rep = 0; rep < 6; rep++) for (let j = 0; j < 8; j++) for (const sg of [1, -1]) { const T = Dm.slice(); T[j] += sg * st[j]; const c = cost(T); if (c < best - 1e-4) { best = c; Dm = T; moved = true; } }
+    if (!moved) st = st.map(v => v / 2); }
+  const Hn = (() => { const D3 = [Dm[0], Dm[1], Dm[2], Dm[3], Dm[4], Dm[5], Dm[6], Dm[7], 1], A3 = Hb, m = []; for (let i = 0; i < 3; i++) for (let j = 0; j < 3; j++) m.push(D3[i * 3] * A3[j] + D3[i * 3 + 1] * A3[3 + j] + D3[i * 3 + 2] * A3[6 + j]); return m.map(v => v / m[8]); })();
+  return { ok: best < 3.2 * W / 1280 && best <= start, H: Hn, Hi: hInv(Hn), cost: best / (W / 1280), start: start / (W / 1280) };
+}
 function marksFromImgs(L) { // procura as marcas no fundo limpo do vídeo
   if (!L || L.length < 3 || !A.hoop) return null; const bg = medImg(L), k = bg.width / 480, h = A.hoop;
   { // pouca luz: estica as cores do chão (como o modo noturno) antes de procurar as marcas
@@ -1519,7 +1551,7 @@ function court() {
 }
 
 try { window.__A = () => A; } catch (e) {}
-try { window.__mk = () => ({ mkCam, headGeo, shotGeo, MARKS, marksGeo, detectMarks, mkLast, DBGM }); } catch (e) {}
+try { window.__mk = () => ({ mkRefine, mkLastRefine, setMarks, mkCam, headGeo, shotGeo, MARKS, marksGeo, detectMarks, mkLast, DBGM }); } catch (e) {}
 try { window.__mv = () => ({ bodyMetrics, classifyShot, poseMoves, ballMoves, geoK, floorNow, floorGeo, toCourt, proc, cam: () => +$('cam').value || 7, angDeg }); } catch (e) {}
 try { window.__arcs = () => arcsSince(0); window.__cands = () => rimCands(); } catch (e) {}
 try { window.__shots = () => A.shots.map(x => ({ t: x.ta ? (x.t + x.ta) / 2 : x.t, made: x.made, p: x.p, f: x.f, occ: x.occ, dn: x.dNear, body: x.body })); } catch (e) {}
@@ -2480,7 +2512,7 @@ try { if ('serviceWorker' in navigator && (location.protocol === 'https:' || loc
 // ---------- abas ----------
 $('myH').value = String(MYH()); $('myH').onchange = () => { const v = +String($('myH').value).replace(',', '.'); if (v > 1.3 && v < 2.3) store('arremessos-altura', String(v)); $('myH').value = String(MYH()); };
 function renderCamSt() { const el = $('camSt'); if (!el) return; let c = null; try { c = mkCam(); } catch (e) {}
-  el.innerHTML = MARKS ? `<b style="color:var(--ok)">✓ Quadra calibrada pelas linhas pintadas.</b>${c ? ` Câmera a ${String(Math.hypot(c.pos[0], c.pos[1]).toFixed(1)).replace('.', ',')} m da cesta e ${String(c.hc.toFixed(2)).replace('.', ',')} m de altura.` : ''} Não precisa ajustar nada aqui; mantenha o celular no mesmo lugar e com zoom 1x.`
+  el.innerHTML = MARKS ? `<b style="color:var(--ok)">✓ Quadra calibrada pelas linhas pintadas${MARKS.fit != null ? ', encaixada sozinha no último vídeo' : ''}.</b>${c ? ` Câmera a ${String(Math.hypot(c.pos[0], c.pos[1]).toFixed(1)).replace('.', ',')} m da cesta e ${String(c.hc.toFixed(2)).replace('.', ',')} m de altura.` : ''} Não precisa ajustar nada: a cada vídeo o app encaixa a calibração nas linhas, mesmo com a câmera um pouco diferente. Use sempre o zoom 1x.`
     : `<b style="color:#ffc531">Linhas do chão ainda não achadas.</b> As distâncias são estimadas pelo tamanho do aro. Para calibrar, use "Marcar as linhas num vídeo" na aba Quadra.`; }
 try { renderCamSt(); } catch (e) {}
 for (const b of $('tabs').children) b.onclick = () => { try { renderCamSt(); } catch (e) {} document.body.dataset.t = b.dataset.t; for (const x of $('tabs').children) x.classList.toggle('on', x === b); window.scrollTo({ top: 0 }); if (b.dataset.t === 'quadra' || b.dataset.t === 'stats') court(); if (b.dataset.t === 'comp') renderNBA(); if (b.dataset.t === 'tec') renderTec(); if (b.dataset.t === 'conq') renderConq(); if (b.dataset.t === 'perfil') { try { renderPerfil(); } catch (e) { console.error(e); } } };
@@ -2742,6 +2774,10 @@ function headGeo(pt, hgt) { // ponto da imagem (0–1) que está a "hgt" metros 
   const dist = Math.hypot(p[0], p[1]); return dist < 20 ? { dx: p[0], dz: p[1], dist, cx: p[0], cy: p[1], mk: 1, hd: 1 } : null;
 }
 function setMarks(r, hoop) {
+  if (r && r.bg && MARKS && MARKS.builtin) { try { const base = MARKS.base || MARKS, f = mkRefine(r.bg, base, hoop); mkLastRefine = f;
+    if (f && f.ok) { const b0 = JSON.parse(JSON.stringify(base)); delete b0.base; delete b0._cam; const X = hApply(f.H, 0, 0);
+      MARKS = { ...b0, H: f.H, Hi: f.Hi, X, hoop: hoop ? { cx: hoop.cx / 480, y: hoop.y / (proc.height || 270), w: hoop.w / 480 } : b0.hoop, builtin: true, fit: +f.cost.toFixed(1), base: b0, date: new Date().toISOString() };
+      store('arremessos-marcas', JSON.stringify(MARKS)); try { renderMarks(r); } catch (e) {} return; } } catch (e) { console.error(e); } }
   const sameHoop = !!(MARKS && MARKS.hoop && hoop && Math.abs(MARKS.hoop.cx * 480 - hoop.cx) < hoop.w * 0.5 && Math.abs(MARKS.hoop.y * (proc.height || 270) - hoop.y) < hoop.w * 0.5);
   if (r && r.ok && MARKS && MARKS.builtin && sameHoop) { try { renderMarks(r); } catch (e) {} return; } // a calibração medida da sua quadra vale mais que a leitura automática
   if (r && r.ok) { try { mkPicture(r); } catch (e) {} MARKS = { H: r.H, Hi: r.Hi, X: r.X, rays: r.rays, cross: r.cross, err: r.err, rad: r.rad, hoop: hoop ? { cx: hoop.cx / 480, y: hoop.y / (proc.height || 270), w: hoop.w / 480 } : null, date: new Date().toISOString() }; store('arremessos-marcas', JSON.stringify(MARKS)); }
@@ -2844,7 +2880,7 @@ function lmFit(P, R) { // P: { v: [x,y], c: [[x,y]], arcs: [[raio, [[x,y]...]]] 
   const toward = P.c.length ? P.c.every(p => ap(h, p[0], p[1])[1] > 0) : true;
   return { Hi, H: hInv(Hi), rms, mx, ok: toward && rms < 0.15 };
 }
-let LMK = null;
+let LMK = null, mkLastRefine = null;
 const LM_FT = 4.2, LM_FTL = 0.6, LM_FTW = 0.1; // linha branca do lance livre: a ~4,2 m do aro, uns 60 cm de comprido e 10 cm de largura (de frente para a cesta)
 // lance livre só vale com os DOIS pés em cima da linha branca (folga de uns 25 cm pela precisão da medida)
 function isFT(s) {
