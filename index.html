@@ -1508,7 +1508,7 @@ try { window.__mk = () => ({ MARKS, marksGeo, detectMarks, mkLast, DBGM }); } ca
 try { window.__mv = () => ({ bodyMetrics, classifyShot, poseMoves, ballMoves, geoK, floorNow, floorGeo, toCourt, proc, cam: () => +$('cam').value || 7, angDeg }); } catch (e) {}
 try { window.__arcs = () => arcsSince(0); window.__cands = () => rimCands(); } catch (e) {}
 try { window.__shots = () => A.shots.map(x => ({ t: x.ta ? (x.t + x.ta) / 2 : x.t, made: x.made, p: x.p, f: x.f, occ: x.occ, dn: x.dNear, body: x.body })); } catch (e) {}
-async function openVid(f) { if (!f) return; if ($('mkAsk').checked) await lineMarker(f); startFile(f); }
+async function openVid(f) { if (!f) return; if ($('mkAsk').checked) { try { await lineMarker(f); } catch (e) { console.error(e); msg('A marcação das linhas falhou; analisando sem ela.'); } } startFile(f); }
 $('fOpen').onchange = e => { const f = e.target.files[0]; e.target.value = ''; openVid(f); };
 $('fAny').onchange = e => { const f = e.target.files[0]; e.target.value = ''; openVid(f); };
 $('mkAsk').checked = store('arremessos-marcar-linhas') === '1'; $('fMk').onchange = async e => { const f = e.target.files[0]; e.target.value = ''; if (!f) return; if (await lineMarker(f)) { document.querySelector('[data-t="treino"]').click(); startFile(f); } };
@@ -2714,24 +2714,32 @@ function lmDraw(src, vw, vh, rot) { // quadro em até 1920 de largura, já virad
   if (!rot) x.drawImage(src, 0, 0, W, H); else { if (rot === 90) x.setTransform(0, 1, -1, 0, W, 0); else if (rot === 270) x.setTransform(0, -1, 1, 0, 0, H); else x.setTransform(-1, 0, 0, -1, W, H); if (rot === 180) x.drawImage(src, 0, 0, W, H); else x.drawImage(src, 0, 0, H, W); }
   return c;
 }
+const lmWait = (pr, ms) => Promise.race([pr, new Promise(r => setTimeout(() => r('tempo'), ms))]); // nada aqui pode travar o app
 async function lmFrame(file) { // primeira imagem do vídeo, pelo mesmo leitor da análise (e, se não der, pelo player)
   try {
     if ('VideoDecoder' in window && 'EncodedVideoChunk' in window) {
-      const m = await findMoov(file), info = m ? parseMoov(m) : null;
+      const m = await lmWait(findMoov(file), 6000), info = m && m !== 'tempo' ? parseMoov(m) : null;
       if (info && info.samples && info.samples.length) {
-        const cfg = { codec: info.codec, description: info.desc, codedWidth: info.w, codedHeight: info.h }, x = info.samples.find(q => q.key) || info.samples[0];
-        let out = null; const dec = new VideoDecoder({ output: fr => { try { if (!out) out = lmDraw(fr, fr.displayWidth, fr.displayHeight, info.rot || 0); } finally { fr.close(); } }, error: () => {} });
-        dec.configure(cfg); dec.decode(new EncodedVideoChunk({ type: 'key', timestamp: 0, data: await rdB(file, x.off, x.size) })); await dec.flush(); try { dec.close(); } catch (e) {}
-        if (out) return out;
+        const cfg = { codec: info.codec, description: info.desc, codedWidth: info.w, codedHeight: info.h };
+        let sup = null; try { sup = await lmWait(VideoDecoder.isConfigSupported(cfg), 3000); } catch (e) {}
+        if (sup && sup !== 'tempo' && sup.supported) {
+          let out = null, got = null; const gotP = new Promise(r => { got = r; });
+          const dec = new VideoDecoder({ output: fr => { try { if (!out) { out = lmDraw(fr, fr.displayWidth, fr.displayHeight, info.rot || 0); got(); } } finally { fr.close(); } }, error: () => got() });
+          dec.configure(cfg);
+          const k0 = Math.max(0, info.samples.findIndex(q => q.key)), S = info.samples.slice(k0, k0 + 8), ts = info.ts || 1;
+          for (let i = 0; i < S.length; i++) { const x = S[i]; dec.decode(new EncodedVideoChunk({ type: i === 0 ? 'key' : (x.key ? 'key' : 'delta'), timestamp: Math.round((x.cts || 0) / ts * 1e6), data: await rdB(file, x.off, x.size) })); }
+          await lmWait(Promise.race([gotP, dec.flush().catch(() => {})]), 4000); try { dec.close(); } catch (e) {}
+          if (out) return out;
+        }
       }
     }
   } catch (e) { console.error('lmFrame decoder', e); }
   const url = URL.createObjectURL(file), v = document.createElement('video'); v.muted = true; v.playsInline = true; v.autoplay = true; v.preload = 'auto'; v.src = url;
   v.style.cssText = 'position:fixed;left:0;top:0;width:2px;height:2px;opacity:0;pointer-events:none'; document.body.appendChild(v);
   try {
-    await new Promise(res => { v.onloadeddata = res; v.onerror = res; setTimeout(res, 6000); });
-    try { await v.play(); } catch (e) {}
-    await new Promise(res => { const t = setTimeout(res, 4000); v.ontimeupdate = () => { if (v.currentTime > 0.15) { clearTimeout(t); res(); } }; });
+    await new Promise(res => { v.onloadeddata = res; v.onerror = res; setTimeout(res, 5000); });
+    try { await lmWait(v.play(), 2000); } catch (e) {}
+    await new Promise(res => { const t = setTimeout(res, 3000); v.ontimeupdate = () => { if (v.currentTime > 0.15) { clearTimeout(t); res(); } }; });
     v.pause(); if (!v.videoWidth) return null; return lmDraw(v, v.videoWidth, v.videoHeight, 0);
   } catch (e) { return null; } finally { v.remove(); URL.revokeObjectURL(url); }
 }
@@ -2797,7 +2805,7 @@ function lineMarker(file) { // abre a tela de marcação; resolve true quando vo
     const box = document.createElement('div'); box.id = 'lmBox';
     box.innerHTML = `<div class="lmTop"><b id="lmTxt"></b><span id="lmN"></span></div><div class="lmView" id="lmView"><canvas id="lmC"></canvas><div class="lmZoom"><button id="lmZi">＋</button><button id="lmZo">－</button><button id="lmZ0">Tudo</button></div></div><div class="lmBtns"><button id="lmUndo">Desfazer</button><button id="lmSkip">Pular</button><button class="main" id="lmNext">Próximo</button><button id="lmX">Cancelar</button></div>`;
     document.body.appendChild(box); LMK = { pts, S, box };
-    try { await box.requestFullscreen({ navigationUI: 'hide' }); await screen.orientation.lock('landscape'); } catch (e) {}
+    try { box.requestFullscreen({ navigationUI: 'hide' }).then(() => screen.orientation.lock('landscape')).catch(() => {}); } catch (e) {}
     const V = box.querySelector('#lmView'), C = box.querySelector('#lmC'), cx = C.getContext('2d'); C.width = W; C.height = H;
     // zoom de foto: dois dedos aumentam, um dedo arrasta, um toque marca o ponto
     let z = 1, tx = 0, ty = 0;
