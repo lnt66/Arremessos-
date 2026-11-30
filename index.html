@@ -158,6 +158,7 @@ tr.cur td{background:#2b2012}
 .lvl{display:flex;gap:14px;align-items:center}.lvl .badge{flex:0 0 76px;height:76px;border-radius:50%;display:grid;place-items:center;font:800 34px/1 "Barlow Condensed",sans-serif;color:#1a0c03;background:radial-gradient(circle at 35% 30%,#ffd28a,#f26b1d 60%,#a8420c)}.lvl b{font:800 26px "Barlow Condensed",sans-serif}
 .medals{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px;margin-top:8px}.md{background:#0b0907;border:1px solid var(--line);border-radius:12px;padding:10px;position:relative}.md.lock{opacity:.55}.md .ic{font-size:26px;line-height:1}.md b{display:block;font:700 15px/1.2 Barlow,sans-serif;margin-top:4px}.md small{display:block;color:var(--mute);font-size:12px;line-height:1.3;margin-top:2px}
 .md .tier{position:absolute;top:8px;right:8px;width:20px;height:20px;border-radius:50%}.t0{background:#6b5a4a}.t1{background:#c07a3a}.t2{background:#c9ced6}.t3{background:#f2c14e}.t4{background:#7fe3f0}
+.md.fam summary{list-style:none;cursor:pointer;display:block;min-height:0;font:inherit}.md.fam summary b{display:block;font:700 15px/1.2 Barlow,sans-serif;margin:4px 0 2px;color:var(--ink)}.md.fam summary small{display:block;color:var(--mute);font-size:12.5px;line-height:1.3;margin-top:2px}.md.fam summary::-webkit-details-marker{display:none}.md.fam[open]{grid-column:1/-1}.stps{display:grid;gap:4px;margin-top:8px}.stp{display:grid;grid-template-columns:14px 1fr auto;gap:8px;align-items:center;font-size:13px;color:var(--mute)}.stp.ok{color:var(--ink)}.stp .tier{position:static;width:12px;height:12px}.stp small{white-space:nowrap}
 .md .pb{height:6px;background:#2a1f15;border-radius:3px;overflow:hidden;margin-top:6px}.md .pb i{display:block;height:100%;background:var(--ball)}
 .toast{position:fixed;left:50%;top:16px;transform:translateX(-50%);z-index:200;background:#1b1510;border:2px solid #f2c14e;border-radius:14px;padding:10px 16px;font:700 16px Barlow,sans-serif;box-shadow:0 8px 30px #000a;max-width:92vw;text-align:center}
 .pcard{background:linear-gradient(135deg,#2a1a0c,#0b0907 60%);border:1px solid #6b4a1e;border-radius:16px;padding:14px;display:grid;grid-template-columns:auto 1fr;gap:14px;align-items:center}
@@ -3539,7 +3540,7 @@ function renderPerfil() {
   ev.push([Hs[0].date, '👟 Primeiro treino']); if (Hs.find(h => /Ao vivo|Treino:/.test(h.src || ''))) ev.push([Hs.find(h => /Ao vivo|Treino:/.test(h.src || '')).date, '📹 Primeiro treino ao vivo']);
   let PH = []; try { PH = JSON.parse(store('arremessos-prog-hist') || '[]'); } catch (e) {} if (PH.length) ev.push([PH[0].date, '🧑‍🏫 Primeiro treino guiado: ' + PH[0].name]);
   const rc = progRecs(); for (const [k, v] of Object.entries(rc)) { const p = allProgs().find(x => x.id === k); if (p) ev.push([v.date, '🏆 Recorde em ' + p.name]); }
-  const stA = achState(); for (const [k, v] of Object.entries(stA)) { const a = ACH.find(x => x[0] === k) || ONE.find(x => x[0] === k); if (a && (v.t >= 3 || a.length === 5)) ev.push([v.d, `${a[1]} ${a[2]}${a.length > 5 ? ' · ' + TIERS[v.t] : ''}`]); }
+  const stA = achState(); for (const [k, v] of Object.entries(stA)) { const a = ACH_ALL.find(x => x.id === k); if (a && a.t >= 3) ev.push([v.d, `${a.ic} ${a.name}: ${a.d}`]); }
   const tot = { n: 0 }; for (const h of Hs) { const prev = tot.n; tot.n += h.a || 0; for (const m of [1000, 5000, 10000]) if (prev < m && tot.n >= m) ev.push([h.date, `🏀 ${m.toLocaleString('pt-BR')} arremessos`]); }
   ev.sort((a, b) => a[0] < b[0] ? 1 : -1);
   $('pfTime').innerHTML = `<div class="scroll"><table class="wk rt"><tbody>${ev.slice(0, 25).map(([d, t]) => `<tr><td>${esc(t)}</td><td><small>${esc(new Date(d).toLocaleDateString('pt-BR'))}</small></td></tr>`).join('')}</tbody></table></div>`;
@@ -3600,53 +3601,96 @@ function achStats() {
   let G = { a: 300, p: 40 }; try { G = Object.assign(G, JSON.parse(store('arremessos-metas') || '{}')); } catch (e) {}
   const wa = {}; for (const h of H) { const k = weekStart(h.date).getTime(); const q = wa[k] = wa[k] || [0, 0]; q[0] += h.a || 0; q[1] += h.c || 0; } st.goalWeeks = Object.values(wa).filter(q => q[0] >= G.a).length; st.goalPct = Object.values(wa).filter(q => q[0] >= 30 && 100 * q[1] / q[0] >= G.p).length;
   st.perfect10 = H.some(h => { const L = h.shots || []; for (let i = 0; i + 10 <= L.length; i++) if (L.slice(i, i + 10).every(x => x[0])) return true; return false; });
+  try { Object.assign(st, achMore(H, S, PH, B)); } catch (e) { console.error(e); }
   return st;
 }
-const ACH = [ // [id, ícone, nome, descrição (use {n}), valor, faixas bronze/prata/ouro/diamante]
-  ['arr', '🏀', 'Volume de treino', '{n} arremessos no total', s => s.shots, [100, 1000, 5000, 20000]],
-  ['ces', '🎯', 'Cestas', '{n} cestas no total', s => s.makes, [50, 500, 2500, 10000]],
-  ['seq', '🔥', 'Mão quente', '{n} cestas seguidas', s => s.streak, [5, 10, 15, 25]],
-  ['pct', '📈', 'Pontaria', 'treino com {n}% (mín. 20 arremessos)', s => s.bestPct, [50, 60, 70, 80]],
-  ['dias', '📅', 'Disciplina', '{n} dias seguidos treinando', s => s.dayStreak, [3, 7, 14, 30]],
-  ['sem', '🗓️', 'Semana cheia', '{n} dias de treino na mesma semana', s => s.weekDays, [3, 4, 5, 7]],
-  ['tot', '🏟️', 'Dedicação', '{n} dias de treino no total', s => s.days, [10, 30, 100, 250]],
-  ['longe', '📏', 'Alcance', '{n} cestas de 5 m ou mais', s => s.far, [10, 50, 200, 1000]],
-  ['lng', '🚀', 'Cesta longa', 'cesta de {n} m', s => Math.floor(s.longest * 10) / 10, [5, 6, 6.75, 7.24]],
-  ['band', '🏃', 'Infiltrador', '{n} bandejas certas', s => s.layups, [20, 100, 400, 1500]],
-  ['mar', '⏱️', 'Maratona', 'treino de {n} arremessos', s => s.maxSess, [100, 200, 300, 500]],
-  ['min', '⌛', 'Resistência', 'treino de {n} minutos', s => Math.floor(s.maxMin), [30, 60, 90, 120]],
-  ['g', '🧑‍🏫', 'Aluno aplicado', '{n} treinos guiados completos', s => s.progs, [1, 10, 50, 150]],
-  ['gk', '🗺️', 'Explorador', '{n} tipos de treino guiado', s => s.progKinds, [2, 4, 6, 7]],
-  ['m1', '⚡', '1 minuto', '{n} cestas em 1 minuto', s => s.min1, [8, 12, 16, 20]],
-  ['ll', '🎳', 'Lance livre', '{n} de 10 lances livres', s => s.ft, [7, 8, 9, 10]],
-  ['volta', '🌍', 'Volta ao mundo', '{n}% na volta ao mundo', s => s.volta, [40, 55, 70, 85]],
-  ['cons', '🧠', 'Mecânica', 'consistência {n}', s => s.cons, [55, 65, 75, 85]],
-  ['nba', '⭐', 'Parece da NBA', '{n}% parecido com um jogador', s => s.nba, [40, 55, 70, 85]],
-  ['meta', '🏁', 'Meta batida', 'meta de arremessos em {n} semanas', s => s.goalWeeks, [1, 4, 12, 26]],
-  ['metp', '🎖️', 'Meta de pontaria', 'meta de aproveitamento em {n} semanas', s => s.goalPct, [1, 4, 12, 26]]
+// números para as 500 conquistas
+function achMore(H, S, PH, B) {
+  const o = {}, M = S.filter(x => x.made), G = M.filter(x => x.geo), side = x => { try { return sideIdx(toCourt(x.geo)); } catch (e) { return null; } };
+  const pctBest = n => Math.max(0, ...H.filter(h => (h.a || 0) >= n).map(h => Math.round(100 * h.c / h.a)));
+  o.p50 = pctBest(50); o.p100 = pctBest(100); o.maxMakes = Math.max(0, ...H.map(h => h.c || 0));
+  o.totMin = Math.round(H.reduce((t, h) => t + (h.dur || 0), 0) / 60);
+  o.near = G.filter(x => x.geo.dist < 3).length; o.mid = G.filter(x => x.geo.dist >= 3 && x.geo.dist < 5).length;
+  o.sL = G.filter(x => side(x) === 0).length; o.sC = G.filter(x => side(x) === 1).length; o.sR = G.filter(x => side(x) === 2).length;
+  o.ftl = M.filter(x => { try { return isFT(x); } catch (e) { return false; } }).length;
+  for (const k of Object.keys(MVT)) o['ty_' + k] = M.filter(x => x.mv && x.mv.ty === k).length;
+  for (const k of ['cross', 'btl', 'btb', 'hes', 'pf', 'jab', 'spin', 'euro', 'hop', 's12', 'run', 'lean']) o['fl_' + k] = S.filter(x => x.mv && (x.mv.fl || []).includes(k)).length;
+  o.jmax = Math.max(0, ...B.map(x => x.body.j || 0)); o.rmax = Math.max(0, ...B.map(x => x.body.r || 0));
+  o.liveN = H.filter(h => /Ao vivo|Treino:/.test(h.src || '')).length;
+  const hr = h => new Date(h.date).getHours(), wd = h => new Date(h.date).getDay();
+  o.morningN = H.filter(h => hr(h) < 8).length; o.nightN = H.filter(h => hr(h) >= 20).length; o.weekendN = H.filter(h => wd(h) === 0 || wd(h) === 6).length;
+  o.months = new Set(H.map(h => h.date.slice(0, 7))).size; o.weeks = new Set(H.map(h => weekStart(h.date).getTime())).size;
+  o.p10N = H.filter(h => { const L = h.shots || []; for (let i = 0; i + 10 <= L.length; i++) if (L.slice(i, i + 10).every(x => x[0])) return true; return false; }).length;
+  o.lefty = B.filter(x => x.body.h === 'E' && x.made).length;
+  o.good50 = H.filter(h => (h.a || 0) >= 30 && h.c / h.a >= 0.5).length;
+  const dm = {}; for (const h of H) { const k = new Date(h.date).toDateString(); dm[k] = (dm[k] || 0) + (h.c || 0); } o.dayMakes = Math.max(0, ...Object.values(dm));
+  return o;
+}
+// 500 conquistas, em famílias: cada degrau de uma família é uma conquista
+const ACH_CAT = { vol: '🏀 Volume', pre: '🎯 Pontaria', con: '📅 Constância', zon: '🗺️ Zonas da quadra', mov: '🕺 Tipos e movimentos', fis: '💪 Físico e mecânica', tre: '🧑‍🏫 Treinos e desafios', esp: '✨ Especiais' };
+const ACH_FAM = [ // [id, categoria, ícone, nome, descrição com {n}, valor, degraus]
+  ['arr', 'vol', '🏀', 'Arremessador', '{n} arremessos no total', s => s.shots, [50, 100, 200, 500, 1000, 1500, 2000, 2500, 3000, 4000, 5000, 7500, 10000, 15000, 20000, 25000, 30000, 50000, 75000, 100000]],
+  ['ces', 'vol', '🎯', 'Cestinha', '{n} cestas no total', s => s.makes, [25, 50, 100, 250, 500, 750, 1000, 1500, 2000, 2500, 4000, 5000, 7500, 10000, 15000, 20000, 25000, 30000, 40000, 50000]],
+  ['ses', 'vol', '📼', 'Treinos analisados', '{n} treinos', s => s.sessions, [1, 3, 5, 10, 20, 30, 40, 50, 75, 100, 150, 200, 250, 300, 500]],
+  ['mar', 'vol', '⏱️', 'Maratona', 'um treino com {n} arremessos', s => s.maxSess, [25, 50, 100, 150, 200, 250, 300, 400, 500, 1000]],
+  ['mmk', 'vol', '🧺', 'Cesta atrás de cesta', 'um treino com {n} cestas', s => s.maxMakes, [10, 25, 50, 75, 100, 150, 200, 300, 500]],
+  ['dmk', 'vol', '☀️', 'Dia cheio', '{n} cestas num só dia', s => s.dayMakes, [25, 50, 100, 200, 300, 500]],
+  ['min', 'vol', '⌛', 'Resistência', 'um treino de {n} minutos', s => Math.floor(s.maxMin), [10, 20, 30, 45, 60, 90, 120, 180]],
+  ['tmin', 'vol', '🕰️', 'Horas de quadra', '{n} minutos de treino no total', s => s.totMin, [60, 180, 300, 600, 1200, 3000, 6000]],
+  ['seq', 'pre', '🔥', 'Mão quente', '{n} cestas seguidas', s => s.streak, [3, 4, 5, 6, 7, 8, 9, 10, 12, 15, 18, 20, 25, 30, 40, 50]],
+  ['p20', 'pre', '📈', 'Pontaria', 'treino com {n}% (mín. 20 arremessos)', s => s.bestPct, [30, 40, 45, 50, 55, 60, 65, 70, 75, 80, 85, 90]],
+  ['p50', 'pre', '📊', 'Pontaria firme', 'treino com {n}% (mín. 50 arremessos)', s => s.p50, [30, 40, 45, 50, 55, 60, 65, 70, 75, 80, 90]],
+  ['p100', 'pre', '🏅', 'Pontaria de ferro', 'treino com {n}% (mín. 100 arremessos)', s => s.p100, [30, 40, 45, 50, 55, 60, 65, 70, 75, 80]],
+  ['g50', 'pre', '✅', 'Acima da média', '{n} treinos com 50% ou mais (mín. 30 arremessos)', s => s.good50, [1, 5, 10, 25, 50, 100]],
+  ['p10', 'pre', '💯', 'Dez seguidas', '{n} treinos com 10 cestas seguidas', s => s.p10N, [1, 3, 5, 10, 25]],
+  ['dias', 'con', '🏟️', 'Dedicação', '{n} dias de treino', s => s.days, [1, 5, 10, 20, 30, 50, 75, 100, 150, 200, 300, 365, 730]],
+  ['dseq', 'con', '📅', 'Disciplina', '{n} dias seguidos treinando', s => s.dayStreak, [2, 3, 4, 5, 7, 10, 14, 21, 30, 60, 90, 180, 365]],
+  ['sem', 'con', '🗓️', 'Semana cheia', '{n} dias de treino na mesma semana', s => s.weekDays, [2, 3, 4, 5, 6, 7]],
+  ['wks', 'con', '📆', 'Semanas ativas', 'treinou em {n} semanas', s => s.weeks, [1, 4, 8, 12, 26, 52, 104]],
+  ['mes', 'con', '🌙', 'Temporadas', 'treinou em {n} meses', s => s.months, [1, 2, 3, 6, 9, 12, 18, 24]],
+  ['cedo', 'con', '🌅', 'Madrugador', '{n} treinos antes das 8h', s => s.morningN, [1, 5, 10, 25, 50]],
+  ['noite', 'con', '🦉', 'Coruja', '{n} treinos depois das 20h', s => s.nightN, [1, 5, 10, 25, 50]],
+  ['fds', 'con', '🛋️', 'Fim de semana na quadra', '{n} treinos no sábado ou domingo', s => s.weekendN, [1, 5, 10, 25, 50, 100]],
+  ['perto', 'zon', '🔵', 'Garrafão', '{n} cestas de perto (até 3 m)', s => s.near, [10, 25, 50, 100, 250, 500, 1000, 2500]],
+  ['media', 'zon', '🟡', 'Meia distância', '{n} cestas de 3 a 5 m', s => s.mid, [10, 25, 50, 100, 250, 500, 1000, 2500]],
+  ['longe', 'zon', '🔴', 'Alcance', '{n} cestas de 5 m ou mais', s => s.far, [5, 10, 25, 50, 100, 250, 500, 1000, 2500]],
+  ['esq', 'zon', '⬅️', 'Lado esquerdo', '{n} cestas pela esquerda', s => s.sL, [10, 25, 50, 100, 250, 500, 1000, 2500]],
+  ['cen', 'zon', '⬆️', 'De frente', '{n} cestas de frente para a cesta', s => s.sC, [10, 25, 50, 100, 250, 500, 1000, 2500]],
+  ['dir', 'zon', '➡️', 'Lado direito', '{n} cestas pela direita', s => s.sR, [10, 25, 50, 100, 250, 500, 1000, 2500]],
+  ['lng', 'zon', '🚀', 'Cesta longa', 'cesta de {n} m', s => Math.floor(s.longest * 100) / 100, [3, 3.5, 4, 4.5, 5, 5.5, 6, 6.5, 6.75, 7, 7.24]],
+  ['band', 'zon', '🏃', 'Infiltrador', '{n} bandejas certas', s => s.layups, [5, 10, 25, 50, 100, 250, 500, 1000]],
+  ['ftl', 'zon', '🎳', 'Na linha', '{n} cestas com os dois pés na linha do lance livre', s => s.ftl, [5, 10, 25, 50, 100, 250, 500, 1000]],
+  ...Object.entries({ parado: '🧍', jumper: '🦘', stepback: '↩️', fadeaway: '🌬️', oneleg: '🦩', turnaround: '🔄', sidestep: '↔️', floater: '🎈', gancho: '🪝', bandeja: '🏃' }).map(([k, ic]) => ['ty' + k, 'mov', ic, MVT[k], '{n} cestas: ' + MVT[k].toLowerCase(), s => s['ty_' + k] || 0, [5, 25, 100, 250]]),
+  ...[['cross', '✖️', 'Crossover'], ['btl', '🦵', 'Entre as pernas'], ['btb', '🔙', 'Por trás das costas'], ['hes', '⏸️', 'Hesitação'], ['pf', '🎭', 'Finta de arremesso'], ['jab', '👣', 'Jab step'], ['spin', '🌀', 'Giro'], ['euro', '🇪🇺', 'Euro step'], ['hop', '🛑', 'Jump stop'], ['s12', '🥁', 'Passada 1-2'], ['run', '💨', 'Runner'], ['lean', '📐', 'Leaner']].map(([k, ic, n]) => ['fl' + k, 'mov', ic, n, n.toLowerCase() + ' em {n} arremessos', s => s['fl_' + k] || 0, [1, 10, 50, 100]]),
+  ['salto', 'fis', '🦘', 'Impulsão', 'salto de {n} cm', s => s.jmax, [10, 15, 20, 25, 30, 35, 40, 45, 50, 60]],
+  ['solt', 'fis', '🙌', 'Soltura alta', 'bola saindo da mão a {n} m', s => Math.floor(s.rmax * 100) / 100, [2, 2.1, 2.2, 2.3, 2.4, 2.5, 2.6, 2.7]],
+  ['cons', 'fis', '🧠', 'Mecânica', 'consistência {n}', s => s.cons, [40, 45, 50, 55, 60, 65, 70, 75, 80, 85, 90]],
+  ['canh', 'fis', '🤚', 'Mão fraca', '{n} cestas com a mão esquerda', s => s.lefty, [1, 5, 10, 25, 50, 100]],
+  ['nba', 'fis', '⭐', 'Parece da NBA', '{n}% parecido com um jogador', s => s.nba, [30, 40, 50, 60, 70, 80, 90]],
+  ['nbaN', 'fis', '🔁', 'Camaleão', 'parecido com {n} jogadores diferentes', s => s.nbaN, [2, 3, 5, 8, 10]],
+  ['g', 'tre', '🧑‍🏫', 'Aluno aplicado', '{n} treinos guiados completos', s => s.progs, [1, 3, 5, 10, 20, 30, 50, 75, 100, 150, 200]],
+  ['gk', 'tre', '🗺️', 'Explorador', '{n} tipos de treino guiado', s => s.progKinds, [1, 2, 3, 4, 5, 6, 7]],
+  ['m1', 'tre', '⚡', '1 minuto', '{n} cestas em 1 minuto', s => s.min1, [5, 6, 7, 8, 9, 10, 11, 12, 14, 15, 18, 20]],
+  ['ll', 'tre', '🥇', 'Lance livre', '{n} de 10 lances livres', s => s.ft, [5, 6, 7, 8, 9, 10]],
+  ['volta', 'tre', '🌍', 'Volta ao mundo', '{n}% na volta ao mundo', s => s.volta, [30, 40, 50, 60, 70, 80, 90]],
+  ['meta', 'tre', '🏁', 'Meta batida', 'meta de arremessos em {n} semanas', s => s.goalWeeks, [1, 2, 4, 8, 12, 26, 52]],
+  ['metp', 'tre', '🎖️', 'Meta de pontaria', 'meta de aproveitamento em {n} semanas', s => s.goalPct, [1, 2, 4, 8, 12, 26, 52]],
+  ['rec', 'tre', '🏆', 'Recordista', '{n} recordes de treino guiado', s => s.recs, [1, 2, 3, 5, 7]],
+  ['vivo', 'esp', '📹', 'Ao vivo', '{n} treinos ao vivo', s => s.liveN, [1, 5, 10, 25, 50, 100]],
+  ['snip', 'esp', '🥷', 'Sniper', 'Avance acertando com {n} arremessos ou menos', s => s.avance < 999 ? 1000 - s.avance : 0, [990, 992, 994]]
 ];
-const ONE = [ // conquistas únicas
-  ['primeiro', '👟', 'Primeiro treino', 'Analisar o primeiro treino', s => s.sessions >= 1],
-  ['aovivo', '📹', 'Ao vivo', 'Fazer um treino ao vivo', s => s.live],
-  ['cedo', '🌅', 'Madrugador', 'Treinar antes das 8h', s => s.morning],
-  ['noite', '🌙', 'Coruja', 'Treinar depois das 20h', s => s.night],
-  ['dez', '💯', 'Perfeito', '10 cestas seguidas num treino', s => s.perfect10],
-  ['rec', '🏆', 'Recordista', 'Bater um recorde de treino guiado', s => s.recs >= 1],
-  ['ll10', '🥇', 'Lance livre perfeito', '10 de 10 nos lances livres', s => s.ft >= 10],
-  ['canhoto', '🤚', 'Mão fraca', '10 cestas com a mão esquerda', s => s.lefty >= 10],
-  ['avance', '🥷', 'Sniper', 'Avance quando acertar com 10 arremessos ou menos', s => s.avance <= 10],
-  ['nba3', '🔁', 'Camaleão', 'Parecer com 3 jogadores da NBA diferentes ao longo das semanas', s => s.nbaN >= 3]
-];
+const ACH_ONE = { treinos: 'treino', guiados: 'guiado', completos: 'completo', recordes: 'recorde', cestas: 'cesta', arremessos: 'arremesso', dias: 'dia', semanas: 'semana', meses: 'mês', tipos: 'tipo', jogadores: 'jogador', diferentes: 'diferente', certas: 'certa', minutos: 'minuto' }, achSing = (d, n) => n !== 1 ? d : d.replace(/\b1 ((?:[a-zçãõé]+ ?)+)/, (m, ws) => { const W = ws.split(' '); let adj = false; return '1 ' + W.map((w, i) => { if (i === 0 || (adj && /^(guiados|completos|diferentes|certas)$/.test(w))) { adj = true; return ACH_ONE[w] || w; } adj = false; return w; }).join(' '); }); // só o que vem logo depois do 1
+const ACH_ALL = []; for (const [id, cat, ic, name, d, f, tr] of ACH_FAM) tr.forEach((n, i) => ACH_ALL.push({ id: id + '_' + i, fam: id, cat, ic, name: tr.length > 1 ? `${name} ${i + 1}` : name, d: id === 'snip' ? d.replace('{n}', 1000 - n) : achSing(d.replace('{n}', n.toLocaleString('pt-BR')), n), f, n, i, last: tr.length - 1, t: Math.min(4, 1 + Math.floor(4 * i / tr.length)) }));
+try { window.__ach = () => ACH_ALL; } catch (e) {}
 const LEVELS = ['Novato', 'Iniciante', 'Aprendiz', 'Arremessador', 'Atirador', 'Especialista', 'Franco-atirador', 'Elite', 'All-Star', 'MVP', 'Lenda'];
 function xpOf(s, got) { return s.shots + s.makes * 2 + s.days * 20 + s.progs * 40 + got * 60; }
 function levelOf(xp) { let L = 0, need = 500, acc = 0; while (xp >= acc + need && L < 60) { acc += need; L++; need = Math.round(need * 1.35); } return { L, acc, need, xp }; }
 function achState() { try { return JSON.parse(store('arremessos-conquistas') || '{}'); } catch (e) { return {}; } }
 function checkAch(announce) { // grava o que foi conquistado agora e avisa
-  const s = achStats(), st = achState(), now = new Date().toISOString(), fresh = [];
-  for (const [id, ic, name, d, f, tr] of ACH) { const v = f(s); let t = 0; tr.forEach((x, i) => { if (v >= x) t = i + 1; }); const old = st[id] ? st[id].t : 0; if (t > old) { st[id] = { t, d: now }; fresh.push(`${ic} ${name} · ${TIERS[t]}`); } }
-  for (const [id, ic, name, d, f] of ONE) if (f(s) && !st[id]) { st[id] = { t: 1, d: now }; fresh.push(`${ic} ${name}`); }
-  store('arremessos-conquistas', JSON.stringify(st));
-  if (announce && fresh.length) { toast('Conquista desbloqueada!<br>' + fresh.slice(0, 3).map(esc).join('<br>') + (fresh.length > 3 ? `<br>+${fresh.length - 3}` : '')); }
+  const s = achStats(), st = achState(), now = new Date().toISOString(), fresh = [], first = !st._v5;
+  for (const a of ACH_ALL) if (!st[a.id] && a.f(s) >= a.n) { st[a.id] = { t: a.t, d: now }; fresh.push(`${a.ic} ${a.name}`); }
+  st._v5 = 1; store('arremessos-conquistas', JSON.stringify(st));
+  if (announce && fresh.length && !first) { toast('Conquista desbloqueada!<br>' + fresh.slice(0, 3).map(esc).join('<br>') + (fresh.length > 3 ? `<br>+${fresh.length - 3}` : '')); }
   return { s, st };
 }
 function toast(html) { const t = document.createElement('div'); t.className = 'toast'; t.innerHTML = html; document.body.appendChild(t); setTimeout(() => t.remove(), 4500); }
@@ -3654,31 +3698,35 @@ let cqF = 'all';
 for (const b of $('cqF').children) b.onclick = () => { cqF = b.dataset.f; for (const x of $('cqF').children) x.classList.toggle('on', x === b); renderConq(); };
 function renderConq() {
   const { s, st } = checkAch(false), dd = d => esc(new Date(d).toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit', year: '2-digit' }));
-  const got = Object.values(st).reduce((t, x) => t + (x.t || 0), 0), maxT = ACH.length * 4 + ONE.length;
-  const xp = xpOf(s, got), lv = levelOf(xp), nm = LEVELS[Math.min(LEVELS.length - 1, Math.floor(lv.L / 2))];
-  $('cqLvl').innerHTML = `<div class="lvl"><div class="badge">${lv.L + 1}</div><div style="flex:1"><b>${nm}</b><br><small style="color:var(--mute)">${xp - lv.acc} de ${lv.need} pontos para o nível ${lv.L + 2}</small><div class="gbar"><i style="width:${Math.min(100, 100 * (xp - lv.acc) / lv.need)}%;background:#f2c14e"></i></div></div></div>
-    <div class="recs"><div><small>Medalhas</small><b>${got} / ${maxT}</b></div><div><small>Pontos</small><b>${xp.toLocaleString('pt-BR')}</b></div></div><p class="note">Pontos: 1 por arremesso, 2 por cesta, 20 por dia treinado, 40 por treino guiado e 60 por medalha.</p>`;
+  const got = ACH_ALL.filter(a => st[a.id]).length, pts = ACH_ALL.filter(a => st[a.id]).reduce((t, a) => t + a.t * 15, 0);
+  const xp = s.shots + s.makes * 2 + s.days * 20 + s.progs * 40 + pts, lv = levelOf(xp), nm = LEVELS[Math.min(LEVELS.length - 1, Math.floor(lv.L / 2))];
+  $('cqLvl').innerHTML = `<div class="lvl"><div class="badge">${lv.L + 1}</div><div style="flex:1"><b>${nm}</b><br><small style="color:var(--mute)">${(xp - lv.acc).toLocaleString('pt-BR')} de ${lv.need.toLocaleString('pt-BR')} pontos para o nível ${lv.L + 2}</small><div class="gbar"><i style="width:${Math.min(100, 100 * (xp - lv.acc) / lv.need)}%;background:#f2c14e"></i></div></div></div>
+    <div class="recs"><div><small>Conquistas</small><b>${got} / ${ACH_ALL.length}</b></div><div><small>Pontos</small><b>${xp.toLocaleString('pt-BR')}</b></div></div>
+    <div class="gbar"><i style="width:${(100 * got / ACH_ALL.length).toFixed(1)}%;background:#f2c14e"></i></div>
+    <p class="note">Pontos: 1 por arremesso, 2 por cesta, 20 por dia treinado, 40 por treino guiado e 15 a 60 por conquista (bronze, prata, ouro, diamante).</p>`;
   // desafios do mês
   const m0 = new Date(); m0.setDate(1); m0.setHours(0, 0, 0, 0); const HM = hist.filter(h => new Date(h.date) >= m0), am = HM.reduce((t, h) => t + (h.a || 0), 0), cm = HM.reduce((t, h) => t + (h.c || 0), 0), dm = new Set(HM.map(h => new Date(h.date).toDateString())).size;
   let PH = []; try { PH = JSON.parse(store('arremessos-prog-hist') || '[]'); } catch (e) {} const pm = PH.filter(x => new Date(x.date) >= m0).length;
   const mes = m0.toLocaleDateString('pt-BR', { month: 'long' }), lastDay = new Date(m0.getFullYear(), m0.getMonth() + 1, 0).getDate(), left = lastDay - new Date().getDate();
   const ch = [['🏀', '1.000 arremessos no mês', am, 1000], ['🎯', '400 cestas no mês', cm, 400], ['📅', '12 dias de treino no mês', dm, 12], ['🧑‍🏫', '8 treinos guiados no mês', pm, 8]];
-  $('cqMon').innerHTML = `<p class="note" style="margin-top:0">Desafios de ${mes} · ${left === 0 ? 'último dia' : 'faltam ' + left + ' dias'}</p>` + ch.map(([ic, n, v, g]) => `<div class="lr lr2"><span>${ic} ${n}</span><b class="${v >= g ? 'ok' : 'wait'}">${v >= g ? 'feito ✓' : v + ' / ' + g}</b></div><div class="gbar"><i style="width:${Math.min(100, 100 * v / g)}%"></i></div>`).join('');
-  // medalhas
-  const cards = [];
-  for (const [id, ic, name, d, f, tr] of ACH) { const v = f(s), t = st[id] ? st[id].t : 0, nextT = Math.min(3, t), goal = tr[nextT], prev = nextT ? tr[nextT - 1] : 0, prog = t >= 4 ? 1 : Math.max(0, Math.min(1, (v - prev) / (goal - prev)));
-    cards.push({ got: t > 0, prog, html: `<div class="md ${t ? '' : 'lock'}"><span class="tier t${t}"></span><div class="ic">${ic}</div><b>${name}${t ? ' · ' + TIERS[t] : ''}</b><small>${t >= 4 ? 'Nível máximo: ' + d.replace('{n}', tr[3]) : 'Próximo: ' + d.replace('{n}', goal.toLocaleString('pt-BR'))}</small><small>Agora: ${(Math.round(v * 10) / 10).toLocaleString('pt-BR')}${t ? ' · desde ' + dd(st[id].d) : ''}</small><div class="pb"><i style="width:${Math.round(100 * prog)}%"></i></div></div>`, name, d: d.replace('{n}', goal), ic, todo: t < 4 });
-  }
-  for (const [id, ic, name, d, f] of ONE) { const g2 = !!st[id]; cards.push({ got: g2, prog: g2 ? 1 : 0, html: `<div class="md ${g2 ? '' : 'lock'}"><span class="tier t${g2 ? 3 : 0}"></span><div class="ic">${ic}</div><b>${name}</b><small>${d}</small>${g2 ? `<small>Conquistada em ${dd(st[id].d)}</small>` : ''}</div>`, todo: !g2 }); }
-  const show = cards.filter(c => cqF === 'all' || (cqF === 'got' ? c.got : c.todo));
-  $('cqAll').innerHTML = `<div class="medals">${show.map(c => c.html).join('')}</div>`;
-  // quase lá
-  const near = cards.filter(c => c.todo && c.prog > 0 && c.prog < 1 && c.d).sort((a, b) => b.prog - a.prog).slice(0, 4);
-  $('cqNext').innerHTML = near.length ? near.map(c => `<div class="lr lr2"><span>${c.ic} ${c.name}: ${esc(c.d)}</span><b class="wait">${Math.round(100 * c.prog)}%</b></div><div class="gbar"><i style="width:${Math.round(100 * c.prog)}%"></i></div>`).join('') : '<p class="note">Treine para começar a encher as barras.</p>';
+  $('cqMon').innerHTML = `<p class="note" style="margin-top:0">Desafios de ${mes} · ${left === 0 ? 'último dia' : left === 1 ? 'falta 1 dia' : 'faltam ' + left + ' dias'}</p>` + ch.map(([ic, n, v, g]) => `<div class="lr lr2"><span>${ic} ${n}</span><b class="${v >= g ? 'ok' : 'wait'}">${v >= g ? 'feito ✓' : v + ' / ' + g}</b></div><div class="gbar"><i style="width:${Math.min(100, 100 * v / g)}%"></i></div>`).join('');
+  // conquistas por categoria
+  const val = a => { try { return a.f(s); } catch (e) { return 0; } }, prevN = a => { const fam = ACH_ALL.filter(x => x.fam === a.fam); return a.i ? fam[a.i - 1].n : 0; };
+  const prog = a => st[a.id] ? 1 : Math.max(0, Math.min(1, (val(a) - prevN(a)) / ((a.n - prevN(a)) || 1)));
+  // um cartão por família: o degrau em que você está, o próximo e a escada inteira ao tocar
+  const famCard = L => { const g = L.filter(a => st[a.id]), nx = L.find(a => !st[a.id]), top = g[g.length - 1], p = nx ? prog(nx) : 1, a0 = L[0], nm = a0.name.replace(/ \d+$/, '');
+    const steps = L.map(a => `<div class="stp ${st[a.id] ? 'ok' : ''}"><span class="tier t${st[a.id] ? a.t : 0}"></span>${esc(a.d)}<small>${st[a.id] ? '✓ ' + dd(st[a.id].d) : a === nx ? Math.round(100 * p) + '%' : ''}</small></div>`).join('');
+    return `<details class="md fam ${g.length ? '' : 'lock'}"><summary><span class="tier t${top ? top.t : 0}"></span><div class="ic">${a0.ic}</div><b>${esc(nm)}</b><small>${g.length} de ${L.length}${top ? ' · ' + esc(top.d) : ''}</small>${nx ? `<small>Próxima: ${esc(nx.d)}</small><div class="pb"><i style="width:${Math.round(100 * p)}%"></i></div>` : '<small style="color:#7fe3f0">Completa!</small>'}</summary><div class="stps">${steps}</div></details>`; };
+  const famOk = L => cqF === 'all' || (cqF === 'got' ? L.some(a => st[a.id]) : L.some(a => !st[a.id]));
+  $('cqAll').innerHTML = Object.entries(ACH_CAT).map(([c, cn]) => { const L = ACH_ALL.filter(a => a.cat === c), g = L.filter(a => st[a.id]).length, fams = [...new Set(L.map(a => a.fam))].map(f => L.filter(a => a.fam === f)).filter(famOk);
+    return `<details class="pfd" ${c === 'vol' ? 'open' : ''}><summary>${cn} <small style="margin-left:auto;color:var(--mute);font-weight:600">${g} / ${L.length}</small></summary><div class="gbar"><i style="width:${(100 * g / L.length).toFixed(1)}%;background:#f2c14e"></i></div>${fams.length ? `<div class="medals">${fams.map(famCard).join('')}</div>` : '<p class="note">Nada aqui neste filtro.</p>'}</details>`; }).join('');
+  // quase lá: o próximo degrau de cada família, os mais perto primeiro
+  const nextOf = {}; for (const a of ACH_ALL) if (!st[a.id] && !nextOf[a.fam]) nextOf[a.fam] = a;
+  const near = Object.values(nextOf).map(a => ({ a, p: prog(a) })).filter(x => x.p > 0 && x.p < 1).sort((x, y) => y.p - x.p).slice(0, 6);
+  $('cqNext').innerHTML = near.length ? near.map(({ a, p }) => `<div class="lr lr2"><span>${a.ic} ${esc(a.name)}: ${esc(a.d)}</span><b class="wait">${Math.round(100 * p)}%</b></div><div class="gbar"><i style="width:${Math.round(100 * p)}%"></i></div>`).join('') : '<p class="note">Treine para começar a encher as barras.</p>';
   // linha do tempo
-  const allN = Object.fromEntries(ACH.map(a => [a[0], a]).concat(ONE.map(a => [a[0], a])));
-  const tl = Object.entries(st).filter(([k]) => allN[k]).sort((a, b) => a[1].d < b[1].d ? 1 : -1).slice(0, 15);
-  $('cqTime').innerHTML = tl.length ? `<div class="scroll"><table class="wk rt"><tbody>${tl.map(([k, v]) => `<tr><td>${allN[k][1]} ${allN[k][2]}${allN[k].length > 5 && v.t ? ' · ' + TIERS[v.t] : ''}</td><td><small>${dd(v.d)}</small></td></tr>`).join('')}</tbody></table></div>` : '<p class="note">Suas conquistas vão aparecer aqui.</p>';
+  const byId = Object.fromEntries(ACH_ALL.map(a => [a.id, a])), tl = Object.entries(st).filter(([k]) => byId[k]).sort((a, b) => a[1].d < b[1].d ? 1 : -1).slice(0, 20);
+  $('cqTime').innerHTML = tl.length ? `<div class="scroll"><table class="wk rt"><tbody>${tl.map(([k, v]) => `<tr><td>${byId[k].ic} ${esc(byId[k].name)} <small style="color:var(--mute)">${esc(byId[k].d)}</small></td><td><small>${dd(v.d)}</small></td></tr>`).join('')}</tbody></table></div>` : '<p class="note">Suas conquistas vão aparecer aqui.</p>';
 }
 // ---------- técnica: consistência, cesta × erro, evolução e dicas ----------
 const TM = [ // métricas do arremesso: nome, leitura, escala (variação "normal"), formato
