@@ -420,6 +420,10 @@ tr.cur td{background:#2b2012}
         <div id="recs"><p class="note">Aparece depois do primeiro treino.</p></div>
       </div>
       <div class="card" data-tab="stats">
+        <h2>Lance livre</h2>
+        <div id="ftSt"><p class="note">Aparece depois de um treino com lances livres.</p></div>
+      </div>
+      <div class="card" data-tab="stats">
         <h2>Temporada</h2>
         <div id="season"><p class="note">Aparece depois do primeiro treino.</p></div>
       </div>
@@ -1935,25 +1939,49 @@ function sessDetail(h) {
    ${zonesHTML(L)}
    <div class="list" style="max-height:260px;margin-top:8px"><table><thead><tr><th>#</th><th>Tempo</th><th>Resultado</th><th class="n">Dist.</th><th>Zona</th></tr></thead><tbody>${L.map((s, i) => `<tr><td>${i + 1}</td><td>${fmtT(s.t)}</td><td style="color:${s.made ? 'var(--ok)' : 'var(--bad)'}">${s.made ? 'Cesta' : 'Erro'}${s.manual ? ' <span class="fx">manual</span>' : s.fixed ? ' <span class="fx">corrigido</span>' : ''}</td><td class="n">${s.geo ? s.geo.dist.toFixed(1).replace('.', ',') + ' m' : '–'}</td><td>${s.geo ? zone(s.geo.dist) : '–'}</td></tr>`).join('')}</tbody></table></div></div>`;
 }
+// vídeos mandados no mesmo dia contam como um treino só
+const dayKey = d => { const t = new Date(d); return t.getFullYear() + '-' + (t.getMonth() + 1) + '-' + t.getDate(); };
+let DAYS = {};
+function histDays(H) { const m = new Map();
+  for (const h of H.slice().sort((a, b) => a.date < b.date ? -1 : 1)) { const k = dayKey(h.date), g = m.get(k);
+    if (!g) m.set(k, { ...h, id: h.id, ids: [h.id], vids: 1, shots: (h.shots || []).slice() });
+    else { g.a = (+g.a || 0) + (+h.a || 0); g.c = (+g.c || 0) + (+h.c || 0); g.dur = (g.dur || 0) + (h.dur || 0); g.fix = (+g.fix || 0) + (+h.fix || 0); g.shots = g.shots.concat(h.shots || []); g.ids.push(h.id); g.vids++; g.id = 'dia-' + k; g.src = g.vids + ' vídeos'; } }
+  const L = [...m.values()]; for (const d of L) DAYS[d.id] = d; return L; }
+const findSess = id => hist.find(h => h.id === id) || DAYS[id] || null;
+function renderFT() {
+  const D = histDays(hist), L = D.flatMap(h => (h.shots || []).map(x => ({ ...unpack(x), date: h.date }))).filter(x => { try { return isFTshot(x); } catch (e) { return false; } });
+  const pc = (c, a) => a ? Math.round(100 * c / a) + '%' : '–', el = $('ftSt');
+  if (!L.length) { el.innerHTML = '<p class="note">Nenhum lance livre ainda. Só conta com os <b>dois pés em cima da linha branca</b> (4,2 m) e <b>parado</b> na hora do arremesso, sem salto nem passada. Precisa da leitura do corpo ligada.</p>'; return; }
+  const c = L.filter(x => x.made).length; let run = 0, best = 0; for (const x of L) { run = x.made ? run + 1 : 0; best = Math.max(best, run); }
+  const last = L.slice(-20), w0 = Date.now() - 7 * 864e5, W = L.filter(x => new Date(x.date).getTime() >= w0);
+  const byD = {}; for (const x of L) { const k = dayKey(x.date); (byD[k] = byD[k] || { d: x.date, a: 0, c: 0 }).a++; if (x.made) byD[k].c++; }
+  const rows = Object.values(byD).slice(-10).reverse();
+  el.innerHTML = `<div class="tot"><div><small>Lances</small><b>${L.length}</b></div><div><small>Cestas</small><b>${c}</b></div><div><small>Acerto</small><b>${pc(c, L.length)}</b></div><div><small>Seguidas</small><b>${best}</b></div></div>
+    <div class="lr lr2"><span>Últimos 20 lances</span><b>${pc(last.filter(x => x.made).length, last.length)}</b></div>
+    <div class="lr lr2"><span>Últimos 7 dias</span><b>${W.length ? pc(W.filter(x => x.made).length, W.length) + ` (${W.filter(x => x.made).length} de ${W.length})` : '–'}</b></div>
+    <h3>Por treino</h3><div class="scroll"><table class="wk rt"><tbody>${rows.map(r => `<tr><td>${esc(new Date(r.d).toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' }))}</td><td><b>${pc(r.c, r.a)}</b></td><td>${r.c} de ${r.a}</td></tr>`).join('')}</tbody></table></div>
+    <p class="note">Só conta com os dois pés em cima da linha branca e parado na hora do arremesso (sem salto, sem passada, sem cair para o lado). Precisa da leitura do corpo ligada.</p>`;
+}
 function renderHist() {
-  const all = hist.slice().sort((a, b) => a.date < b.date ? 1 : -1);
+  const all = histDays(hist).sort((a, b) => a.date < b.date ? 1 : -1);
   const H = per ? all.filter(h => Date.now() - new Date(h.date) < per * 864e5) : all;
   for (const b of $('per').children) b.classList.toggle('on', +b.dataset.p === per);
   const ta = H.reduce((n, h) => n + (h.a || 0), 0), tc = H.reduce((n, h) => n + (h.c || 0), 0);
   $('hT').textContent = H.length; $('hA').textContent = ta; $('hC').textContent = tc; $('hP').textContent = pc(tc, ta);
   const shots = H.flatMap(h => (h.shots || []).map(unpack));
   const bestS = H.filter(h => h.a >= 5).reduce((b, h) => !b || h.c / h.a > b.c / b.a ? h : b, null);
-  const days = new Set(H.map(h => new Date(h.date).toDateString())).size;
+  const days = H.length;
   $('hMore').innerHTML = H.length ? `<div><b>${Math.round(ta / H.length)}</b>arremessos por treino</div><div><b>${bestS ? pc(bestS.c, bestS.a) : '–'}</b>melhor treino${bestS ? ' (' + esc(new Date(bestS.date).toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' })) + ')' : ''}</div><div><b>${days}</b>${days === 1 ? 'dia treinado' : 'dias treinados'}</div>` : '';
   const last = H.slice(0, 15).reverse();
   $('evo').innerHTML = last.length ? '<div class="evo">' + last.map(h => { const p = h.a ? Math.round(100 * h.c / h.a) : 0; return `<div title="${+h.c || 0}/${+h.a || 0}"><span>${p}%</span><i style="height:${p}%"></i></div>`; }).join('') + '</div><div class="evol">' + last.map(h => `<span>${esc(new Date(h.date).toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' }))}</span>`).join('') + '</div>'
     : '<p class="note">Aparece depois do primeiro treino.</p>';
   $('zones').innerHTML = zonesHTML(shots);
   $('sessList').innerHTML = H.length ? H.map(h => { const p = pc(h.c, h.a), id = esc(h.id), open = openDet === h.id;
-    return `<div class="sess"><div class="d">${esc(fmtD(h.date))}${cur && h.id === cur.id ? ' · atual' : ''}<small>${esc(h.src || '')} · ${+h.c || 0} de ${+h.a || 0}${h.fix ? ' · ' + (+h.fix) + ' corrigido' + (h.fix > 1 ? 's' : '') : ''}</small></div><div class="p">${p}</div><button data-o="${id}">${open ? 'Fechar' : 'Detalhes'}</button><button data-v="${id}">Mapa</button><button data-x="${id}">${delArm === h.id ? 'Confirmar apagar' : 'Apagar treino'}</button>${open ? sessDetail(h) : ''}</div>`; }).join('')
+    return `<div class="sess"><div class="d">${esc(fmtD(h.date))}${cur && (h.ids || [h.id]).includes(cur.id) ? ' · atual' : ''}<small>${esc(h.src || '')} · ${+h.c || 0} de ${+h.a || 0}${h.fix ? ' · ' + (+h.fix) + ' corrigido' + (h.fix > 1 ? 's' : '') : ''}</small></div><div class="p">${p}</div><button data-o="${id}">${open ? 'Fechar' : 'Detalhes'}</button><button data-v="${id}">Mapa</button><button data-x="${id}">${delArm === h.id ? 'Confirmar apagar' : 'Apagar treino'}</button>${open ? sessDetail(h) : ''}</div>`; }).join('')
     : '<p class="note">Nenhum treino ' + (per ? 'neste período.' : 'salvo ainda.') + '</p>';
   renderEvo(H);
-  renderRecs(hist); try { renderMvStats(); } catch (e) { console.error(e); } try { renderSeason(); } catch (e) { console.error(e); } renderGoals(); renderNBA(); bkCheck(); try { renderTec(); } catch (e) { console.error(e); } try { if (document.body.dataset.t === 'conq') renderConq(); if (document.body.dataset.t === 'perfil') renderPerfil(); } catch (e) { console.error(e); }
+  try { renderFT(); } catch (e) { console.error(e); }
+  renderRecs(histDays(hist)); try { renderMvStats(); } catch (e) { console.error(e); } try { renderSeason(); } catch (e) { console.error(e); } renderGoals(); renderNBA(); bkCheck(); try { renderTec(); } catch (e) { console.error(e); } try { if (document.body.dataset.t === 'conq') renderConq(); if (document.body.dataset.t === 'perfil') renderPerfil(); } catch (e) { console.error(e); }
   renderLearn();
 }
 // ---------- metas da semana ----------
@@ -1990,7 +2018,7 @@ function myStyle(recent) { // seu perfil de arremessos (os 300 mais recentes ou 
   R.mvN = nm;
   R.u = nm >= 25 ? { sb: sh(x => x.mv.ty === 'stepback'), fa: sh(x => x.mv.ty === 'fadeaway' || has(x, 'fade')), fl: sh(x => x.mv.ty === 'floater'), eu: sh(x => has(x, 'euro')), hk: sh(x => x.mv.ty === 'gancho'), la: sh(x => x.mv.ty === 'bandeja'), pu: nb.length >= 15 ? nb.filter(x => has(x, 'pull')).length / nb.length : 0, cs: nb.length >= 15 ? nb.filter(x => has(x, 'sem')).length / nb.length : null, cr: sh(x => has(x, 'cross')), pf: sh(x => has(x, 'pf')), jb: sh(x => has(x, 'jab')), sp: sh(x => has(x, 'spin')), hs: sh(x => has(x, 'hes')), ss: sh(x => x.mv.ty === 'sidestep') } : null;
   const lg = G.filter(x => x.geo.dist >= 4); R.corner = lg.length >= 20 ? lg.filter(x => { const cc = toCourt(x.geo); return Math.atan2(Math.abs(cc.x), Math.max(0.01, cc.y)) * 180 / Math.PI >= 60; }).length / lg.length : null;
-  const ftz = G.filter(x => isFT(x)); R.ft = ftz.length >= 10 ? ftz.filter(x => x.made).length / ftz.length : null;
+  const ftz = G.filter(x => isFTshot(x)); R.ft = ftz.length >= 10 ? ftz.filter(x => x.made).length / ftz.length : null;
   const J = L.filter(x => x.body && x.body.j != null); R.jump = J.length >= 10 ? J.reduce((t, x) => t + x.body.j, 0) / J.length : null;
   return R;
 }
@@ -2050,8 +2078,8 @@ function renderNBA() {
   const sides = [0, 0, 0]; for (const x of M.G) { const c = toCourt(x.geo); sides[sideIdx(c)]++; } const sb = sides.indexOf(Math.max(...sides)); if (sides[sb] / M.N > 0.45) tags.push(['Prefere a esquerda', 'Prefere de frente', 'Prefere a direita'][sb]);
   let pm = 0, nm = 0, pmm = 0, nmm = 0; for (let i = 1; i < L.length; i++) { if (L[i - 1].made) { pm++; pmm += L[i].made; } else { nm++; nmm += L[i].made; } }
   const hot = pm >= 15 && nm >= 15 ? pmm / pm - nmm / nm : 0; if (hot > 0.08) tags.push('Embala na sequência'); else if (pm >= 15 && nm >= 15 && hot < -0.08) tags.push('Se recupera bem do erro');
-  const SS = hist.filter(h => (h.a || 0) >= 15).slice(-10).map(h => h.c / h.a), sd = SS.length >= 4 ? Math.sqrt(SS.reduce((t, v) => t + (v - SS.reduce((a, b) => a + b, 0) / SS.length) ** 2, 0) / SS.length) : null; if (sd != null) tags.push(sd < 0.07 ? 'Constante' : sd > 0.14 ? 'Oscila muito entre treinos' : 'Regular');
-  const rit = hist.filter(h => h.dur > 120 && h.a).slice(-10).map(h => h.a / (h.dur / 60)), rm = rit.length ? rit.reduce((a, b) => a + b, 0) / rit.length : null; if (rm) tags.push(rm > 5 ? 'Ritmo intenso' : rm < 2.5 ? 'Ritmo calmo' : 'Ritmo moderado');
+  const SS = histDays(hist).filter(h => (h.a || 0) >= 15).slice(-10).map(h => h.c / h.a), sd = SS.length >= 4 ? Math.sqrt(SS.reduce((t, v) => t + (v - SS.reduce((a, b) => a + b, 0) / SS.length) ** 2, 0) / SS.length) : null; if (sd != null) tags.push(sd < 0.07 ? 'Constante' : sd > 0.14 ? 'Oscila muito entre treinos' : 'Regular');
+  const rit = histDays(hist).filter(h => h.dur > 120 && h.a).slice(-10).map(h => h.a / (h.dur / 60)), rm = rit.length ? rit.reduce((a, b) => a + b, 0) / rit.length : null; if (rm) tags.push(rm > 5 ? 'Ritmo intenso' : rm < 2.5 ? 'Ritmo calmo' : 'Ritmo moderado');
   const MM = myMech(); if (MM) { tags.push(MM.tp < 0.55 ? 'Soltura rápida' : MM.tp > 0.8 ? 'Soltura lenta' : 'Soltura média'); tags.push(MM.mo < 0.5 ? 'Arremesso em 1 tempo' : 'Arremesso em 2 tempos'); if (MM.jr > 0.1) tags.push('Salta bastante'); }
   lines.push(`Você arremessa em média de <b>${ftm(M.dist)}</b>. Seu lugar preferido: <b>${ZNAME[big].toLowerCase()}</b> (${pctS(M.z[big])} dos arremessos).`);
   if (best != null && worst != null && best !== worst) lines.push(`Ponto forte: <b>${ZNAME[best].toLowerCase()}</b> (${pctS(M.raw[best])}). Onde mais precisa treinar: <b>${ZNAME[worst].toLowerCase()}</b> (${pctS(M.raw[worst])}).`);
@@ -2139,7 +2167,7 @@ function seasonSum(H) {
 }
 function renderSeason() {
   const el = $('season'), byM = {}, mk = d => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0'), nm = k => MESES[+k.slice(5) - 1] + ' de ' + k.slice(0, 4);
-  for (const h of hist) { const d = new Date(h.date); if (!isNaN(d)) (byM[mk(d)] = byM[mk(d)] || []).push(h); }
+  for (const h of histDays(hist)) { const d = new Date(h.date); if (!isNaN(d)) (byM[mk(d)] = byM[mk(d)] || []).push(h); }
   if (!hist.length) { el.innerHTML = '<p class="note">Aparece depois do primeiro treino.</p>'; return; }
   const now = new Date(), ck = mk(now), pk = mk(new Date(now.getFullYear(), now.getMonth() - 1, 1));
   const C = seasonSum(byM[ck] || []), P = byM[pk] ? seasonSum(byM[pk]) : null;
@@ -2312,8 +2340,8 @@ $('per').onclick = e => { const b = e.target.closest('button[data-p]'); if (b) {
 $('sessList').onclick = e => {
   const v = e.target.closest('button[data-v]'), x = e.target.closest('button[data-x]'), o = e.target.closest('button[data-o]');
   if (o) { openDet = openDet === o.dataset.o ? null : o.dataset.o; renderHist(); }
-  if (v) { viewSess = hist.find(h => h.id === v.dataset.v) || null; court(); $('viewing').scrollIntoView({ block: 'nearest' }); }
-  if (x) { const id = x.dataset.x; if (delArm === id) { delArm = null; delSess(id); } else { delArm = id; renderHist(); } }
+  if (v) { viewSess = findSess(v.dataset.v); court(); $('viewing').scrollIntoView({ block: 'nearest' }); }
+  if (x) { const id = x.dataset.x; if (delArm === id) { delArm = null; for (const k of (DAYS[id] && DAYS[id].ids) || [id]) delSess(k); } else { delArm = id; renderHist(); } }
 };
 $('bBack').onclick = () => { viewSess = null; court(); };
 // ---------- aprendizado da quadra ----------
@@ -2895,6 +2923,15 @@ function lmFit(P, R) { // P: { v: [x,y], c: [[x,y]], arcs: [[raio, [[x,y]...]]] 
 let LMK = null, mkLastRefine = null;
 const LM_FT = 4.2, LM_FTL = 0.6, LM_FTW = 0.1; // linha branca do lance livre: a ~4,2 m do aro, uns 60 cm de comprido e 10 cm de largura (de frente para a cesta)
 // lance livre só vale com os DOIS pés em cima da linha branca (folga de uns 25 cm pela precisão da medida)
+// lance livre de verdade: os dois pés em cima da linha branca E parado na hora do arremesso (sem salto, sem passada, sem cair para os lados)
+function isFTshot(x) {
+  if (!isFT(x) || !x.body) return false; const mv = x.mv || {}, fl = mv.fl || [], mk = mv.mk || {};
+  if (x.body.j != null && x.body.j > 6) return false;
+  if (['stepback', 'fadeaway', 'oneleg', 'turnaround', 'sidestep', 'floater', 'bandeja', 'gancho'].includes(mv.ty)) return false;
+  if (fl.some(f => ['run', 'lean', 'euro', 's12', 'hop'].includes(f))) return false;
+  if (mk.ldz != null && Math.hypot(mk.ldx || 0, mk.ldz) > 0.35) return false;
+  return true;
+}
 function isFT(s) {
   const g = s && s.geo; if (!g) return false; const TOL = 0.25, on = (p, k) => p && Math.abs(p.cx) <= LM_FTL / 2 + TOL * k && Math.abs(p.cy - LM_FT) <= LM_FTW / 2 + TOL, mid = p => on(p, 0), foot = p => on(p, 0.6);
   const f2 = s.body && s.body.ft2; if (f2 && typeof marksGeo === 'function' && MARKS) { const a = marksGeo([f2[0], f2[1]]), b = marksGeo([f2[2], f2[3]]); if (a && b) return foot(a) && foot(b) && mid({ cx: (a.cx + b.cx) / 2, cy: (a.cy + b.cy) / 2 }); }
@@ -3578,7 +3615,7 @@ $('pfRep').onclick = async () => { // relatório em imagem
 // ---------- conquistas: nível, medalhas, desafios do mês ----------
 const TIERS = ['', 'Bronze', 'Prata', 'Ouro', 'Diamante'];
 function achStats() {
-  const H = hist.slice().sort((a, b) => a.date < b.date ? -1 : 1), S = H.flatMap(h => (h.shots || []).map(x => ({ ...unpack(x), date: h.date })));
+  const H = histDays(hist), S = H.flatMap(h => (h.shots || []).map(x => ({ ...unpack(x), date: h.date })));
   const st = { shots: S.length, makes: S.filter(x => x.made).length, sessions: H.length };
   let run = 0, best = 0; for (const h of H) { run = 0; for (const x of (h.shots || [])) { run = x[0] ? run + 1 : 0; best = Math.max(best, run); } } st.streak = best;
   st.bestPct = Math.max(0, ...H.filter(h => (h.a || 0) >= 20).map(h => Math.round(100 * h.c / h.a)));
@@ -3612,7 +3649,7 @@ function achMore(H, S, PH, B) {
   o.totMin = Math.round(H.reduce((t, h) => t + (h.dur || 0), 0) / 60);
   o.near = G.filter(x => x.geo.dist < 3).length; o.mid = G.filter(x => x.geo.dist >= 3 && x.geo.dist < 5).length;
   o.sL = G.filter(x => side(x) === 0).length; o.sC = G.filter(x => side(x) === 1).length; o.sR = G.filter(x => side(x) === 2).length;
-  o.ftl = M.filter(x => { try { return isFT(x); } catch (e) { return false; } }).length;
+  o.ftl = M.filter(x => { try { return isFTshot(x); } catch (e) { return false; } }).length;
   for (const k of Object.keys(MVT)) o['ty_' + k] = M.filter(x => x.mv && x.mv.ty === k).length;
   for (const k of ['cross', 'btl', 'btb', 'hes', 'pf', 'jab', 'spin', 'euro', 'hop', 's12', 'run', 'lean']) o['fl_' + k] = S.filter(x => x.mv && (x.mv.fl || []).includes(k)).length;
   o.jmax = Math.max(0, ...B.map(x => x.body.j || 0)); o.rmax = Math.max(0, ...B.map(x => x.body.r || 0));
@@ -3659,7 +3696,7 @@ const ACH_FAM = [ // [id, categoria, ícone, nome, descrição com {n}, valor, d
   ['dir', 'zon', '➡️', 'Lado direito', '{n} cestas pela direita', s => s.sR, [10, 25, 50, 100, 250, 500, 1000, 2500]],
   ['lng', 'zon', '🚀', 'Cesta longa', 'cesta de {n} m', s => Math.floor(s.longest * 100) / 100, [3, 3.5, 4, 4.5, 5, 5.5, 6, 6.5, 6.75, 7, 7.24]],
   ['band', 'zon', '🏃', 'Infiltrador', '{n} bandejas certas', s => s.layups, [5, 10, 25, 50, 100, 250, 500, 1000]],
-  ['ftl', 'zon', '🎳', 'Na linha', '{n} cestas com os dois pés na linha do lance livre', s => s.ftl, [5, 10, 25, 50, 100, 250, 500, 1000]],
+  ['ftl', 'zon', '🎳', 'Na linha', '{n} lances livres certos (pés na linha, parado)', s => s.ftl, [5, 10, 25, 50, 100, 250, 500, 1000]],
   ...Object.entries({ parado: '🧍', jumper: '🦘', stepback: '↩️', fadeaway: '🌬️', oneleg: '🦩', turnaround: '🔄', sidestep: '↔️', floater: '🎈', gancho: '🪝', bandeja: '🏃' }).map(([k, ic]) => ['ty' + k, 'mov', ic, MVT[k], '{n} cestas: ' + MVT[k].toLowerCase(), s => s['ty_' + k] || 0, [5, 25, 100, 250]]),
   ...[['cross', '✖️', 'Crossover'], ['btl', '🦵', 'Entre as pernas'], ['btb', '🔙', 'Por trás das costas'], ['hes', '⏸️', 'Hesitação'], ['pf', '🎭', 'Finta de arremesso'], ['jab', '👣', 'Jab step'], ['spin', '🌀', 'Giro'], ['euro', '🇪🇺', 'Euro step'], ['hop', '🛑', 'Jump stop'], ['s12', '🥁', 'Passada 1-2'], ['run', '💨', 'Runner'], ['lean', '📐', 'Leaner']].map(([k, ic, n]) => ['fl' + k, 'mov', ic, n, n.toLowerCase() + ' em {n} arremessos', s => s['fl_' + k] || 0, [1, 10, 50, 100]]),
   ['salto', 'fis', '🦘', 'Impulsão', 'salto de {n} cm', s => s.jmax, [10, 15, 20, 25, 30, 35, 40, 45, 50, 60]],
