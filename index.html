@@ -4358,7 +4358,7 @@ async function fastAnalyze(file) {
   // vai até o fim de verdade: se o decodificador cair (celular em segundo plano, memória, trecho estragado), recomeça do quadro-chave antes do último quadro analisado
   for (;;) {
   while (i < n && running) {
-    if (document.hidden) { if (!pausedMsg) { pausedMsg = true; msg('A análise pausou porque o app saiu da tela. Volte para o app que ela continua de onde parou.'); } await whenVisible(); keepAwake(true); }
+    if (document.hidden) { if (!pausedMsg) { pausedMsg = true; msg('A análise pausou porque o app saiu da tela. Volte para o app que ela continua de onde parou.'); } await whenVisible(); keepAwake(true); lastOutAt = performance.now(); }
     if (pausedMsg && !document.hidden) { pausedMsg = false; msg('Análise continuando de onde parou…'); }
     if (performance.now() - lastSave > 30000 && A.shots.length) { lastSave = performance.now(); try { saveCur(); } catch (e) {} } // guarda o parcial: um travamento não apaga o que já foi contado
     if (failed) {
@@ -4374,15 +4374,17 @@ async function fastAnalyze(file) {
       }
       i = k; failed = null;
       try { dec = mkDec(); } catch (e) { failed = e; if (recov > 400) break; continue; }
+      lastOutAt = performance.now(); // decodificador novo: começa a contar de novo
       continue;
     }
     const a = S[i].off; let j = i, end = a;
     while (j < n && S[j].off === end && end - a < 8e6) { end += S[j].size; j++; }
     if (j === i) { j = i + 1; end = a + S[i].size; }
-    let buf; try { buf = await rdB(file, a, end - a); } catch (e) { failed = e; continue; }
+    let buf; try { buf = await Promise.race([rdB(file, a, end - a), sleep(15000).then(() => { throw new Error('leitura do arquivo parada'); })]); } catch (e) { failed = e; continue; } // leitura do arquivo que não volta: tenta de novo em vez de ficar parado
     for (let k = i; k < j; k++) {
       const w0 = performance.now();
       while (dec.decodeQueueSize > 12 && running && !failed) { await wait(); if (performance.now() - w0 > 10000 && performance.now() - lastOutAt > 10000 && !document.hidden) { failed = new Error('decodificador parado'); break; } }
+      if (!failed && done > 0 && !document.hidden && performance.now() - lastOutAt > 25000) { failed = new Error('sem quadros novos'); i = k; break; }
       if (!running || failed) { if (failed) i = k; break; }
       const x = S[k];
       try { dec.decode(new EncodedVideoChunk({ type: x.key ? 'key' : 'delta', timestamp: Math.round(x.cts / ts * 1e6), duration: Math.round((x.dur || 0) / ts * 1e6), data: buf.subarray(x.off - a, x.off - a + x.size) })); } catch (e) { failed = e; i = k; break; }
