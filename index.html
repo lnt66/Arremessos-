@@ -1268,7 +1268,7 @@ async function startFile(file) {
   if (vid.readyState >= 2) go(); else vid.onloadeddata = go;
 }
 function prep() {
-  HL = null; $('hlBox').hidden = true; pendFx = []; selPin = false; anaVt = 0; bodyTok++; $('bodyNote').hidden = true;
+  HL = null; $('hlBox').hidden = true; pendFx = []; selPin = false; anaVt = 0; bodyTok++; $('bodyNote').hidden = true; try { if (BODY_DEC && BODY_DEC.state !== 'closed') BODY_DEC.close(); } catch (e) {} BODY_DEC = null; // o celular só tem um ou dois decodificadores de vídeo: a análise do corpo do vídeo anterior larga o dela
   demoC.hidden = true; vid.hidden = false; demo = null; fast = false; reviewable = false; $('prog').hidden = true; $('doubtBar').hidden = true; $('revBox').hidden = true; $('diag').hidden = true; rq = null; markMode = false; $('markBar').hidden = true;
   A.relearn(); A.reset(); newSession(); viewSess = null; running = true; startT = performance.now(); foundAt = null; trail = [];
   $('empty').hidden = true; $('chip').hidden = false; $('bStop').hidden = false;
@@ -4147,12 +4147,12 @@ async function bodyPass(file, info, cfg, tok, onShot) {
     const res = P.detectForVideo(cc, poseTs), lm = res && res.landmarks && res.landmarks[0];
     C.F.push({ t: vt, lm: lm ? lm.map(q => ({ x: crop[0] + q.x * crop[2], y: crop[1] + q.y * crop[3], v: q.visibility == null ? 1 : q.visibility })) : null });
   } finally { fr.close(); } };
-  let dec = null; const mkDec = () => { try { if (dec) dec.close(); } catch (e) {} dec = new VideoDecoder({ output: onFrame, error: () => {} }); dec.configure(cfg); };
+  let dec = null; const mkDec = () => { try { if (dec) dec.close(); } catch (e) {} dec = BODY_DEC = new VideoDecoder({ output: onFrame, error: () => {} }); dec.configure(cfg); };
   try { mkDec(); } catch (e) { return 0; }
   let ok = 0, done = 0;
   for (const s of L2) {
     if (tok !== bodyTok) break;
-    while (document.hidden && tok === bodyTok) await sleep(500); // app em segundo plano: espera voltar em vez de travar o decodificador
+    while (document.hidden && tok === bodyTok) await sleep(500); if (tok !== bodyTok) break; // app em segundo plano: espera voltar em vez de travar o decodificador
     const tA = s.t - 1.6, tB = s.t + 0.6;
     let box = A.plBox(tA, tB), crop;
     if (box) { const bw = box[2] - box[0], bh = box[3] - box[1], cxm = (box[0] + box[2]) / 2, cym = (box[1] + box[3]) / 2; const hh = Math.max(bh * 1.5, bw * 1.2, 60), ww = Math.max(bw * 1.6, hh * 0.8); crop = [Math.max(0, cxm - ww / 2), Math.max(0, cym - hh / 2), 0, 0]; crop[2] = Math.min(480 - crop[0], ww); crop[3] = Math.min(FH / k480 - crop[1], hh); }
@@ -4163,7 +4163,7 @@ async function bodyPass(file, info, cfg, tok, onShot) {
     let i1 = i0; while (i1 + 1 < S.length && tm(S[i1 + 1]) <= tB + 0.5) i1++;
     C = { want: plan(s), wi: 0, F: [], crop, cw, ch };
     try {
-      if (dec.state === 'closed') mkDec();
+      if (tok !== bodyTok) break; if (dec.state === 'closed') mkDec();
       let lo = Infinity, hi = 0; for (let i = i0; i <= i1; i++) { lo = Math.min(lo, S[i].off); hi = Math.max(hi, S[i].off + S[i].size); }
       const big = hi - lo <= 24e6 ? await rdB(file, lo, hi - lo) : null; // o trecho inteiro numa leitura só
       for (let i = i0; i <= i1; i++) {
@@ -4183,7 +4183,7 @@ async function bodyPass(file, info, cfg, tok, onShot) {
   return ok;
 }
 // depois do placar pronto: movimentos em segundo plano, aparecendo aos poucos
-let BODY_ARGS = null;
+var BODY_ARGS = null, BODY_DEC = null;
 async function bgBody(file, info, cfg) {
   const tok = ++bodyTok, total = A.shots.filter(s => !s.manual && s.t > 0.5).length, t0 = performance.now();
   const note = t => { const el = $('bodyNote'); el.textContent = t; el.hidden = !t; };
@@ -4310,7 +4310,7 @@ async function fastAnalyze(file) {
       const kd = new VideoDecoder({ output: fr => { try { if (imgs.length < 20) { analyzeDraw(fr, fr.displayWidth, fr.displayHeight, info.rot); imgs.push(pctx.getImageData(0, 0, proc.width, proc.height).data.slice()); if (mkImgs.length < 11) mkImgs.push(hiGrab(fr, fr.displayWidth, fr.displayHeight, info.rot)); } } finally { fr.close(); } }, error: () => {} });
       kd.configure(cfg);
       for (const i of keys) { const x = S[i], buf = await rdB(file, x.off, x.size); kd.decode(new EncodedVideoChunk({ type: 'key', timestamp: Math.round(x.cts / ts * 1e6), data: buf })); }
-      await kd.flush(); kd.close();
+      await Promise.race([kd.flush(), sleep(12000)]); try { kd.close(); } catch (e) {} // nunca espera para sempre
       if (imgs.length) { const nt = setLight(imgs); A.setThr(nt ? 55 * Math.pow(GAINV, 0.25) : 55); if (nt) msg('Modo noturno ligado: pouca luz no vídeo, ajustei brilho e cores para ficarem como a sua quadra de dia.'); }
       if (imgs.length >= 5) {
         const L = imgs[0].length, med = new Uint8ClampedArray(L), col = new Uint8Array(imgs.length), mid = imgs.length >> 1;
