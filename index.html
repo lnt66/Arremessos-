@@ -1962,7 +1962,11 @@ function renderFT() {
     <h3>Por treino</h3><div class="scroll"><table class="wk rt"><tbody>${rows.map(r => `<tr><td>${esc(new Date(r.d).toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' }))}</td><td><b>${pc(r.c, r.a)}</b></td><td>${r.c} de ${r.a}</td></tr>`).join('')}</tbody></table></div>
     <p class="note">Só conta com os dois pés em cima da linha branca e parado na hora do arremesso (sem salto, sem passada, sem cair para o lado). Precisa da leitura do corpo ligada.</p>`;
 }
-function renderHist() {
+// o histórico e as abas de estatística são pesados com muitos treinos: durante a análise só atualiza de vez em quando, e só a aba que está na tela
+let rhT = null, rhLast = 0;
+function renderHist() { clearTimeout(rhT); const busy = running && (fast || live), wait = busy ? Math.max(0, 20000 - (performance.now() - rhLast)) : 200; rhT = setTimeout(renderHistNow, wait); }
+function renderHistNow() {
+  clearTimeout(rhT); rhLast = performance.now(); const tab = document.body.dataset.t;
   const all = histDays(hist).sort((a, b) => a.date < b.date ? 1 : -1);
   const H = per ? all.filter(h => Date.now() - new Date(h.date) < per * 864e5) : all;
   for (const b of $('per').children) b.classList.toggle('on', +b.dataset.p === per);
@@ -1979,10 +1983,9 @@ function renderHist() {
   $('sessList').innerHTML = H.length ? H.map(h => { const p = pc(h.c, h.a), id = esc(h.id), open = openDet === h.id;
     return `<div class="sess"><div class="d">${esc(fmtD(h.date))}${cur && (h.ids || [h.id]).includes(cur.id) ? ' · atual' : ''}<small>${esc(h.src || '')} · ${+h.c || 0} de ${+h.a || 0}${h.fix ? ' · ' + (+h.fix) + ' corrigido' + (h.fix > 1 ? 's' : '') : ''}</small></div><div class="p">${p}</div><button data-o="${id}">${open ? 'Fechar' : 'Detalhes'}</button><button data-v="${id}">Mapa</button><button data-x="${id}">${delArm === h.id ? 'Confirmar apagar' : 'Apagar treino'}</button>${open ? sessDetail(h) : ''}</div>`; }).join('')
     : '<p class="note">Nenhum treino ' + (per ? 'neste período.' : 'salvo ainda.') + '</p>';
-  renderEvo(H);
-  try { renderFT(); } catch (e) { console.error(e); }
-  renderRecs(histDays(hist)); try { renderMvStats(); } catch (e) { console.error(e); } try { renderSeason(); } catch (e) { console.error(e); } renderGoals(); renderNBA(); bkCheck(); try { renderTec(); } catch (e) { console.error(e); } try { if (document.body.dataset.t === 'conq') renderConq(); if (document.body.dataset.t === 'perfil') renderPerfil(); } catch (e) { console.error(e); }
-  renderLearn();
+  const T = (t, f) => { if (tab === t) try { f(); } catch (e) { console.error(e); } };
+  T('stats', () => renderEvo(H)); T('stats', renderFT); T('stats', () => renderRecs(histDays(hist))); T('stats', renderMvStats); T('tec', renderMvStats); T('stats', renderSeason); T('stats', renderGoals); T('comp', renderNBA); bkCheck(); T('tec', renderTec); try { if (document.body.dataset.t === 'conq') renderConq(); if (document.body.dataset.t === 'perfil') renderPerfil(); } catch (e) { console.error(e); }
+  T('quadra', renderLearn);
 }
 // ---------- metas da semana ----------
 function weekStart(d) { const t = new Date(d); t.setHours(0, 0, 0, 0); t.setDate(t.getDate() - ((t.getDay() + 6) % 7)); return t; }
@@ -2552,7 +2555,7 @@ function renderCamSt() { const el = $('camSt'); if (!el) return; let c = null; t
   el.innerHTML = MARKS ? `<b style="color:var(--ok)">✓ Quadra calibrada pelas linhas pintadas${MARKS.fit != null ? ', encaixada sozinha no último vídeo' : ''}.</b>${c ? ` Câmera a ${String(Math.hypot(c.pos[0], c.pos[1]).toFixed(1)).replace('.', ',')} m da cesta e ${String(c.hc.toFixed(2)).replace('.', ',')} m de altura.` : ''} Não precisa ajustar nada: a cada vídeo o app encaixa a calibração nas linhas, mesmo com a câmera um pouco diferente. Use sempre o zoom 1x.`
     : `<b style="color:#ffc531">Linhas do chão ainda não achadas.</b> As distâncias são estimadas pelo tamanho do aro. Para calibrar, use "Marcar as linhas num vídeo" na aba Quadra.`; }
 try { renderCamSt(); } catch (e) {}
-for (const b of $('tabs').children) b.onclick = () => { try { renderCamSt(); } catch (e) {} document.body.dataset.t = b.dataset.t; for (const x of $('tabs').children) x.classList.toggle('on', x === b); window.scrollTo({ top: 0 }); if (b.dataset.t === 'quadra' || b.dataset.t === 'stats') court(); if (b.dataset.t === 'comp') renderNBA(); if (b.dataset.t === 'tec') renderTec(); if (b.dataset.t === 'conq') renderConq(); if (b.dataset.t === 'perfil') { try { renderPerfil(); } catch (e) { console.error(e); } } };
+for (const b of $('tabs').children) b.onclick = () => { try { renderCamSt(); } catch (e) {} document.body.dataset.t = b.dataset.t; for (const x of $('tabs').children) x.classList.toggle('on', x === b); window.scrollTo({ top: 0 }); if (b.dataset.t === 'quadra' || b.dataset.t === 'stats') court(); setTimeout(renderHistNow, 0); }; // a aba aberta é desenhada na hora
 // ---------- quadra aprendida sozinha: chão pelo seu tamanho na imagem (você tem 1,81 m) ----------
 let FLOOR = { obs: [], fit: null }; try { const f0 = JSON.parse(store('arremessos-chao') || 'null'); if (f0 && f0.obs) FLOOR = f0; } catch (e) {}
 function fitFloor() { // altura do corpo na imagem = a·(y dos pés − horizonte)
