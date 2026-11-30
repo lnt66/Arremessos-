@@ -256,11 +256,11 @@ tr.cur td{background:#2b2012}
 
         <h3>Câmera e quadra</h3>
         <div id="camSt" class="note" style="margin-top:0"></div>
+        <label class="row">Onde está a câmera (olhando para a cesta) <select id="ang"><option value="0">De frente para a cesta</option><option value="-30">Diagonal esquerda (30°)</option><option value="-45">Diagonal esquerda (45°)</option><option value="-60">Mais de lado, à esquerda (60°)</option><option value="-90">Lateral esquerda (90°)</option><option value="30">Diagonal direita (30°)</option><option value="45">Diagonal direita (45°)</option><option value="60">Mais de lado, à direita (60°)</option><option value="90">Lateral direita (90°)</option><option value="linhas">Automático (calculado pelas linhas pintadas)</option><option value="auto">Encostada na parede esquerda (posição antiga)</option></select></label>
         <label class="row">Luz <select id="luz"><option value="auto">Automático (detecta noite sozinho)</option><option value="noite">Noite / pouca luz</option><option value="dia">Dia</option></select></label>
         <details class="pfd"><summary>Ajuste manual da câmera (só se as linhas do chão não forem achadas)</summary>
           <label class="row"><input type="checkbox" id="camAuto" checked> Calcular sozinho pelo tamanho do aro</label>
           <label class="row">Distância da câmera até a cesta <input type="number" id="cam" min="2" max="20" step="0.5" value="7" inputmode="decimal" style="width:5.5em;font:16px Barlow,sans-serif;background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:8px;min-height:40px;padding:0 8px"> m</label>
-          <label class="row">Posição da câmera <select id="ang"><option value="0">Quase de frente para a tabela (sua nova posição)</option><option value="auto">Encostada na parede esquerda (posição antiga)</option><option value="-37">Flanco esquerdo, como na sua quadra (37°)</option><option value="-30">Flanco esquerdo, mais de frente (30°)</option><option value="-45">Flanco esquerdo, diagonal (45°)</option><option value="-60">Flanco esquerdo, mais de lado (60°)</option><option value="-90">Lateral esquerda (90°)</option><option value="0">De frente para a cesta</option><option value="45">Flanco direito, diagonal (45°)</option><option value="90">Lateral direita (90°)</option></select></label>
         </details>
 
         <h3>Se algo der errado</h3>
@@ -1196,7 +1196,7 @@ $('luz').value = store('arremessos-luz') || 'auto'; $('luz').onchange = e => sto
 // câmera: o celular é o mesmo, então a lente é a mesma; o tamanho do aro na imagem dá a distância
 const FNORM = 0.4552; // distância focal ÷ largura da imagem, medida no seu vídeo de referência (aro de 0,45 m a 7 m)
 let camAutoD = null;
-function angDeg() { const v = $('ang').value; if (v !== 'auto') return +v || 0; let cl = 4.5; try { cl = CM.L; } catch (e) {} const d = +$('cam').value || 7, lat = Math.max(0.5, cl - 0.55); return -Math.asin(Math.min(0.99, lat / d)) * 180 / Math.PI; }
+function angDeg() { const v = $('ang').value; if (v === 'linhas') { try { const c = mkCam(); if (c) return Math.atan2(c.pos[0], c.pos[1]) * 180 / Math.PI; } catch (e) {} return 0; } if (v !== 'auto') return +v || 0; let cl = 4.5; try { cl = CM.L; } catch (e) {} const d = +$('cam').value || 7, lat = Math.max(0.5, cl - 0.55); return -Math.asin(Math.min(0.99, lat / d)) * 180 / Math.PI; }
 function camMeasure() { // chamado quando o aro está achado
   const h = A.hoop; if (!h || !$('camAuto').checked || !proc.width) return;
   const d = FNORM * proc.width * 0.45 / h.w; if (!(d > 2 && d < 25)) return;
@@ -1533,7 +1533,7 @@ function court() {
   // vista de cima, aberta: cesta no alto, linha reta do centro saindo da cesta e os três lados
   const pts = list.filter(s => s.geo).map(s => ({ c: toCourt(s.geo), made: s.made }));
   let cd = +$('cam').value || 7, fa = angDeg() * Math.PI / 180, cam = { x: cd * Math.sin(fa), y: cd * Math.cos(fa) };
-  try { const mc = mkCam(); if (mc && mc.pos[1] > 2) { cam = { x: mc.pos[0], y: mc.pos[1] }; cd = Math.hypot(cam.x, cam.y); } } catch (e) {} // câmera calculada pelas linhas pintadas
+  try { const mc = mkCam(); if (mc && mc.pos[1] > 2) { cd = Math.hypot(mc.pos[0], mc.pos[1]); cam = { x: cd * Math.sin(fa), y: cd * Math.cos(fa) }; } } catch (e) {} // distância pelas linhas pintadas; o lado é o que você escolheu em Ajustes
   const mx = Math.max(4, Math.abs(cam.x), ...pts.map(p => Math.abs(p.c.x))) + 0.8, my = Math.max(5, cam.y + 0.8, ...pts.map(p => p.c.y)) + 0.6;
   const k = Math.min(47 / mx, 80 / my), X = m => 50 + m * k, Y = m => 8 + m * k, R = Math.hypot(50, 92) * 1.2;
   const ray = deg => { const a = deg * Math.PI / 180; return [50 + Math.sin(a) * R, Y(0) + Math.cos(a) * R]; };
