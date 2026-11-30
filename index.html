@@ -493,7 +493,7 @@ function createAnalyzer(opt) {
   let armed = false, shot = null, netBase = 0, netNow = 0, lockedAt = null, fromPrior = false, keepPrior = false;
   // aprendizado desta sessão
   const L = { n: 0, gr: 0, gr2: 0, br: 0, br2: 0, ratios: [], fixes: 0 };
-  const shots = [], starts = []; let rejected = 0, dup = 0, recovered = 0, playerOut = null, lastPl = null; const LOG = [];
+  const shots = [], starts = []; let rejected = 0, dup = 0, recovered = 0, playerOut = null, lastPl = null; const LOG = []; const logFrom = a => { if (LOG.unsorted) return 0; let lo = 0, hi = LOG.length; while (lo < hi) { const m = (lo + hi) >> 1; if (LOG[m].t < a) lo = m + 1; else hi = m; } return lo; }; // o registro é em ordem de tempo: busca binária
   const D = { frames: 0, ballFrames: 0, hoopFrames: 0, aboveRim: 0, sizes: [], moving: 0, cand: 0 };
 
   function alloc(w, h) {
@@ -868,7 +868,7 @@ function createAnalyzer(opt) {
       let bp = null; for (const c of cs2) { if (c.h < c.w * 0.8) continue; if (!bp || c.a > bp.a) bp = c; }
       if (bp) { pl = [bp.x0, bp.y0, bp.x1, bp.y1]; lastPl = { b: pl, t }; }
     } else if (lastPl && t - lastPl.t < 0.1) pl = lastPl.b;
-    LOG.push({ t, b: ball ? { x: ball.x, y: ball.y, d: ball.d, w: ball.warm || ball.viaMotion ? 1 : 0 } : null, n: 0, m: moveFrac, pl });
+    if (LOG.length && t < LOG[LOG.length - 1].t) LOG.unsorted = true; LOG.push({ t, b: ball ? { x: ball.x, y: ball.y, d: ball.d, w: ball.warm || ball.viaMotion ? 1 : 0 } : null, n: 0, m: moveFrac, pl });
     if (hoop) {
       // movimento na rede
       let nm = 0, nt = 0;
@@ -1138,7 +1138,7 @@ function createAnalyzer(opt) {
     flush(t) { if (shot && shot.obs.length > 5) return finish(t); shot = null; return null; },
     get hoop() { return hoop; }, get fromPrior() { return fromPrior; }, get manual() { return manual; },
     masks() { return { W, H, mov, ballM, rimM }; },
-    reset() { LOG.length = 0; starts.length = 0; D.frames = D.ballFrames = D.hoopFrames = D.aboveRim = D.moving = D.cand = 0; D.sizes = []; shots.length = 0; shot = null; armed = false; track = []; hist = []; L.n = L.gr = L.gr2 = L.br = L.br2 = 0; L.ratios = []; },
+    reset() { LOG.length = 0; LOG.unsorted = false; starts.length = 0; D.frames = D.ballFrames = D.hoopFrames = D.aboveRim = D.moving = D.cand = 0; D.sizes = []; shots.length = 0; shot = null; armed = false; track = []; hist = []; L.n = L.gr = L.gr2 = L.br = L.br2 = 0; L.ratios = []; },
     relearn() { manual = false; hoop = null; candHits = 0; frameN = 0; W = 0; lastHoopCheck = -99; },
     flip(i) { const s = shots[i]; if (s) { s.made = !s.made; s.fixed = !s.fixed; s.rev = true; s.doubt = false; } },
     review(i, made) { const s = shots[i]; if (s) { if (s.made !== made) s.fixed = !s.fixed; s.made = made; s.rev = true; s.doubt = false; } },
@@ -1157,8 +1157,8 @@ function createAnalyzer(opt) {
     setThr(v) { THR = v || 55; },
     ballPts(a, b) { const out = []; for (const g of LOG) if (g.b && g.t >= a && g.t <= b) out.push({ t: g.t, x: g.b.x, y: g.b.y, d: g.b.d }); return out; },
     get size() { return { W, H }; },
-    plPts(a, b) { const out = []; for (const g of LOG) if (g.t >= a && g.t <= b) out.push({ t: g.t, pl: g.pl || null, b: g.b ? { x: g.b.x, y: g.b.y, d: g.b.d } : null }); return out; },
-    plBox(a, b) { let x0 = 1e9, y0 = 1e9, x1 = -1, y1 = -1, n = 0; for (const g of LOG) if (g.pl && g.t >= a && g.t <= b) { x0 = Math.min(x0, g.pl[0]); y0 = Math.min(y0, g.pl[1]); x1 = Math.max(x1, g.pl[2]); y1 = Math.max(y1, g.pl[3]); n++; } return n ? [x0, y0, x1, y1] : null; },
+    plPts(a, b) { const out = []; for (let q = logFrom(a); q < LOG.length; q++) { const g = LOG[q]; if (!LOG.unsorted && g.t > b) break; if (g.t >= a && g.t <= b) out.push({ t: g.t, pl: g.pl || null, b: g.b ? { x: g.b.x, y: g.b.y, d: g.b.d } : null }); } return out; },
+    plBox(a, b) { let x0 = 1e9, y0 = 1e9, x1 = -1, y1 = -1, n = 0; for (let q = logFrom(a); q < LOG.length; q++) { const g = LOG[q]; if (!LOG.unsorted && g.t > b) break; if (g.pl && g.t >= a && g.t <= b) { x0 = Math.min(x0, g.pl[0]); y0 = Math.min(y0, g.pl[1]); x1 = Math.max(x1, g.pl[2]); y1 = Math.max(y1, g.pl[3]); n++; } } return n ? [x0, y0, x1, y1] : null; },
     get moving() { return moveFrac; },
     diag() { const z = D.sizes.slice().sort((a, b) => a - b); return { ...D, rejected, dup, sizes: undefined, ballSize: z.length ? z[(z.length / 2) | 0] : 0, W, H, hoop, armed }; },
     W0
@@ -1564,7 +1564,8 @@ function court() {
 }
 
 try { window.__A = () => A; } catch (e) {}
-try { window.__mk = () => ({ mkRefine, mkLastRefine, setMarks, mkCam, headGeo, shotGeo, MARKS, marksGeo, detectMarks, mkLast, DBGM }); } catch (e) {}
+try { window.__sv = () => ({ IDB, hist, saveCur, snapshotCur, lsSave, idbFlush });
+window.__mk = () => ({ mkRefine, mkLastRefine, setMarks, mkCam, headGeo, shotGeo, MARKS, marksGeo, detectMarks, mkLast, DBGM }); } catch (e) {}
 try { window.__mv = () => ({ poseTrk, poseMore, bodyMetrics, classifyShot, poseMoves, ballMoves, geoK, floorNow, floorGeo, toCourt, proc, cam: () => +$('cam').value || 7, angDeg }); } catch (e) {}
 try { window.__arcs = () => arcsSince(0); window.__cands = () => rimCands(); } catch (e) {}
 try { window.__shots = () => A.shots.map(x => ({ t: x.ta ? (x.t + x.ta) / 2 : x.t, made: x.made, p: x.p, f: x.f, occ: x.occ, dn: x.dNear, body: x.body })); } catch (e) {}
@@ -4123,6 +4124,30 @@ function showBody(s) {
 }
 let bodyTok = 0;
 // corpo: um decodificador só, lendo cada trecho do vídeo de uma vez; quadros densos perto da soltura e espaçados antes e depois
+// decodificação da análise do corpo num "trabalhador" separado: ele devolve só os recortes pequenos de que precisamos
+// e é trocado a cada poucos arremessos, o que devolve toda a memória de vídeo ao celular (antes ela se acumulava até travar)
+const BODY_WK_SRC = `let dec = null, cur = null, cfgG = null;
+const mk = () => { try { if (dec) dec.close(); } catch (e) {} dec = new VideoDecoder({ output: fr => { try { if (!cur) return; const vt = fr.timestamp / 1e6 - cur.t0;
+  while (cur.wi < cur.want.length && cur.want[cur.wi] < vt - 0.02) cur.wi++;
+  if (cur.wi >= cur.want.length || vt < cur.want[cur.wi] - 0.02) return;
+  while (cur.wi < cur.want.length && cur.want[cur.wi] <= vt + 0.02) cur.wi++;
+  const c = cur.crop; cur.n++;
+  createImageBitmap(fr, c[0], c[1], c[2], c[3], { resizeWidth: cur.ow, resizeHeight: cur.oh }).then(b => postMessage({ t: vt, b }, [b])).catch(() => {}).finally(() => { cur && cur.p--; });
+  cur.p++; } finally { fr.close(); } }, error: () => {} }); dec.configure(cfgG); };
+onmessage = async e => { const m = e.data;
+  if (m.cfg) { cfgG = m.cfg; try { mk(); postMessage({ ready: 1 }); } catch (x) { postMessage({ err: 'cfg' }); } return; }
+  cur = { want: m.want, wi: 0, crop: m.crop, ow: m.ow, oh: m.oh, t0: m.t0, n: 0, p: 0 };
+  try { if (dec.state === 'closed') mk();
+    const buf = new Uint8Array(await m.file.slice(m.lo, m.hi).arrayBuffer());
+    for (const x of m.ch) { const w0 = performance.now(); while (dec.decodeQueueSize > 8) { await new Promise(r => setTimeout(r, 4)); if (performance.now() - w0 > 6000) throw new Error('parado'); }
+      dec.decode(new EncodedVideoChunk({ type: x.k ? 'key' : 'delta', timestamp: x.ts, data: buf.subarray(x.o - m.lo, x.o - m.lo + x.s) })); }
+    await Promise.race([dec.flush(), new Promise(r => setTimeout(r, 8000))]);
+    const w1 = performance.now(); while (cur.p > 0 && performance.now() - w1 < 3000) await new Promise(r => setTimeout(r, 5));
+  } catch (x) { try { mk(); } catch (y) {} }
+  postMessage({ done: 1, n: cur.n }); cur = null; };`;
+let BODY_WK_URL = null;
+const bodyWorker = cfg => new Promise(res => { try { if (!BODY_WK_URL) BODY_WK_URL = URL.createObjectURL(new Blob([BODY_WK_SRC], { type: 'text/javascript' })); const w = new Worker(BODY_WK_URL); const to = setTimeout(() => { try { w.terminate(); } catch (e) {} res(null); }, 8000);
+  w.onmessage = e => { if (e.data.ready || e.data.err) { clearTimeout(to); w.onmessage = null; if (e.data.err) { w.terminate(); res(null); } else res(w); } }; w.onerror = () => { clearTimeout(to); res(null); }; w.postMessage({ cfg }); } catch (e) { res(null); } });
 async function bodyPass(file, info, cfg, tok, onShot) {
   const L2 = A.shots.filter(s => !s.manual && s.t > 0.5); if (!L2.length) return 0;
   const P = await Promise.race([loadPose(), sleep(150000).then(() => null)]); if (!P) return -1;
@@ -4149,7 +4174,13 @@ async function bodyPass(file, info, cfg, tok, onShot) {
   } finally { fr.close(); } };
   let dec = null; const mkDec = () => { try { if (dec) dec.close(); } catch (e) {} dec = BODY_DEC = new VideoDecoder({ output: onFrame, error: () => {} }); dec.configure(cfg); };
   try { mkDec(); } catch (e) { return 0; }
-  let ok = 0, done = 0;
+  let ok = 0, done = 0, wk = null, wkN = 0; const useWk = !info.rot && typeof Worker !== 'undefined' && typeof createImageBitmap !== 'undefined' && !window.__noWorker;
+  const kSrc = dw0 / 480; // recorte em pixels do vídeo original
+  const wkShot = (w, msg) => new Promise(res => { const tm0 = setTimeout(() => res(false), 25000); w.onmessage = e => { const d = e.data; if (d.done) { clearTimeout(tm0); res(true); return; } if (d.b) { try { if (C) { cx2.drawImage(d.b, 0, 0, cc.width, cc.height);
+      if (GAIN) { const im = cx2.getImageData(0, 0, cc.width, cc.height); boost(im.data); cx2.putImageData(im, 0, 0); }
+      poseTs += 40; const crop = C.crop, r2 = P.detectForVideo(cc, poseTs), lm = r2 && r2.landmarks && r2.landmarks[0];
+      C.F.push({ t: d.t, lm: lm ? lm.map(q => ({ x: crop[0] + q.x * crop[2], y: crop[1] + q.y * crop[3], v: q.visibility == null ? 1 : q.visibility })) : null }); } } catch (x) {} finally { try { d.b.close(); } catch (x) {} } } };
+    w.postMessage(msg); });
   for (const s of L2) {
     if (tok !== bodyTok) break;
     while (document.hidden && tok === bodyTok) await sleep(500); if (tok !== bodyTok) break; // app em segundo plano: espera voltar em vez de travar o decodificador
@@ -4162,6 +4193,12 @@ async function bodyPass(file, info, cfg, tok, onShot) {
     let i0 = 0; for (let i = 0; i < S.length; i++) if (S[i].key && tm(S[i]) <= tA) i0 = i; else if (S[i].key && tm(S[i]) > tA) break;
     let i1 = i0; while (i1 + 1 < S.length && tm(S[i1 + 1]) <= tB + 0.5) i1++;
     C = { want: plan(s), wi: 0, F: [], crop, cw, ch };
+    if (useWk) { // caminho novo: o trabalhador decodifica e manda só os recortes
+      try { if (!wk || wkN >= 6) { if (wk) wk.terminate(); wk = await bodyWorker(cfg); wkN = 0; }
+        if (wk) { let lo = Infinity, hi = 0; const ch2 = []; for (let i = i0; i <= i1; i++) { const x = S[i]; lo = Math.min(lo, x.off); hi = Math.max(hi, x.off + x.size); ch2.push({ o: x.off, s: x.size, k: i === i0 || x.key ? 1 : 0, ts: Math.round(x.cts / ts * 1e6) }); }
+          const ok2 = await wkShot(wk, { file, lo, hi, ch: ch2, want: C.want, crop: [crop[0] * kSrc, crop[1] * kSrc, Math.max(8, crop[2] * kSrc), Math.max(8, crop[3] * kSrc)], ow: cc.width, oh: cc.height, t0: cts0 / ts });
+          wkN++; if (!ok2) { try { wk.terminate(); } catch (e) {} wk = null; } } } catch (e) { try { wk && wk.terminate(); } catch (x) {} wk = null; }
+    } else
     try {
       if (tok !== bodyTok) break; if (dec.state === 'closed') mkDec();
       let lo = Infinity, hi = 0; for (let i = i0; i <= i1; i++) { lo = Math.min(lo, S[i].off); hi = Math.max(hi, S[i].off + S[i].size); }
@@ -4179,7 +4216,7 @@ async function bodyPass(file, info, cfg, tok, onShot) {
     done++; try { onShot && onShot(s, done, L2.length); } catch (e) {}
     await yieldNow();
   }
-  try { dec.close(); } catch (e) {}
+  try { dec.close(); } catch (e) {} try { wk && wk.terminate(); } catch (e) {}
   return ok;
 }
 // depois do placar pronto: movimentos em segundo plano, aparecendo aos poucos
