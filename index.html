@@ -197,7 +197,7 @@ tr.cur td{background:#2b2012}
         <div class="hud" id="hud" hidden>
           <div class="hudprog" id="hudPg" hidden></div>
           <div class="hudtop"><div><small>Arremessos</small><b id="hudA">0</b></div><div><small>Cestas</small><b id="hudC">0</b></div><div class="pc"><small>Aproveit.</small><b id="hudP">–</b></div><div><small>Sequência</small><b id="hudS">0</b></div><div><small>Tempo</small><b id="hudT">0:00</b></div></div>
-          <div class="hudbot"><div class="hudlast" id="hudL"></div><div class="hudbtns"><button class="hudb" id="hudOk" hidden>✓ Confirmar</button><button class="hudb" id="hudRedo" hidden>Refazer</button><button class="hudb" id="hudMark">◎ Marcar aro</button><button class="hudb" id="hudFlip">⟲ Câmera</button><button class="hudstop" id="hudStop">■ Parar</button></div></div>
+          <div class="hudbot"><div class="hudlast" id="hudL"></div><div class="hudbtns"><button class="hudb" id="hudOk" hidden>✓ Confirmar</button><button class="hudb" id="hudRedo" hidden>Refazer</button><button class="hudb" id="hudMark">◎ Marcar aro</button><button class="hudb" id="hudLines">📏 Linhas</button><button class="hudb" id="hudFlip">⟲ Câmera</button><button class="hudstop" id="hudStop">■ Parar</button></div></div>
         </div>
       </div>
       <div class="fix" id="fixBar" hidden>
@@ -1284,7 +1284,7 @@ vid.addEventListener('ended', () => { if (narr) { stopNarration(); return; } if 
 function loop() {
   if (!running) return;
   const go = (now, meta) => { if (!running) return; step(meta ? meta.mediaTime : vid.currentTime); loop(); };
-  if (vid.requestVideoFrameCallback && !live) vid.requestVideoFrameCallback(go); else requestAnimationFrame(() => go());
+  if (vid.requestVideoFrameCallback) vid.requestVideoFrameCallback(go); else requestAnimationFrame(() => go()); // ao vivo também: só quadros novos da câmera (a tela a 60 Hz repetia quadros e gastava o celular à toa)
 }
 
 function step(mt) {
@@ -1350,7 +1350,7 @@ function mkRefine(bg, base, hoop) {
     for (let rep = 0; rep < 6; rep++) for (let j = 0; j < 8; j++) for (const sg of [1, -1]) { const T = Dm.slice(); T[j] += sg * st[j]; const c = cost(T); if (c < best - 1e-4) { best = c; Dm = T; moved = true; } }
     if (!moved) st = st.map(v => v / 2); }
   const Hn = (() => { const D3 = [Dm[0], Dm[1], Dm[2], Dm[3], Dm[4], Dm[5], Dm[6], Dm[7], 1], A3 = Hb, m = []; for (let i = 0; i < 3; i++) for (let j = 0; j < 3; j++) m.push(D3[i * 3] * A3[j] + D3[i * 3 + 1] * A3[3 + j] + D3[i * 3 + 2] * A3[6 + j]); return m.map(v => v / m[8]); })();
-  return { ok: best < 3.2 * W / 1280 && best <= start, H: Hn, Hi: hInv(Hn), cost: best / (W / 1280), start: start / (W / 1280) };
+  return { ok: best < 3.2 * W / 1280 && best <= start, H: Hn, Hi: hInv(Hn), D: Dm, cost: best / (W / 1280), start: start / (W / 1280) };
 }
 function marksFromImgs(L) { // procura as marcas no fundo limpo do vídeo
   if (!L || L.length < 3 || !A.hoop) return null; const bg = medImg(L), k = bg.width / 480, h = A.hoop;
@@ -1395,10 +1395,10 @@ function analyze(src, vw, vh, rot, t, show) {
   }
   if (!A.hoop && !fast && (performance.now() - startT) > 5000 && !tapMode) status('Não achei o aro. Melhore a luz ou toque nele na imagem', 'warn');
   // região do aro em resolução cheia (vídeo deitado, sem rotação)
-  if (!rot && A.hoop && vw > pw * 1.2 && (A.roiNeeded() || (roiTick++ % 6) === 0)) { // resolução cheia quando a bola vai para o aro (e de vez em quando, para manter o fundo)
+  if (!rot && A.hoop && vw > pw * 1.2 && (A.roiNeeded() || (roiTick++ % (live ? 15 : 6)) === 0)) { // resolução cheia quando a bola vai para o aro (e de vez em quando, para manter o fundo)
     const r0 = A.roiRect(vw, vh);
     if (r0 && r0.sw > 8 && r0.sh > 8) {
-      const f = Math.min(1, Math.sqrt(300000 / (r0.sw * r0.sh))), rw = Math.round(r0.sw * f), rh = Math.round(r0.sh * f);
+      const f = Math.min(1, Math.sqrt((live ? 90000 : 300000) / (r0.sw * r0.sh))), rw = Math.round(r0.sw * f), rh = Math.round(r0.sh * f);
       if (roiC.width !== rw || roiC.height !== rh) { roiC.width = rw; roiC.height = rh; }
       rctx.drawImage(src, r0.sx, r0.sy, r0.sw, r0.sh, 0, 0, rw, rh);
       A.processRoi(boost(rctx.getImageData(0, 0, rw, rh).data), rw, rh, { sx: r0.sx * f, sy: r0.sy * f, sw: rw, sh: rh, k: r0.k * f }, t);
@@ -2784,6 +2784,9 @@ function headGeo(pt, hgt) { // ponto da imagem (0–1) que está a "hgt" metros 
 function setMarks(r, hoop) {
   if (r && r.bg && MARKS && MARKS.builtin) { try { const base = MARKS.base || MARKS, f = mkRefine(r.bg, base, hoop); mkLastRefine = f;
     if (f && f.ok) { const b0 = JSON.parse(JSON.stringify(base)); delete b0.base; delete b0._cam; const X = hApply(f.H, 0, 0);
+      // o aro acompanha o encaixe das linhas: se a câmera mudou um pouco, o aro também mudou de lugar na imagem
+      try { if (b0.hoop && live && hoop && A.fromPrior) { // só se o aro salvo ainda não foi confirmado na imagem de hoje const D = f.D, u = b0.hoop.cx, v = b0.hoop.y, w2 = D[6] * u + D[7] * v + 1, nu = (D[0] * u + D[1] * v + D[2]) / w2, nv = (D[3] * u + D[4] * v + D[5]) / w2, ph = proc.height || 270;
+        if (Math.abs(nu * 480 - hoop.cx) > hoop.w * 0.5 || Math.abs(nv * ph - hoop.y) > hoop.w * 0.5) { const old = { ...hoop }; A.setHoopAt(nu * 480, nv * ph); const nh = A.hoop; if (nh && nh.w > old.w * 0.7 && nh.w < old.w * 1.4) hoop = nh; else { A.setHoopAt(old.cx, old.y); if (A.hoop) hoop = A.hoop; } } } } catch (e) {} // só muda se achar um aro do mesmo tamanho
       MARKS = { ...b0, H: f.H, Hi: f.Hi, X, hoop: hoop ? { cx: hoop.cx / 480, y: hoop.y / (proc.height || 270), w: hoop.w / 480 } : b0.hoop, builtin: true, fit: +f.cost.toFixed(1), base: b0, date: new Date().toISOString() };
       store('arremessos-marcas', JSON.stringify(MARKS)); try { renderMarks(r); } catch (e) {} return; } } catch (e) { console.error(e); } }
   const sameHoop = !!(MARKS && MARKS.hoop && hoop && Math.abs(MARKS.hoop.cx * 480 - hoop.cx) < hoop.w * 0.5 && Math.abs(MARKS.hoop.y * (proc.height || 270) - hoop.y) < hoop.w * 0.5);
@@ -2899,7 +2902,7 @@ function isFT(s) {
 function lineMarker(file) { // abre a tela de marcação; resolve true quando você confirma
   return new Promise(async done => {
     status('Abrindo a imagem do vídeo para marcar as linhas…', 'warn'); msg('Abrindo a imagem do vídeo para marcar as linhas…');
-    const fr = file ? await lmFrame(file) : null;
+    const fr = file instanceof HTMLCanvasElement ? file : file ? await lmFrame(file) : null;
     if (!fr) { msg('Não consegui abrir uma imagem desse vídeo para marcar as linhas. Vou analisar sem a marcação.'); done(false); return; }
     msg('');
     const W = fr.width, H = fr.height, img = fr.getContext('2d').getImageData(0, 0, W, H), R = MK_R(), f2 = v => String(v).replace('.', ',');
@@ -3207,7 +3210,7 @@ $('hudFlip').onclick = async e => {
   e.stopPropagation(); if (!live || mk) return;
   facing = facing === 'environment' ? 'user' : 'environment'; store('arremessos-cam-lado', facing); paintCam();
   try {
-    const ns = await navigator.mediaDevices.getUserMedia({ video: { facingMode: facing, width: { ideal: 1280 }, height: { ideal: 720 }, frameRate: { ideal: 30 } }, audio: false });
+    const ns = await navigator.mediaDevices.getUserMedia({ video: { facingMode: facing, width: { ideal: 960 }, height: { ideal: 540 }, frameRate: { ideal: 30 } }, audio: false });
     if (stream) stream.getTracks().forEach(t => t.stop()); stream = ns; vid.srcObject = ns; await vid.play().catch(() => {});
   } catch (x) { $('hudL').textContent = 'Não consegui trocar a câmera'; return; }
   A.setProfile(liveProfile()); A.relearn(); A.reset(); liveSaid = []; calStart(); // outra visão da quadra: placar e calibração recomeçam
@@ -3252,6 +3255,11 @@ function setHoop(H) {
   if (live && facing === 'user') { store('arremessos-aro-frontal', JSON.stringify(H)); A.setProfile(liveProfile()); A.relearn(); return; }
   const P = profile || { videos: 0, shots: 0, fixes: 0 }; P.hoop = H; P.hoopFixed = true; P.updated = new Date().toISOString(); profile = P; saveProfile(); A.setProfile(profile); A.relearn(); renderLearn(); }
 $('hudMark').onclick = e => { e.stopPropagation(); if (mk) mkEnd(); else mkStart(); };
+// ao vivo: marcar as linhas do chão à mão em cima da imagem de agora (a contagem pausa enquanto isso)
+$('hudLines').onclick = async e => { e.stopPropagation(); if (!live || !vid.videoWidth || mk) return;
+  const c = document.createElement('canvas'); c.width = vid.videoWidth; c.height = vid.videoHeight; c.getContext('2d').drawImage(vid, 0, 0);
+  running = false; try { await lineMarker(c); } catch (err) { console.error(err); }
+  if (!live) return; running = true; loop(); try { setFeet(); applyGeo(); render(); renderCamSt(); } catch (err) {} try { goFull(); } catch (err) {} };
 $('hudRedo').onclick = e => { e.stopPropagation(); if (mk) { mk.pts = []; mk.step = 0; mk.z = null; $('zoomC').hidden = true; $('hudOk').hidden = true; $('hudRedo').hidden = true; mkMsg('Toque perto do aro'); } };
 $('hudOk').onclick = e => { e.stopPropagation(); if (mk && mk.pts.length === 2) mkConfirm(); };
 // ---- calibração: acha o aro pelos 3 primeiros arremessos (onde as bolas param de voar em parábola)
@@ -3293,8 +3301,8 @@ function calPersist() {
   return out;
 }
 let calOk = false;
-async function liveMarks() { // ao vivo: junta alguns quadros (você se mexendo some na mediana) e procura as marcas
-  const L = []; for (let i = 0; i < 7 && live && vid.videoWidth; i++) { try { L.push(hiGrab(vid, vid.videoWidth, vid.videoHeight, 0)); } catch (e) {} await sleep(450); }
+async function liveMarks(gap = 450) { // ao vivo: junta alguns quadros (você se mexendo some na mediana) e procura as marcas
+  const L = []; for (let i = 0; i < 7 && live && vid.videoWidth; i++) { try { L.push(hiGrab(vid, vid.videoWidth, vid.videoHeight, 0)); } catch (e) {} await sleep(gap); }
   if (!live || L.length < 5) return; const r = marksFromImgs(L); setMarks(r, A.hoop); if (MARKS) { try { applyGeo(); render(); } catch (e) {} }
 }
 function calDone(text, kept) { // aro confirmado no mesmo lugar: os arremessos da calibração também contam
@@ -3343,7 +3351,7 @@ async function liveStart() {
   try { AC = AC || new (window.AudioContext || window.webkitAudioContext)(); AC.resume(); } catch (e) {}
   stopNarration(); $('narrBar').hidden = true; markMode = false; $('markBar').hidden = true;
   stopAll(); msg('');
-  try { stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: facing, width: { ideal: 1280 }, height: { ideal: 720 }, frameRate: { ideal: 30 } }, audio: false }); }
+  try { stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: facing, width: { ideal: 960 }, height: { ideal: 540 }, frameRate: { ideal: 30 } }, audio: false }); }
   catch (e) { exitFull(); msg('A câmera não abriu. Abra o app pelo endereço do GitHub no Chrome e permita o uso da câmera.'); return; }
   vid.srcObject = stream; vid.removeAttribute('src'); live = true;
   await vid.play().catch(() => {});
@@ -3352,6 +3360,7 @@ async function liveStart() {
   setTimeout(() => { try { if (!live || !proc.width) return; const sim = sceneSim(proc); if (sim == null && A.hoop) sceneSave(proc); if (sim != null && sim < 0.5) { forgetCourt(); calStart(); $('hudL').innerHTML = '<span style="color:var(--cyan)">Câmera em lugar novo: procurando o aro. Se demorar, toque em Marcar aro.</span>'; if ($('spk').checked) say('Câmera em lugar novo. Procurando o aro.', true); } } catch (e) { console.error(e); } }, 1800);
   $('bLive').classList.add('on'); $('bLive').textContent = '■ Parar o ao vivo'; $('bStop').hidden = true; $('hud').hidden = false; hudUpdate();
   progHud(); if (PROG) pgSay(`${PROG.p.name}. Vou achar o aro primeiro.`, true);
+  setTimeout(() => { if (live && !calib && A.hoop) liveMarks(300).catch(() => {}); }, 800); // aro salvo: encaixa as linhas (e o aro) na câmera de hoje
   status('Ao vivo: procurando o aro…', 'warn'); if ($('spk').checked && !PROG) say(GOAL ? `Série de ${GOAL} arremessos. Pode começar.` : 'Pode começar.', true);
   const lightSamples = []; let t0 = performance.now();
   loop();
