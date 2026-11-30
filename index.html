@@ -4152,6 +4152,7 @@ async function bodyPass(file, info, cfg, tok, onShot) {
   let ok = 0, done = 0;
   for (const s of L2) {
     if (tok !== bodyTok) break;
+    while (document.hidden && tok === bodyTok) await sleep(500); // app em segundo plano: espera voltar em vez de travar o decodificador
     const tA = s.t - 1.6, tB = s.t + 0.6;
     let box = A.plBox(tA, tB), crop;
     if (box) { const bw = box[2] - box[0], bh = box[3] - box[1], cxm = (box[0] + box[2]) / 2, cym = (box[1] + box[3]) / 2; const hh = Math.max(bh * 1.5, bw * 1.2, 60), ww = Math.max(bw * 1.6, hh * 0.8); crop = [Math.max(0, cxm - ww / 2), Math.max(0, cym - hh / 2), 0, 0]; crop[2] = Math.min(480 - crop[0], ww); crop[3] = Math.min(FH / k480 - crop[1], hh); }
@@ -4167,11 +4168,11 @@ async function bodyPass(file, info, cfg, tok, onShot) {
       const big = hi - lo <= 24e6 ? await rdB(file, lo, hi - lo) : null; // o trecho inteiro numa leitura só
       for (let i = i0; i <= i1; i++) {
         const x = S[i], data = big ? big.subarray(x.off - lo, x.off - lo + x.size) : await rdB(file, x.off, x.size);
-        while (dec.decodeQueueSize > 8) await yieldNow();
+        const w0 = performance.now(); while (dec.decodeQueueSize > 8) { await yieldNow(); if (performance.now() - w0 > 6000) throw new Error('decodificador parado'); } // nunca fica esperando para sempre
         dec.decode(new EncodedVideoChunk({ type: i === i0 || x.key ? 'key' : 'delta', timestamp: Math.round(x.cts / ts * 1e6), data }));
       }
       await Promise.race([dec.flush(), sleep(8000)]);
-    } catch (e) { try { mkDec(); } catch (x) {} }
+    } catch (e) { try { mkDec(); } catch (x) {} } // trecho com problema: decodificador novo e segue para o próximo arremesso
     const F = C.F; C = null;
     const m = bodyMetrics(F, s.t); try { s.trk = poseTrk(F); } catch (e) {}
     if (m) { if (s.body && s.body.hf) m.h = s.body.h, m.hf = 1; s.body = m; ok++; }
@@ -4182,16 +4183,18 @@ async function bodyPass(file, info, cfg, tok, onShot) {
   return ok;
 }
 // depois do placar pronto: movimentos em segundo plano, aparecendo aos poucos
+let BODY_ARGS = null;
 async function bgBody(file, info, cfg) {
   const tok = ++bodyTok, total = A.shots.filter(s => !s.manual && s.t > 0.5).length, t0 = performance.now();
   const note = t => { const el = $('bodyNote'); el.textContent = t; el.hidden = !t; };
   if (!total) return;
-  keepAwake(true); note(`Placar pronto. Analisando os movimentos em segundo plano: 0 de ${total}…`);
+  BODY_ARGS = [file, info, cfg]; keepAwake(true); note(`Placar pronto. Carregando o reconhecimento do corpo (na primeira vez baixa uns 10 MB)…`);
   let nb = 0;
   try { nb = await bodyPass(file, info, cfg, tok, (s, d) => { if (tok !== bodyTok) return; note(`Analisando os movimentos em segundo plano: ${d} de ${total}…`); if (d % 8 === 0) { try { applyGeo(); classifyAll(); render(); } catch (e) {} } }); } catch (e) { console.error(e); }
   if (tok !== bodyTok) return;
   for (const fn of [setFeet, learnFloor, applyGeo, classifyAll, renderFloor, render, saveCur]) { try { fn(); } catch (e) { console.error(e); } }
   keepAwake(false);
+  if (nb <= 0) { const el = $('bodyNote'); el.hidden = false; el.innerHTML = (nb < 0 ? 'Não consegui carregar o reconhecimento do corpo (precisa de internet).' : 'Não consegui ver o seu corpo direito neste vídeo (grave com você inteiro na imagem).') + ' O placar está certo. <button id="bodyRetry" style="min-height:36px;margin-left:6px">Tentar de novo</button>'; $('bodyRetry').onclick = () => { if (BODY_ARGS) bgBody(...BODY_ARGS); }; return; }
   note(nb < 0 ? 'Não consegui carregar o reconhecimento do corpo (precisa de internet). O placar está certo; os movimentos ficaram só pela bola.' : nb === 0 ? 'Não consegui ver o seu corpo direito neste vídeo: grave com você inteiro na imagem. O placar está certo.' : `Movimentos prontos (${nb} arremessos, em ${Math.round((performance.now() - t0) / 1000)} s).`);
   setTimeout(() => { if (tok === bodyTok) note(''); }, 10000);
 }
