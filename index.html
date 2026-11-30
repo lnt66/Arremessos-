@@ -275,6 +275,7 @@ tr.cur td{background:#2b2012}
       <div class="card" data-tab="quadra stats">
         <h2>Mapa da quadra</h2>
         <div class="chips" id="mapMode"><button data-m="cur" class="on">Este vídeo</button><button data-m="all">Todos os vídeos</button></div>
+        <div class="chips" id="mapView"><button data-v="pts" class="on">● Pontos</button><button data-v="calor">🔥 Calor</button><button data-v="acerto">🎯 Acerto por zona</button></div>
         <div class="viewing" id="viewing"><span id="viewTxt"></span><button id="bBack">Voltar ao treino atual</button></div>
         <div class="fig"><svg id="court" viewBox="0 0 100 92" aria-label="Mapa da quadra de casa"></svg></div>
         <div class="legend"><span><i style="background:var(--ok)"></i>Cesta</span><span><i style="background:var(--bad)"></i>Erro</span><span>Anéis a cada 1 m · linha azul = centro da cesta; faixa azul = arremessos de frente</span></div>
@@ -1528,6 +1529,7 @@ function extra(S) {
 function court() {
   const list = viewSess ? viewSess.shots.map(unpack) : mapMode === 'all' ? hist.flatMap(h => (h.shots || []).map(unpack)) : A.shots;
   for (const b of $('mapMode').children) b.classList.toggle('on', !viewSess && b.dataset.m === mapMode);
+  for (const b of $('mapView').children) b.classList.toggle('on', b.dataset.v === mapView);
   $('viewing').classList.toggle('show', !!viewSess);
   if (viewSess) $('viewTxt').textContent = 'Mostrando o treino de ' + fmtD(viewSess.date);
   // vista de cima, aberta: cesta no alto, linha reta do centro saindo da cesta e os três lados
@@ -1547,7 +1549,23 @@ function court() {
   g += `<line x1="50" y1="${Y(0)}" x2="50" y2="92" stroke="#3fd0e0" stroke-width=".6"/>`; // linha reta do centro
   g += `<line x1="50" y1="${Y(0)}" x2="${L1[0]}" y2="${L1[1]}" stroke="#3fd0e0" stroke-width=".35" stroke-dasharray="1.5 1.2" opacity=".8"/><line x1="50" y1="${Y(0)}" x2="${R1[0]}" y2="${R1[1]}" stroke="#3fd0e0" stroke-width=".35" stroke-dasharray="1.5 1.2" opacity=".8"/>`;
   g += `<line x1="${X(-0.9)}" y1="${Y(-0.35)}" x2="${X(0.9)}" y2="${Y(-0.35)}" stroke="#ddd" stroke-width="1"/><circle cx="50" cy="${Y(0)}" r="${0.225 * k + 0.5}" fill="none" stroke="#f26b1d" stroke-width=".8"/>`;
-  for (const p of pts) {
+  if (mapView === 'calor' && pts.length) { // onde você mais arremessa: cada arremesso "esquenta" a quadra em volta
+    const st = 0.25, sg = 0.45, x0 = -mx, y0 = -0.4, nx = Math.ceil(2 * mx / st), ny = Math.ceil((my + 0.4) / st), D = new Float32Array(nx * ny);
+    for (const p of pts) { const ci = (p.c.x - x0) / st, cj = (p.c.y - y0) / st, r = Math.ceil(2.5 * sg / st);
+      for (let j = Math.max(0, Math.floor(cj - r)); j <= Math.min(ny - 1, Math.ceil(cj + r)); j++) for (let i = Math.max(0, Math.floor(ci - r)); i <= Math.min(nx - 1, Math.ceil(ci + r)); i++) { const dx = (i + 0.5 - ci) * st, dy = (j + 0.5 - cj) * st; D[j * nx + i] += Math.exp(-(dx * dx + dy * dy) / (2 * sg * sg)); } }
+    let mxD = 0; for (const v of D) mxD = Math.max(mxD, v);
+    const col = f => f < 0.33 ? `rgb(${Math.round(60 + 500 * f)},${Math.round(90 + 300 * f)},255)` : f < 0.66 ? `rgb(255,${Math.round(230 - 200 * (f - 0.33))},${Math.round(80 - 200 * (f - 0.33))})` : `rgb(255,${Math.round(165 - 400 * (f - 0.66))},30)`;
+    let hm = '<g>'; for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) { const f = D[j * nx + i] / (mxD || 1); if (f < 0.06) continue; hm += `<rect x="${X(x0 + i * st)}" y="${Y(y0 + j * st)}" width="${st * k + 0.05}" height="${st * k + 0.05}" fill="${col(f)}" opacity="${(0.25 + 0.6 * f).toFixed(2)}"/>`; }
+    g += hm + '</g>';
+  } else if (mapView === 'acerto' && pts.length) { // aproveitamento por zona de 1 m: verde = acerta bem, vermelho = erra mais
+    const st = 1, cells = {}; for (const p of pts) { const i = Math.floor(p.c.x / st), j = Math.floor(p.c.y / st), key = i + ',' + j; (cells[key] = cells[key] || { i, j, n: 0, c: 0 }).n++; if (p.made) cells[key].c++; }
+    let hm = '<g>'; const nMax = Math.max(...Object.values(cells).map(c => c.n));
+    for (const c of Object.values(cells)) { if (c.n < 2) continue; const f = c.c / c.n, fill = f >= 0.5 ? '#3fcf6e' : f >= 0.35 ? '#f2c14e' : '#ff5a5a', x = X(c.i * st), y = Y(c.j * st), w = st * k;
+      hm += `<rect x="${x + 0.2}" y="${y + 0.2}" width="${w - 0.4}" height="${w - 0.4}" rx="1" fill="${fill}" opacity="${(0.3 + 0.55 * Math.min(1, c.n / Math.max(5, nMax * 0.6))).toFixed(2)}"/>`;
+      if (c.n >= 3 && w > 4.5) hm += `<text x="${x + w / 2}" y="${y + w / 2 + 1}" text-anchor="middle" fill="#fff" font-size="${Math.min(3.4, w / 2.6)}" font-weight="700" font-family="Barlow, system-ui, sans-serif">${Math.round(100 * f)}%</text><text x="${x + w / 2}" y="${y + w / 2 + 3.6}" text-anchor="middle" fill="#fff" opacity=".8" font-size="${Math.min(2.2, w / 4.5)}" font-family="Barlow, system-ui, sans-serif">${c.c}/${c.n}</text>`; }
+    g += hm + '</g>';
+  }
+  if (mapView === 'pts') for (const p of pts) {
     const x = Math.max(2, Math.min(98, X(p.c.x))), y = Math.max(2, Math.min(90, Y(p.c.y)));
     g += p.made ? `<circle cx="${x}" cy="${y}" r="1.5" fill="#4cd57a" opacity=".9"/>` : `<g stroke="#ff5a5a" stroke-width=".7" opacity=".9"><line x1="${x - 1.3}" y1="${y - 1.3}" x2="${x + 1.3}" y2="${y + 1.3}"/><line x1="${x - 1.3}" y1="${y + 1.3}" x2="${x + 1.3}" y2="${y - 1.3}"/></g>`;
   }
@@ -1920,7 +1938,7 @@ function delSess(id) {
   if (col) chain = chain.then(() => col.doc(id).delete()).catch(() => {});
   renderHist(); court();
 }
-let per = 0, openDet = null, mapMode = 'cur';
+let per = 0, openDet = null, mapMode = 'cur', mapView = store('arremessos-mapa-vista') || 'pts';
 const unpack = x => ({ made: !!x[0], geo: x[1] == null ? null : Object.assign({ dist: x[1], dx: x[2], dz: x[3] }, x[12] ? { cx: x[12][0], cy: x[12][1] } : {}), t: x[4] || 0, fixed: !!x[5], manual: !!x[6], fv: x[7] || null, p: x[8], rev: !!x[9], doubt: !!x[10], body: x[11] || null, arc: x[13] || null, mv: x[14] ? { ty: x[14][0] || null, fl: x[14][1] ? x[14][1].split(',') : [], nd: x[14][2] < 0 ? null : x[14][2], po: x[14][3] < 0 ? null : x[14][3], u: !!x[14][4], pose: x[14][5], mk: x[14][6] || null } : null });
 const pc = (c, a) => a ? Math.round(100 * c / a) + '%' : '–';
 function zonesHTML(list) {
@@ -2330,6 +2348,7 @@ function renderEvo(H) {
   html += '</tbody></table></div>';
   $('evo2').innerHTML = html;
 }
+$('mapView').onclick = e => { const b = e.target.closest('button[data-v]'); if (b) { mapView = b.dataset.v; store('arremessos-mapa-vista', mapView); court(); } };
 $('mapMode').onclick = e => { const b = e.target.closest('button[data-m]'); if (b) { mapMode = b.dataset.m; viewSess = null; court(); } };
 $('bWipe').onclick = () => {
   const b = $('bWipe');
