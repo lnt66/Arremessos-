@@ -3631,10 +3631,47 @@ function mkTap(x, y) { if (mk.step !== 0) return; mk.c = [x, y]; mk.step = 1;
   mk.pts = H ? [[H.x0, H.y], [H.x1, H.y]] : [[x - 9, y], [x + 9, y]]; // já começa com o aro achado perto do toque: você só ajusta
   mkZoom(); $('hudRedo').hidden = false; $('hudOk').hidden = false;
   mkMsg('Arraste as miras E e D até as pontas do aro (o dedo pode ficar longe da mira). Depois toque em ✓ Confirmar'); }
+// ---------- âncora do aro: um recorte da tabela e do aro guardado quando o aro é marcado ou achado.
+// Com ele o app acha o aro de novo sozinho, mesmo com o celular um pouco fora do lugar — e corrige se você esbarrar no celular ao marcar
+const ANC_K = () => 'arremessos-ancora' + (facing === 'user' ? '-frontal' : '');
+function grayOf(W, H) { const d = pctx.getImageData(0, 0, W, H).data, g = new Uint8Array(W * H); for (let i = 0, j = 0; i < g.length; i++, j += 4) g[i] = (d[j] * 77 + d[j + 1] * 150 + d[j + 2] * 29) >> 8; return g; }
+function hoopNorm() { const h = A.hoop, W = proc.width, H = proc.height; if (!h) return null; const x0 = h.x0 != null ? h.x0 : h.cx - h.w / 2, x1 = h.x1 != null ? h.x1 : h.cx + h.w / 2;
+  return { cx: h.cx / W, y: h.y / H, w: h.w / W, x0: x0 / W, x1: x1 / W, top: (h.top != null ? h.top : h.y - h.w * 0.12) / H, bot: (h.bot != null ? h.bot : h.y + h.w * 0.12) / H }; }
+function ancMake(Hn) { // Hn: aro normalizado; usa a imagem que está no proc agora
+  const W = proc.width, H = proc.height; if (!W || !Hn) return null; const g = grayOf(W, H), w = Hn.w * W, cx = Hn.cx * W, cy = Hn.y * H;
+  const x0 = Math.max(0, Math.round(cx - 2.8 * w)), x1 = Math.min(W, Math.round(cx + 2.8 * w)), y0 = Math.max(0, Math.round(cy - 3.4 * w)), y1 = Math.min(H, Math.round(cy + 1.3 * w)), pw = x1 - x0, ph = y1 - y0;
+  if (pw < 16 || ph < 16) return null; const p = new Uint8Array(pw * ph); for (let y = 0; y < ph; y++) p.set(g.subarray((y0 + y) * W + x0, (y0 + y) * W + x0 + pw), y * pw);
+  return { W, H, x0, y0, pw, ph, p, hoop: Hn };
+}
+function ancSave(a) { try { if (!a) return; let b = ''; for (let i = 0; i < a.p.length; i++) b += String.fromCharCode(a.p[i]); store(ANC_K(), JSON.stringify({ ...a, p: btoa(b) })); } catch (e) { console.error(e); } }
+function ancLoad() { try { const o = JSON.parse(store(ANC_K()) || 'null'); if (!o) return null; const b = atob(o.p), p = new Uint8Array(b.length); for (let i = 0; i < b.length; i++) p[i] = b.charCodeAt(i); return { ...o, p }; } catch (e) { return null; } }
+function ancFind(a, R = 70) { // procura o recorte na imagem de agora: devolve o deslocamento (px do proc) e a qualidade (menor = melhor)
+  const W = proc.width, H = proc.height; if (!a || a.W !== W || a.H !== H) return null; const g = grayOf(W, H), { pw, ph, p, x0, y0 } = a;
+  const S = []; for (let y = 0; y < ph; y += 3) for (let x = 0; x < pw; x += 3) S.push(y * pw + x, x, y);   const cost = (dx, dy) => { const bx = x0 + dx, by = y0 + dy; let gm = 0, pm2 = 0, n = 0; // só a parte do recorte que cabe na imagem (o aro pode ficar perto da borda)
+    for (let i = 0; i < S.length; i += 3) { const X = bx + S[i + 1], Y = by + S[i + 2]; if (X < 0 || Y < 0 || X >= W || Y >= H) continue; gm += g[Y * W + X]; pm2 += p[S[i]]; n++; }
+    if (n < S.length / 3 * 0.6) return Infinity; gm /= n; pm2 /= n;
+    let c = 0; for (let i = 0; i < S.length; i += 3) { const X = bx + S[i + 1], Y = by + S[i + 2]; if (X < 0 || Y < 0 || X >= W || Y >= H) continue; c += Math.abs(g[Y * W + X] - gm - (p[S[i]] - pm2)); } return c / n; };
+  let best = { c: Infinity, dx: 0, dy: 0 }; const all = [];
+  for (let dy = -R; dy <= R; dy += 4) for (let dx = -R; dx <= R; dx += 4) { const c = cost(dx, dy); if (isFinite(c)) { all.push(c); if (c < best.c) best = { c, dx, dy }; } }
+  for (let it = 0; it < 2; it++) { const b0 = best, st = it ? 1 : 2; for (let dy = b0.dy - 3; dy <= b0.dy + 3; dy += st) for (let dx = b0.dx - 3; dx <= b0.dx + 3; dx += st) { const c = cost(dx, dy); if (c < best.c) best = { c, dx, dy }; } }
+  if (!all.length) return null; all.sort((x, y) => x - y); const med = all[all.length >> 1]; return { dx: best.dx, dy: best.dy, q: best.c / (med || 1) };
+}
+function ancApply(r, a) { // move o aro (e as linhas, que seguem o aro) pelo deslocamento achado
+  const W = proc.width, H = proc.height, h = a.hoop, dx = r.dx / W, dy = r.dy / H;
+  setHoop({ ...h, cx: h.cx + dx, x0: h.x0 + dx, x1: h.x1 + dx, y: h.y + dy, top: h.top + dy, bot: h.bot + dy });
+}
+function ancCheck(why) { // confere o aro pela âncora; devolve true se achou
+  const a = ancLoad(); if (!a || !live || mk) return false; const r = ancFind(a); if (!r || r.q > 0.55) return false;
+  const h = hoopNorm(), W = proc.width, H = proc.height, nx = (a.hoop.cx + r.dx / W) * W, ny = (a.hoop.y + r.dy / H) * H;
+  if (h && Math.hypot(h.cx * W - nx, h.y * H - ny) < 1.5) return true; // já está no lugar
+  ancApply(r, a); if (why) { $('hudL').innerHTML = `<span style="color:var(--ok)">${why}</span>`; } return true;
+}
 function mkConfirm() {
   const [a, b] = mk.pts, pw = proc.width, ph = proc.height, x0 = Math.min(a[0], b[0]), x1 = Math.max(a[0], b[0]), w = Math.max(3, x1 - x0), y = (a[1] + b[1]) / 2;
-  setHoop({ cx: (x0 + x1) / 2 / pw, y: y / ph, w: w / pw, x0: x0 / pw, x1: x1 / pw, top: (y - w * 0.12) / ph, bot: (y + w * 0.12) / ph });
+  const Hn = { cx: (x0 + x1) / 2 / pw, y: y / ph, w: w / pw, x0: x0 / pw, x1: x1 / pw, top: (y - w * 0.12) / ph, bot: (y + w * 0.12) / ph };
+  ancSave(ancMake(Hn)); setHoop(Hn); // a âncora vem da imagem congelada, antes de qualquer esbarrão
   mkEnd(); calDone('Aro marcado ✓ Pode começar');
+  setTimeout(() => { try { if (ancCheck('Aro conferido ✓ (corrigi o celular que mexeu)') && $('spk').checked) say('Aro conferido.', true); } catch (e) { console.error(e); } }, 2500);
 }
 function setHoop(H) {
   if (live && facing === 'user') { store('arremessos-aro-frontal', JSON.stringify(H)); A.setProfile(liveProfile()); A.relearn(); return; }
@@ -3643,7 +3680,7 @@ $('hudMark').onclick = e => { e.stopPropagation(); if (mk) mkEnd(); else mkStart
 // ao vivo: marcar as linhas do chão à mão em cima da imagem de agora (a contagem pausa enquanto isso)
 $('hudLines').onclick = async e => { e.stopPropagation(); if (!live || !vid.videoWidth || mk) return;
   const c = document.createElement('canvas'); c.width = vid.videoWidth; c.height = vid.videoHeight; c.getContext('2d').drawImage(vid, 0, 0);
-  running = false; try { await lineQuick(c); } catch (err) { console.error(err); }
+  running = false; try { const ok = await lineQuick(c); if (ok) setTimeout(() => { try { ancCheck('Linhas e aro conferidos ✓'); } catch (e) {} }, 2500); } catch (err) { console.error(err); }
   if (!live) return; running = true; loop(); try { setFeet(); applyGeo(); render(); renderCamSt(); } catch (err) {} try { goFull(); } catch (err) {} };
 $('hudRedo').onclick = e => { e.stopPropagation(); if (mk) { mk.pts = []; mk.step = 0; mk.z = null; $('zoomC').hidden = true; $('hudOk').hidden = true; $('hudRedo').hidden = true; mkMsg('Toque perto do aro'); } };
 $('hudOk').onclick = e => { e.stopPropagation(); if (mk && mk.pts.length === 2) mkConfirm(); };
@@ -3694,7 +3731,7 @@ function calDone(text, kept) { // aro confirmado no mesmo lugar: os arremessos d
   setTimeout(() => { liveMarks().catch(() => {}); }, 300); setTimeout(() => { try { if (live && A.hoop) sceneSave(proc); } catch (e) {} }, 400);
   const h = A.hoop, h0 = calib && calib.h0, W = proc.width || 480, H = proc.height || 270;
   const same = kept || (h && h0 && Math.abs(h.cx / W - h0.cx) < h0.w * 0.5 && Math.abs(h.y / H - h0.y) < h0.w * 0.5 * W / H);
-  calib = null; calOk = true; setTimeout(camMeasure, 300); if (!same) { A.reset(); liveSaid = []; } $('hudL').innerHTML = `<span style="color:var(--ok)">${text}</span>`; if ($('spk').checked) say('Aro encontrado. Pode começar.', true); }
+  calib = null; calOk = true; setTimeout(camMeasure, 300); setTimeout(() => { try { if (live && !mk && A.hoop && !kept) ancSave(ancMake(hoopNorm())); } catch (e) {} }, 600); if (!same) { A.reset(); liveSaid = []; } $('hudL').innerHTML = `<span style="color:var(--ok)">${text}</span>`; if ($('spk').checked) say('Aro encontrado. Pode começar.', true); }
 function calTick() {
   if (!calib || mk) return;
   if (A.hoop && !A.fromPrior) { calDone('Aro encontrado ✓ Pode começar'); return; }
@@ -3765,11 +3802,13 @@ async function liveStart() {
   vid.srcObject = stream; vid.removeAttribute('src'); live = true;
   await vid.play().catch(() => {}); recParts = []; recBar(); recStart(stream);
   try { wakeL = await navigator.wakeLock.request('screen'); } catch (e) { wakeL = null; }
-  A.setProfile(liveProfile()); prep(); cur.src = 'Ao vivo'; liveSaid = []; liveEnding = false; calStart(); vid.playbackRate = 1;
-  setTimeout(() => { try { if (!live || !proc.width) return; const sim = sceneSim(proc); if (sim == null && A.hoop) sceneSave(proc); if (sim != null && sim < 0.5) { forgetCourt(); calStart(); $('hudL').innerHTML = '<span style="color:var(--cyan)">Câmera em lugar novo: procurando o aro. Se demorar, toque em Marcar aro.</span>'; if ($('spk').checked) say('Câmera em lugar novo. Procurando o aro.', true); } } catch (e) { console.error(e); } }, 1800);
+  window.__ancOk = 0; A.setProfile(liveProfile()); prep(); cur.src = 'Ao vivo'; liveSaid = []; liveEnding = false; calStart(); vid.playbackRate = 1;
+  setTimeout(() => { try { if (live && proc.width && ancCheck('Aro encontrado ✓ Pode começar')) { calDone('Aro encontrado ✓ Pode começar', true); window.__ancOk = 1; } } catch (e) { console.error(e); } }, 1200);
+  setTimeout(() => { try { if (!live || !proc.width || window.__ancOk) return; const sim = sceneSim(proc); if (sim == null && A.hoop) sceneSave(proc); if (sim != null && sim < 0.5) { forgetCourt(); calStart(); $('hudL').innerHTML = '<span style="color:var(--cyan)">Câmera em lugar novo: procurando o aro. Se demorar, toque em Marcar aro.</span>'; if ($('spk').checked) say('Câmera em lugar novo. Procurando o aro.', true); } } catch (e) { console.error(e); } }, 1800);
   $('bLive').classList.add('on'); $('bLive').textContent = '■ Parar o ao vivo'; $('bStop').hidden = true; $('hud').hidden = false; hudUpdate();
   progHud(); if (PROG) pgSay(`${PROG.p.name}. Vou achar o aro primeiro.`, true);
-  setTimeout(() => { if (live && !calib && A.hoop) liveMarks(300).catch(() => {}); }, 800); // aro salvo: encaixa as linhas (e o aro) na câmera de hoje
+  setTimeout(() => { if (live && !calib && A.hoop) liveMarks(300).catch(() => {}); }, 1600);
+  const ancT = setInterval(() => { if (!live) return clearInterval(ancT); try { const nt = (performance.now() - startT) / 1000, pts = A.plPts(nt - 1.5, nt); if (!mk && running && !pts.some(q => q.b)) ancCheck('Câmera mexeu: aro ajustado ✓'); } catch (e) {} }, 20000); // se esbarrar no celular no meio do treino // aro salvo: encaixa as linhas (e o aro) na câmera de hoje
   status('Ao vivo: procurando o aro…', 'warn'); if ($('spk').checked && !PROG) say(GOAL ? `Série de ${GOAL} arremessos. Pode começar.` : 'Pode começar.', true);
   const lightSamples = []; let t0 = performance.now();
   loop();
