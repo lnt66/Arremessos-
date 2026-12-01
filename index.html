@@ -252,6 +252,7 @@ tr.cur td{background:#2b2012}
         <h2>Ajustes</h2>
         <h3>Você</h3>
         <label class="row">Mão do arremesso <select id="domH"><option value="D">Direita (destro)</option><option value="E">Esquerda (canhoto)</option></select></label>
+        <label class="row"><input type="checkbox" id="domLong"> Arremessos de 2,5 m ou mais sempre com a mão dominante (só bandeja, gancho e floater perto da cesta podem ser com a outra)</label>
         <label class="row">Sua altura <input type="number" id="myH" min="1.3" max="2.3" step="0.01" inputmode="decimal" style="width:5.5em;font:16px Barlow,sans-serif;background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:8px;min-height:40px;padding:0 8px"> m</label>
         <p class="note" style="margin-top:0">A altura é a régua do salto e da altura da bola.</p>
 
@@ -1204,6 +1205,7 @@ let A = createAnalyzer({ hfov: 68, camDist: camSaved || 7, profile }), stream = 
 const store = (k, v) => { try { v === undefined ? 0 : localStorage.setItem(k, v); return localStorage.getItem(k); } catch (e) { return null; } };
 $('cam').value = camSaved || 7;
 $('ang').value = store('arremessos-ang-v4') || '0';
+$('domLong').checked = store('arremessos-mao-longe') !== '0'; $('domLong').onchange = e => { store('arremessos-mao-longe', e.target.checked ? '1' : '0'); const n = fixHands(); msg(n ? `Mão refeita em ${n} arremessos.` : 'Salvo.'); };
 $('domH').value = (store('arremessos-mao') || 'D'); $('domH').onchange = e => { store('arremessos-mao', e.target.value); const n = fixHands(); msg(n ? `Mão refeita em ${n} arremessos (os que você corrigiu ficaram como estavam).` : 'Mão dominante salva.'); };
 $('corpoOn').checked = store('arremessos-corpo') !== '0'; $('corpoOn').onchange = e => store('arremessos-corpo', e.target.checked ? '1' : '0');
 $('luz').value = store('arremessos-luz') || 'auto'; $('luz').onchange = e => store('arremessos-luz', e.target.value);
@@ -3142,7 +3144,8 @@ function floorGeo0(ft) {
   const dx = X - Xh, dz = Dh - Z, d = Math.hypot(dx, dz);
   return d < 20 ? { dx, dz, dist: d } : null;
 }
-function applyGeo() { const dm = plaus().dMax; for (const s of A.shots) { const g = shotGeo(s); if (g && g.dist <= dm) s.geo = g; else if (s.geo && !(s.geo.dist <= dm)) s.geo = null; } } // distância impossível para a quadra: anulada
+function applyGeo() { const dm = plaus().dMax; for (const s of A.shots) { const g = shotGeo(s); if (g && g.dist <= dm) s.geo = g; else if (s.geo && !(s.geo.dist <= dm)) s.geo = null;
+  if (s.body && !s.body.hf && s.body.hv) { const nh = handRule(s.body.hv, s.geo && s.geo.dist); if (nh !== s.body.h) s.body = Object.assign({}, s.body, { h: nh }); } } } // a mão segue a distância final // distância impossível para a quadra: anulada
 // lugar do arremesso: pelos pés; se a cabeça (nariz ou topo do corpo) discordar muito, vale a cabeça, que não some no reflexo nem sai da imagem
 function shotGeo(s) {
   const b = s.body || {}, fo = (b.f && b.f[1] < 0.995) ? b.f : (!b.f ? s.foot : null); // pé "fora da imagem" (perna cortada) não vale
@@ -4348,18 +4351,39 @@ const handTxt = s => s.body && s.body.h ? (s.body.h === 'D' ? 'Dir.' : 'Esq.') +
 const ang = (a, b, c) => { const v1x = a.x - b.x, v1y = a.y - b.y, v2x = c.x - b.x, v2y = c.y - b.y; const d = Math.hypot(v1x, v1y) * Math.hypot(v2x, v2y); return d ? Math.acos(Math.max(-1, Math.min(1, (v1x * v2x + v1y * v2y) / d))) * 180 / Math.PI : null; };
 function medN(a) { const z = a.filter(v => v != null && isFinite(v)).sort((x, y) => x - y); return z.length ? z[z.length >> 1] : null; }
 const FIG = [0, 11, 12, 13, 14, 15, 16, 23, 24, 25, 26, 27, 28];
+// MÃO DO ARREMESSO por votação de 3 sinais, olhando o lado na IMAGEM (o esqueleto às vezes troca esquerda/direita quando você está de costas):
+// na hora da soltura você está sempre de frente para a cesta, ou seja, de costas para a câmera — o braço que está à direita na imagem é o seu direito.
+// 1) qual punho e cotovelo estão mais altos na soltura; 2) qual braço continua lá em cima depois (follow-through: a mão de apoio desce antes);
+// 3) de que lado do corpo a bola sai (o destro solta por cima do ombro direito). A mão dominante só perde com sinal claro.
+function handVote(F, t0, body, R) {
+  const P = (f, i) => f.lm[i], v = (f, i) => f.lm[i] && f.lm[i].v > 0.5;
+  const arms = f => { const a = { s: P(f, 11), e: P(f, 13), w: P(f, 15) }, b = { s: P(f, 12), e: P(f, 14), w: P(f, 16) }; return a.s.x >= b.s.x ? [b, a] : [a, b]; }; // [esquerda na imagem, direita na imagem]
+  const W1 = F.filter(f => f.t >= t0 - 0.15 && f.t <= t0 + 0.08 && v(f, 15) && v(f, 16)), W2 = F.filter(f => f.t > t0 + 0.08 && f.t <= t0 + 0.4 && v(f, 15) && v(f, 16));
+  if (!W1.length && !W2.length) return null;
+  const up = W => { if (!W.length) return 0; let t = 0; for (const f of W) { const [L, Rr] = arms(f); t += ((L.w.y - Rr.w.y) + 0.5 * (L.e.y - Rr.e.y)) / body; } return t / W.length; }; // + = braço direito (na imagem) mais alto
+  const s1 = up(W1), s2 = up(W2);
+  let s3 = 0; if (R && v(R, 11) && v(R, 12)) { const [L, Rr] = arms(R), sw = Math.abs(Rr.s.x - L.s.x) || body * 0.25, wx = (L.w.y < Rr.w.y ? L.w.x : Rr.w.x); s3 = Math.max(-1, Math.min(1, (wx - (L.s.x + Rr.s.x) / 2) / sw)); } // + = bola sai do lado direito
+  const S = s1 * 3 + s2 * 4 + s3 * 0.6; // em unidades de "altura do corpo"
+  const dom = domHand(), domSign = dom === 'D' ? 1 : -1, need = 0.35; // para trocar para a mão fraca, os sinais têm que concordar com folga
+  const n = [s1, s2, s3].filter(x => Math.sign(x) === -domSign && Math.abs(x) > 0.03).length;
+  const weak = S * domSign < -need && n >= 2;
+  return { h: weak ? (dom === 'D' ? 'E' : 'D') : dom, s: +S.toFixed(2), n };
+}
+const handRule = (h, d) => (store('arremessos-mao-longe') !== '0' && d != null && d >= 2.5) ? domHand() : h; // longe da cesta você nunca arremessa com a mão fraca
 const domHand = () => (store('arremessos-mao') || 'D') === 'E' ? 'E' : 'D';
 // refaz a mão dos arremessos guardados (os que você não corrigiu) com a regra nova: a dominante, a não ser que a outra esteja claramente por cima
 function fixHands() {
   const dom = domHand(), other = dom === 'D' ? 'E' : 'D', k = i => FIG.indexOf(i); let ch = 0;
   const offW = dom === 'D' ? 15 : 16, domW = dom === 'D' ? 16 : 15, offE = dom === 'D' ? 13 : 14, domE = dom === 'D' ? 14 : 13;
-  const decide = b => { const L = b && b.lm; if (!L) return dom; return L[k(offW)][1] < L[k(domW)][1] - 0.10 && L[k(offE)][1] < L[k(domE)][1] - 0.03 ? other : dom; };
-  for (const h of hist) for (const x of (h.shots || [])) { const b = x[11]; if (!b || b.hf) continue; const nh = decide(b); if (b.h !== nh) { x[11] = Object.assign({}, b, { h: nh }); ch++; } }
-  for (const s of A.shots) if (s.body && !s.body.hf) { const nh = decide(s.body); if (s.body.h !== nh) { s.body = Object.assign({}, s.body, { h: nh }); ch++; } }
+  const decide = b => { const L = b && b.lm; if (!L) return dom; // lado na imagem: o ombro mais à direita é o direito (você de costas para a câmera)
+    const iL = L[k(11)][0] <= L[k(12)][0] ? [k(11), k(13), k(15)] : [k(12), k(14), k(16)], iR = iL[0] === k(11) ? [k(12), k(14), k(16)] : [k(11), k(13), k(15)];
+    const up = (L[iL[2]][1] - L[iR[2]][1]) + 0.5 * (L[iL[1]][1] - L[iR[1]][1]), sg = dom === 'D' ? 1 : -1; return up * sg < -0.12 ? other : dom; };
+  for (const h of hist) for (const x of (h.shots || [])) { const b = x[11]; if (!b || b.hf) continue; const nh = handRule(decide(b), x[1]); if (b.h !== nh) { x[11] = Object.assign({}, b, { h: nh }); ch++; } }
+  for (const s of A.shots) if (s.body && !s.body.hf) { const nh = handRule(decide(s.body), s.geo && s.geo.dist); if (s.body.h !== nh) { s.body = Object.assign({}, s.body, { h: nh }); ch++; } }
   if (ch) { hist = hist.map(h => ({ ...h })); lsSave(); renderHist(); render(); }
   return ch;
 }
-function fixHandsOnce() { if (store('arremessos-mao-fix') === '1') return; fixHands(); store('arremessos-mao-fix', '1'); }
+function fixHandsOnce() { if (store('arremessos-mao-fix2') === '1') return; fixHands(); store('arremessos-mao-fix2', '1'); } // refaz uma vez com a regra nova (lado na imagem + distância)
 function bodyMetrics(F, t0) {
   F = F.filter(f => f.lm); if (F.length < 4) return null;
   const P = (f, i) => f.lm[i], vis = (f, i) => f.lm[i].v;
@@ -4375,7 +4399,7 @@ function bodyMetrics(F, t0) {
   // mão: a sua mão dominante, a não ser que a outra esteja claramente por cima (punho e cotovelo) em pelo menos 2 quadros da soltura
   const dom = domHand(), offW = dom === 'D' ? 15 : 16, domW = dom === 'D' ? 16 : 15, offE = dom === 'D' ? 13 : 14, domE = dom === 'D' ? 14 : 13;
   const offUp = f => vis(f, 15) > 0.6 && vis(f, 16) > 0.6 && P(f, offW).y < P(f, domW).y - body * 0.10 && P(f, offE).y < P(f, domE).y - body * 0.03;
-  const h = offUp(R) && relF.filter(offUp).length >= 2 ? (dom === 'D' ? 'E' : 'D') : dom;
+  const hv = handVote(F, t0, body, R), h = hv ? hv.h : (offUp(R) && relF.filter(offUp).length >= 2 ? (dom === 'D' ? 'E' : 'D') : dom);
   const side = h === 'E' ? [11, 13, 15] : [12, 14, 16];
   const e = ang(P(R, side[0]), P(R, side[1]), P(R, side[2]));
   const pre = F.filter(f => f.t >= t0 - 0.9 && f.t <= R.t);
@@ -4530,7 +4554,7 @@ async function bodyPass(file, info, cfg, tok, onShot) {
     } catch (e) { try { mkDec(); } catch (x) {} } // trecho com problema: decodificador novo e segue para o próximo arremesso
     const F = C.F; C = null;
     const m = bodyMetrics(F, s.t); try { s.trk = poseTrk(F); } catch (e) {}
-    if (m) { if (s.body && s.body.hf) m.h = s.body.h, m.hf = 1; s.body = m; ok++; }
+    if (m) { if (s.body && s.body.hf) m.h = s.body.h, m.hf = 1; else { m.hv = m.h; m.h = handRule(m.h, s.geo && s.geo.dist); } s.body = m; ok++; }
     done++; try { onShot && onShot(s, done, L2.length); } catch (e) {}
     await yieldNow();
   }
