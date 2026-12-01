@@ -1447,7 +1447,7 @@ function draw(pw, ph) {
 }
 
 // ---------- melhor arremesso do treino: escolhido sozinho, vira um clipe curto para compartilhar ----------
-const HARD = { sidestepback: 1.4, pullup: 0.8, upunder: 0.6, stepback: 1.3, fadeaway: 1.3, gancho: 1.1, floater: 1.0, sidestep: 0.9, jumper: 0.4, parado: 0, bandeja: 0 };
+const HARD = { skyhook: 1.2, onelegjumper: 1.0, catchshoot: 0.3, sidestepback: 1.4, pullup: 0.8, upunder: 0.6, stepback: 1.3, fadeaway: 1.3, gancho: 1.1, floater: 1.0, sidestep: 0.9, jumper: 0.4, parado: 0, bandeja: 0 };
 function bestShot() {
   const L = A.shots.filter(s => s.made && !s.manual); if (!L.length) return null;
   const sc = s => (s.geo ? s.geo.dist : 3) + (s.mv && s.mv.ty ? HARD[s.mv.ty] || 0 : 0) + (s.mv && (s.mv.fl || []).includes('pull') ? 0.4 : 0) + (s.mv && (s.mv.fl || []).some(f => f === 'cross' || f === 'spin' || f === 'pf') ? 0.4 : 0);
@@ -1645,7 +1645,7 @@ function showFix() {
 function showMv(s) {
   const el = $('fxMv'); if (!s || s.manual) { el.innerHTML = ''; return; }
   const mv = s.mv || { ty: null, fl: [] }, rest = mvTxt({ ...mv, ty: null });
-  const pl = playOf(mv), ED = ['cross', 'btl', 'btb', 'ins', 'hes', 'esc', 'spin', 'jab', 'pf', 'hop', 'dbl', 'fade', 'oneh', 'one', 'lean', 'euro', 'rev'];
+  const pl = playOf(mv), ED = ['pound', 'cross', 'dcross', 'btl', 'btb', 'ins', 'hes', 'sham', 'snatch', 'esc', 'spin', 'rip', 'jab', 'pf', 'pgo', 'dream', 'piv', 'hop', 's12', 'dbl', 'dside', 'fade', 'oneh', 'one', 'lean', 'euro', 'rev', 'fraca', 'scoop', 'froll', 'quina', 'rot'];
   el.innerHTML = `Tipo: <select id="fxTy" aria-label="Tipo de arremesso"><option value="">${mv.pose ? '–' : 'não sei (sem o corpo)'}</option>${Object.entries(MVT).map(([k, v]) => `<option value="${k}" ${mv.ty === k ? 'selected' : ''}>${v}</option>`).join('')}</select>${mv.u || mv.uf ? ' <span class="fx">corrigido</span>' : ''}${pl ? `<div style="margin-top:6px">🎯 <b>${pl.n || 'Jogada'}</b><br><small>${pl.seq}</small></div>` : (rest ? ' · ' + rest : '')}
     <details style="margin-top:6px"><summary>Corrigir os movimentos</summary><div class="chips" id="fxFl" style="flex-wrap:wrap;margin-top:6px">${ED.map(f => `<button data-f="${f}" class="${(mv.fl || []).includes(f) ? 'on' : ''}">${MVF[f].replace(/ \(.*\)$/, '')}</button>`).join('')}</div></details>`;
   $('fxTy').onchange = e => { s.mv = Object.assign({ fl: [] }, s.mv || {}, { ty: e.target.value || null, u: 1 }); render(); saveCur(); };
@@ -3151,8 +3151,8 @@ function shotGeo(s) {
   if (g && bad(g) && h) return h; return g || h;
 }
 // ---------- movimentos: tipo de arremesso, dribles e fintas (bola + esqueleto) ----------
-const MVT = { parado: 'Parado (set shot)', jumper: 'Jumper', pullup: 'Pull-up jumper (depois do drible)', stepback: 'Step back', sidestepback: 'Side step back (diagonal)', upunder: 'Up and under (finta e passa)', fadeaway: 'Fadeaway', oneleg: 'Fadeaway de uma perna', turnaround: 'Turnaround', sidestep: 'Side step', bandeja: 'Bandeja', floater: 'Floater', gancho: 'Gancho' };
-const MVF = { pull: 'depois do drible', sem: 'sem drible', cross: 'crossover', hid: 'troca de mão escondida (provável entre as pernas ou por trás)', hes: 'hesitação', pf: 'pump fake', jab: 'jab step', spin: 'giro', euro: 'euro step', rev: 'bandeja reversa', fade: 'caindo para trás', run: 'correndo (runner)', hop: 'jump stop (para nos dois pés)', s12: 'passada 1-2', one: 'sai de um pé só', two: 'sai dos dois pés', lean: 'inclinado para o lado (leaner)', btl: 'entre as pernas', btb: 'por trás das costas', dbl: 'step back duplo', oneh: 'uma mão só (a outra longe da bola)', esc: 'drible de fuga para trás', ins: 'in and out (finta de crossover)' };
+const MVT = { parado: 'Parado (set shot)', jumper: 'Jumper', catchshoot: 'Catch and shoot (recebe e arremessa)', pullup: 'Pull-up jumper (depois do drible)', onelegjumper: 'One leg jumper (sai de um pé)', stepback: 'Step back', sidestepback: 'Side step back (diagonal)', upunder: 'Up and under (finta e passa)', fadeaway: 'Fadeaway', oneleg: 'Fadeaway de uma perna', turnaround: 'Turnaround', sidestep: 'Side step', bandeja: 'Bandeja', floater: 'Floater', gancho: 'Gancho', skyhook: 'Sky hook (gancho com o braço esticado)' };
+const MVF = { pull: 'depois do drible', sem: 'sem drible', cross: 'crossover', hid: 'troca de mão escondida (provável entre as pernas ou por trás)', hes: 'hesitação', pf: 'pump fake', jab: 'jab step', spin: 'giro', euro: 'euro step', rev: 'bandeja reversa', fade: 'caindo para trás', run: 'correndo (runner)', hop: 'jump stop (para nos dois pés)', s12: 'passada 1-2 (stride stop)', one: 'sai de um pé só', two: 'sai dos dois pés', lean: 'inclinado para o lado (leaner)', btl: 'entre as pernas', btb: 'por trás das costas', dbl: 'step back duplo', oneh: 'uma mão só (a outra longe da bola)', quina: 'da quina (canto)', rot: 'rotina de lance livre', pgo: 'finta e um drible (pump and go)', rip: 'rip through (bola cruza o corpo)', dcross: 'crossover duplo', snatch: 'snatch back (puxa a bola para trás)', sham: 'shammgod', pound: 'dribles parado (pound)', piv: 'pivô', dside: 'side step duplo', dream: 'dream shake', fraca: 'mão fraca', scoop: 'scoop (por baixo)', froll: 'finger roll', ldir: 'entrou pela direita', lesq: 'entrou pela esquerda', esc: 'drible de fuga para trás', ins: 'in and out (finta de crossover)' };
 function geoK() {
   const F = floorNow(), h = A.hoop; if (!F || !h || !proc.width) return null;
   const ph = proc.height || 270, cd = +$('cam').value || 7; return { f: h.w * cd / 0.45, ph, cd, y0: F.y0 * ph, hc: F.hc };
@@ -3171,6 +3171,13 @@ function ballMoves(s, K, from) {
   const C = []; if (k >= 0 && B[k].t >= s.t - 1.6) { C.unshift(B[k]); for (let j = k - 1; j >= 0 && C[0].t - B[j].t <= 1.2; j--) C.unshift(B[j]); }
   const r = { nd: C.length, last: C.length ? +(s.t - C[C.length - 1].t).toFixed(2) : null, cross: 0, hid: 0, hes: 0, pf: 0, seen: H.filter(o => o.t >= s.t - 1.6).length, ts: C.map(c => c.t) };
   for (let j = 2; j < C.length; j++) { const a = C[j - 1].X - C[j - 2].X, b = C[j].X - C[j - 1].X; if (Math.abs(a) >= 0.35 && Math.abs(b) >= 0.35 && Math.sign(a) !== Math.sign(b)) r.cross++; }
+  try { // recebeu: a bola chega voando de longe (mais de 1,5 m em menos de 0,8 s) sem quicar e logo vai para o arremesso
+    const Q = H.filter(o => o.t >= s.t - 1.8 && o.t <= s.t - 0.25); for (let i = 0; i < Q.length && !r.catch; i++) for (let k = i + 1; k < Q.length && Q[k].t - Q[i].t <= 0.8; k++) if (Math.hypot(Q[k].X - Q[i].X, Q[k].Z - Q[i].Z) >= 1.5 && Q[k].h > 0.5 && Q[i].h > 0.5) { r.catch = 1; break; }
+    // shammgod: a bola sai bem para a frente do corpo (perto da câmera), baixa, e volta em menos de 0,7 s
+    const Wb = H.filter(o => o.t >= s.t - 2.5 && o.t <= s.t - 0.3 && o.h < 1.3); if (Wb.length >= 6) { const zm = medN(Wb.map(o => o.Z)); for (let i = 0; i < Wb.length && !r.sham; i++) if (Wb[i].Z <= zm - 0.8) { const back = Wb.find(o => o.t > Wb[i].t && o.t - Wb[i].t <= 0.7 && o.Z >= zm - 0.25); const pre = Wb.find(o => o.t < Wb[i].t && Wb[i].t - o.t <= 0.7 && o.Z >= zm - 0.25); if (back && pre) r.sham = 1; } }
+    // rip through: sem quicar, a bola cruza o corpo de um lado para o outro na altura do peito
+    const Wr = H.filter(o => o.t >= s.t - 1.2 && o.t <= s.t - 0.25 && o.h >= 0.8 && o.h <= 1.6); if (Wr.length >= 4 && !C.some(c => c.t >= s.t - 1.2)) { const xs = Wr.map(o => o.X); r.rip = Math.max(...xs) - Math.min(...xs) >= 0.7 ? 1 : 0; }
+  } catch (e) {}
   for (let j = 2; j < C.length; j++) { const a = C[j - 1].X - C[j - 2].X, b2 = C[j].X - C[j - 1].X; if (Math.abs(a) >= 0.25 && Math.abs(a) < 0.6 && Math.abs(b2) >= 0.25 && Math.sign(a) !== Math.sign(b2) && Math.abs(C[j].X - C[j - 2].X) < 0.2) r.ins = (r.ins || 0) + 1; }
   for (let j = 1; j < C.length; j++) { const gap = C[j].t - C[j - 1].t, n = H.filter(q => q.t > C[j - 1].t + 0.05 && q.t < C[j].t - 0.05).length; if (gap > 0.3 && n <= 1 && Math.abs(C[j].X - C[j - 1].X) >= 0.4) r.hid++; }
   if (C.length >= 4) { const g = C.slice(1).map((c, j) => c.t - C[j].t), md = g.slice().sort((x, y) => x - y)[g.length >> 1]; for (let j = 0; j < g.length - 1; j++) if (g[j] > md * 1.7 && g[j + 1] < g[j] * 0.7) r.hes++; }
@@ -3249,7 +3256,7 @@ function poseMoves(s, T) {
   const sw = medN(T.map(o => Math.abs(o.sr - o.sl))) || 1; let flips = 0, last = 0, ft = [];
   for (const o of win(-1.6, -0.25)) { const d = o.sr - o.sl; if (Math.abs(d) < sw * 0.25) continue; const sg = Math.sign(d); if (last && sg !== last) ft.push(o.t); last = sg; }
   for (let i = 1; i < ft.length; i++) if (ft[i] - ft[i - 1] <= 1.2) flips = 2;
-  m.spin = flips >= 2;
+  m.spin = flips >= 2; m.piv = !m.spin && ft.length === 1; // pivô: virou uma vez em cima de um pé
   // gancho: de lado para a cesta, braço que arremessa longe do corpo
   const preSw = medN(win(-1.5, -0.6).map(o => Math.abs(o.sr - o.sl))) || sw, wR = Rf.wl[1] < Rf.wr[1] ? Rf.wl : Rf.wr;
   m.hook = Math.abs(Rf.sr - Rf.sl) < preSw * 0.55 && Math.abs(wR[0] - Rf.hx) >= body * 0.2;
@@ -3262,6 +3269,11 @@ function poseMoves(s, T) {
   try { const D = winA(tTo - 1.6, tTo).map(o => ({ t: o.t, q: fg(mid(o)) })).filter(o => o.q); let n = 0, i0 = 0;
     for (let i = 1; i < D.length; i++) { while (i0 < i && D[i].t - D[i0].t > 0.4) i0++; const mn = Math.min(...D.slice(i0, i).map(o => o.q.d)); if (D[i].q.d - mn >= 0.3) { n++; i0 = i; while (i + 1 < D.length && D[i + 1].t - D[i].t < 0.2) i++; i0 = i; } }
     m.dbl = n >= 2; } catch (e) {}
+  try { const D = winA(tTo - 1.6, tTo).map(o => ({ t: o.t, q: fg(mid(o)) })).filter(o => o.q); let n = 0, i0 = 0, sg = 0; // side step duplo: dois passos laterais para o mesmo lado
+    for (let i = 1; i < D.length; i++) { while (i0 < i && D[i].t - D[i0].t > 0.4) i0++; const dx = D[i].q.x - D[i0].q.x; if (Math.abs(dx) >= 0.35 && (!sg || Math.sign(dx) === sg)) { sg = Math.sign(dx); n++; while (i + 1 < D.length && D[i + 1].t - D[i].t < 0.2) i++; i0 = i; } }
+    m.dside = n >= 2; } catch (e) {}
+  // gancho com o braço todo esticado bem acima da cabeça (sky hook)
+  try { const wH = Rf.wl[1] < Rf.wr[1] ? Rf.wl : Rf.wr; m.sky = !!m.hook && wH[1] < Rf.ny - body * 0.22; } catch (e) {}
   // drible de fuga: recuando mais de 80 cm no último segundo e meio antes de armar
   if (pre && pl) m.esc = pl.d - pre.d >= 0.8 && (m.back == null || m.back >= 0.8);
   return m;
@@ -3285,7 +3297,7 @@ function classifyShot(s, K, from) {
   let ty = null; const fl = [], back = p && p.back != null ? p.back : 0, drift = p && p.drift != null ? p.drift : 0;
   if (s.layup || (dist != null && dist <= 1.2) || (p && dist != null && dist <= 1.7 && back <= -0.4)) ty = 'bandeja';
   else if (p && dist != null && dist > 1.7 && dist <= 4.2 && back <= -0.4 && s.arc && s.arc.a >= 1.5) ty = 'floater';
-  else if (p && p.hook && dist != null && dist <= 4.5) ty = 'gancho';
+  else if (p && p.hook && dist != null && dist <= 4.5) ty = p.sky ? 'skyhook' : 'gancho';
   else if (p && p.jumped && p.leg && drift >= -0.1) ty = 'oneleg';
   else if (p && p.turn) ty = 'turnaround';
   else if (p && (b && b.pf || p.pf) && back <= -0.4 && dist != null && dist <= 3.5) ty = 'upunder'; // finta, passa o defensor e finaliza perto
@@ -3293,6 +3305,7 @@ function classifyShot(s, K, from) {
   else if (p && back >= 0.45 && (dist == null || dist >= 2.3)) ty = 'stepback';
   else if (p && p.jumped && drift >= 0.3) ty = 'fadeaway';
   else if (p && p.lat != null && Math.abs(p.lat) >= 0.6 && Math.abs(back) < 0.45 && (dist == null || dist >= 2.3)) ty = 'sidestep';
+  else if (p && p.jumped && p.tf === 1 && drift > -0.3 && drift < 0.3 && (dist == null || dist >= 2)) ty = 'onelegjumper'; // sai de um pé só, sem cair para trás nem ir para a frente
   else if (p) ty = p.jumped ? 'jumper' : 'parado';
   if ((ty === 'stepback' || ty === 'sidestepback') && p.jumped && drift >= 0.3) fl.push('fade');
   if ((ty === 'stepback' || ty === 'sidestepback') && p.dbl) fl.push('dbl');
@@ -3305,6 +3318,17 @@ function classifyShot(s, K, from) {
   if (hd) { if (hd.btl) fl.push('btl'); if (hd.btb && !fl.includes('hid')) fl.push('btb'); if (hd.x && !fl.includes('cross') && hd.x > hd.btl + hd.btb) fl.push('cross'); }
   if (b && b.ins && !fl.includes('cross')) fl.push('ins'); if (p && p.oneh && ty !== 'bandeja' && ty !== 'gancho') fl.push('oneh'); if (p && p.esc && b && b.nd && ty !== 'bandeja') fl.push('esc');
   if (ty === 'jumper' && fl.includes('pull')) ty = 'pullup'; // jumper logo depois de driblar
+  if ((ty === 'jumper' || ty === 'parado') && b && b.catch && !b.nd) ty = 'catchshoot'; // recebeu e arremessou sem driblar
+  if (b) { if (b.cross >= 2) fl.push('dcross'); if (b.sham) fl.push('sham'); if (b.rip && !b.nd) fl.push('rip');
+    if (b.nd >= 1 && b.last != null && b.last <= 0.8 && back >= 0.5 && !fl.includes('esc')) fl.push('snatch'); // um drible forte puxando a bola e já para trás
+    if (b.nd >= 3 && Math.abs(back) < 0.3 && (!p || p.lat == null || Math.abs(p.lat) < 0.3)) fl.push('pound'); // vários dribles sem sair do lugar
+    if ((b.pf || (p && p.pf)) && b.nd === 1 && p && p.lat != null && Math.abs(p.lat) >= 0.4) fl.push('pgo'); }
+  if (p) { if (p.piv && !p.turn) fl.push('piv'); if (p.dside && ty === 'sidestep') fl.push('dside'); if (dist != null && dist <= 3 && (fl.includes('pf') || (b && b.pf)) && (p.piv || p.spin || p.turn)) fl.push('dream'); }
+  if (s.geo && s.geo.cx != null && Math.abs(s.geo.cx) >= 3 && s.geo.cy != null && s.geo.cy <= 1.6) fl.push('quina'); // canto da quadra
+  try { if (isFT(s) && b && b.nd >= 1) fl.push('rot'); } catch (e) {}
+  if (ty === 'bandeja') { const hb = s.body && s.body.h; if (hb && hb !== domHand()) fl.push('fraca'); const r = s.body && s.body.r;
+    if (r != null && r < MYH() * 1.1) fl.push('scoop'); else if (r != null && r >= MYH() * 1.3 && p && p.oneh) fl.push('froll');
+    if (s.geo && s.geo.cx != null && Math.abs(s.geo.cx) >= 0.3) fl.push(s.geo.cx > 0 ? 'ldir' : 'lesq'); }
   const mk = p && p.mk ? { ...p.mk } : null; if (mk && hd) { mk.hl = hd.L; mk.hr = hd.R; } if (mk && p.lean != null) mk.ln = p.lean;
   return { ty, fl, nd: b && b.seen >= 4 ? b.nd : null, po: b && b.nd ? b.last : null, pose: p ? 1 : 0, mk };
 }
@@ -3344,9 +3368,30 @@ const PLAYS = [
   { n: 'Euro step', ty: ['bandeja'], all: ['euro'] },
   { n: 'Bandeja reversa', ty: ['bandeja'], all: ['rev'] },
   { n: 'Runner', ty: ['floater', 'jumper', 'pullup'], all: ['run'] },
-  { n: 'Up and under', ty: ['upunder'], all: [] }
+  { n: 'Up and under', ty: ['upunder'], all: [] },
+  { n: 'Crossover duplo + pull-up', ty: ['pullup'], all: ['dcross'] },
+  { n: 'Crossover + entre as pernas + step back', ty: ['stepback', 'sidestepback'], all: ['cross', 'btl'] },
+  { n: 'Crossover + entre as pernas + pull-up', ty: ['pullup'], all: ['cross', 'btl'] },
+  { n: 'Snatch back + step back', ty: ['stepback', 'sidestepback'], all: ['snatch'] },
+  { n: 'Pump and go (finta e drible)', ty: ['pullup', 'jumper', 'bandeja', 'floater'], all: ['pgo'] },
+  { n: 'Dream shake', ty: ['bandeja', 'jumper', 'gancho', 'fadeaway', 'turnaround', 'upunder', 'floater'], all: ['dream'] },
+  { n: 'Rip through + jumper', ty: ['jumper', 'parado', 'catchshoot'], all: ['rip'] },
+  { n: 'Catch and shoot', ty: ['catchshoot'], all: [] },
+  { n: 'Catch and shoot da quina', ty: ['catchshoot'], all: ['quina'] },
+  { n: 'Sky hook (estilo Kareem)', ty: ['skyhook'], all: [] },
+  { n: 'One leg jumper', ty: ['onelegjumper'], all: [] },
+  { n: 'Shammgod + arremesso', ty: ['pullup', 'jumper', 'stepback', 'bandeja', 'floater'], all: ['sham'] },
+  { n: 'Dribles parado + pull-up', ty: ['pullup'], all: ['pound'] },
+  { n: 'Pivô + fadeaway', ty: ['fadeaway', 'turnaround'], all: ['piv'] },
+  { n: 'Side step duplo', ty: ['sidestep'], all: ['dside'] },
+  { n: 'Bandeja com a mão fraca', ty: ['bandeja'], all: ['fraca'] },
+  { n: 'Scoop', ty: ['bandeja'], all: ['scoop'] },
+  { n: 'Finger roll', ty: ['bandeja'], all: ['froll'] },
+  { n: 'Jump stop + bandeja', ty: ['bandeja'], all: ['hop'] },
+  { n: 'Stride stop + jumper', ty: ['jumper', 'pullup'], all: ['s12'] },
+  { n: 'Lance livre com rotina', ty: ['parado', 'jumper'], all: ['rot'] }
 ];
-const SEQ1 = ['hes', 'ins', 'cross', 'btl', 'btb', 'hid', 'esc', 'spin'], SEQ2 = ['jab', 'pf', 'hop', 's12', 'dbl'], SEQ3 = ['fade', 'lean', 'run', 'one', 'two', 'oneh'];
+const SEQ1 = ['pound', 'hes', 'ins', 'cross', 'dcross', 'btl', 'btb', 'hid', 'sham', 'snatch', 'esc', 'spin', 'rip'], SEQ2 = ['jab', 'pf', 'pgo', 'dream', 'piv', 'hop', 's12', 'dbl', 'dside'], SEQ3 = ['fade', 'lean', 'run', 'one', 'two', 'oneh', 'fraca', 'scoop', 'froll', 'ldir', 'lesq', 'quina', 'rot'];
 function playOf(mv) { // nome da jogada e a sequência na ordem em que aconteceu
   if (!mv || !mv.ty) return null; const fl = mv.fl || [], P = PLAYS.filter(p => p.ty.includes(mv.ty) && p.all.every(f => fl.includes(f)));
   const best = P.sort((a, b) => b.all.length - a.all.length || a.ty.length - b.ty.length)[0];
