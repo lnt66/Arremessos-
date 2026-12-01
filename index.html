@@ -1447,7 +1447,7 @@ function draw(pw, ph) {
 }
 
 // ---------- melhor arremesso do treino: escolhido sozinho, vira um clipe curto para compartilhar ----------
-const HARD = { stepback: 1.3, fadeaway: 1.3, gancho: 1.1, floater: 1.0, sidestep: 0.9, jumper: 0.4, parado: 0, bandeja: 0 };
+const HARD = { sidestepback: 1.4, pullup: 0.8, upunder: 0.6, stepback: 1.3, fadeaway: 1.3, gancho: 1.1, floater: 1.0, sidestep: 0.9, jumper: 0.4, parado: 0, bandeja: 0 };
 function bestShot() {
   const L = A.shots.filter(s => s.made && !s.manual); if (!L.length) return null;
   const sc = s => (s.geo ? s.geo.dist : 3) + (s.mv && s.mv.ty ? HARD[s.mv.ty] || 0 : 0) + (s.mv && (s.mv.fl || []).includes('pull') ? 0.4 : 0) + (s.mv && (s.mv.fl || []).some(f => f === 'cross' || f === 'spin' || f === 'pf') ? 0.4 : 0);
@@ -1645,8 +1645,12 @@ function showFix() {
 function showMv(s) {
   const el = $('fxMv'); if (!s || s.manual) { el.innerHTML = ''; return; }
   const mv = s.mv || { ty: null, fl: [] }, rest = mvTxt({ ...mv, ty: null });
-  el.innerHTML = `Tipo: <select id="fxTy" aria-label="Tipo de arremesso"><option value="">${mv.pose ? '–' : 'não sei (sem o corpo)'}</option>${Object.entries(MVT).map(([k, v]) => `<option value="${k}" ${mv.ty === k ? 'selected' : ''}>${v}</option>`).join('')}</select>${mv.u ? ' <span class="fx">corrigido</span>' : ''}${rest ? ' · ' + rest : ''}`;
+  const pl = playOf(mv), ED = ['cross', 'btl', 'btb', 'ins', 'hes', 'esc', 'spin', 'jab', 'pf', 'hop', 'dbl', 'fade', 'oneh', 'one', 'lean', 'euro', 'rev'];
+  el.innerHTML = `Tipo: <select id="fxTy" aria-label="Tipo de arremesso"><option value="">${mv.pose ? '–' : 'não sei (sem o corpo)'}</option>${Object.entries(MVT).map(([k, v]) => `<option value="${k}" ${mv.ty === k ? 'selected' : ''}>${v}</option>`).join('')}</select>${mv.u || mv.uf ? ' <span class="fx">corrigido</span>' : ''}${pl ? `<div style="margin-top:6px">🎯 <b>${pl.n || 'Jogada'}</b><br><small>${pl.seq}</small></div>` : (rest ? ' · ' + rest : '')}
+    <details style="margin-top:6px"><summary>Corrigir os movimentos</summary><div class="chips" id="fxFl" style="flex-wrap:wrap;margin-top:6px">${ED.map(f => `<button data-f="${f}" class="${(mv.fl || []).includes(f) ? 'on' : ''}">${MVF[f].replace(/ \(.*\)$/, '')}</button>`).join('')}</div></details>`;
   $('fxTy').onchange = e => { s.mv = Object.assign({ fl: [] }, s.mv || {}, { ty: e.target.value || null, u: 1 }); render(); saveCur(); };
+  for (const b of $('fxFl').children) b.onclick = () => { const f = b.dataset.f, fl = (s.mv && s.mv.fl || []).slice(), i = fl.indexOf(f); if (i >= 0) fl.splice(i, 1); else fl.push(f);
+    s.mv = Object.assign({ ty: null }, s.mv || {}, { fl, uf: 1 }); if (s.mv.ty === 'jumper' && fl.includes('pull')) s.mv.ty = 'pullup'; render(); saveCur(); setTimeout(() => { const d = $('fxMv').querySelector('details'); if (d) d.open = true; }, 0); };
 }
 function goShot(i, play) { const S = A.shots; if (!S.length) return; sel = Math.max(0, Math.min(S.length - 1, i)); delArm2 = null; if (analyzing()) { selPin = sel < S.length - 1; render(); return; } render(); if (play) { playClip(S[sel]); status('Arremesso ' + S[sel].n + ': está certo? Toque em Cesta ou Erro', 'on'); } }
 function setRes(made) { // marca e já passa para o próximo
@@ -1928,7 +1932,7 @@ function snapshotCur() {
   const PV = cur.prev || [], pe = PV.length ? Math.max(...PV.map(x => +x[4] || 0)) + 1.2 : -1, S = A.shots.filter(s => s.t > pe); // na emenda, o mesmo arremesso não conta duas vezes
   return { id: cur.id, date: cur.date, src: cur.src, dur: Math.round(cur.dur || (cur.src === 'Ao vivo' && cur.t0 ? (Date.now() - cur.t0) / 1000 : 0)), a: S.length + PV.length, c: S.filter(s => s.made).length + PV.filter(x => x[0]).length, fix: S.filter(s => s.fixed).length, cam: +$('cam').value || 7,
     fname: cur.fname, fsize: cur.fsize, part: cur.part ? 1 : 0, vt: cur.part ? +(anaVt || 0).toFixed(1) : undefined,
-    shots: PV.concat(S.map(s => [s.made ? 1 : 0, s.geo ? +s.geo.dist.toFixed(2) : null, s.geo ? +s.geo.dx.toFixed(2) : null, s.geo ? +s.geo.dz.toFixed(2) : null, +(+s.t || 0).toFixed(1), s.fixed ? 1 : 0, s.manual ? 1 : 0, s.f ? [s.f.cross, s.f.xin, s.f.emerge, s.f.slow, s.f.net, s.f.size, s.f.rebound, s.f.dwell, s.f.vx || 0].map(v => +(+v || 0).toFixed(3)) : null, s.p == null ? null : +s.p.toFixed(3), s.rev ? 1 : 0, s.doubt ? 1 : 0, s.body || null, s.geo && s.geo.cx != null ? [+s.geo.cx.toFixed(2), +s.geo.cy.toFixed(2)] : null, s.arc || null, s.mv ? [s.mv.ty || '', (s.mv.fl || []).join(','), s.mv.nd == null ? -1 : s.mv.nd, s.mv.po == null ? -1 : s.mv.po, s.mv.u ? 1 : 0, s.mv.pose || 0, s.mv.mk || null] : null])) };
+    shots: PV.concat(S.map(s => [s.made ? 1 : 0, s.geo ? +s.geo.dist.toFixed(2) : null, s.geo ? +s.geo.dx.toFixed(2) : null, s.geo ? +s.geo.dz.toFixed(2) : null, +(+s.t || 0).toFixed(1), s.fixed ? 1 : 0, s.manual ? 1 : 0, s.f ? [s.f.cross, s.f.xin, s.f.emerge, s.f.slow, s.f.net, s.f.size, s.f.rebound, s.f.dwell, s.f.vx || 0].map(v => +(+v || 0).toFixed(3)) : null, s.p == null ? null : +s.p.toFixed(3), s.rev ? 1 : 0, s.doubt ? 1 : 0, s.body || null, s.geo && s.geo.cx != null ? [+s.geo.cx.toFixed(2), +s.geo.cy.toFixed(2)] : null, s.arc || null, s.mv ? [s.mv.ty || '', (s.mv.fl || []).join(','), s.mv.nd == null ? -1 : s.mv.nd, s.mv.po == null ? -1 : s.mv.po, s.mv.u ? 1 : 0, s.mv.pose || 0, s.mv.mk || null, s.mv.uf ? 1 : 0] : null])) };
 }
 function saveCur() {
   if (!cur || demo || !A.shots.length) return;
@@ -1962,7 +1966,7 @@ function saneShot(x) { // arremesso guardado no histórico (lista compacta)
   return o;
 }
 function saneHist() { let ch = 0; hist = hist.map(h => { if (!h || !Array.isArray(h.shots)) return h; let d = 0; const S = h.shots.map(x => { const y = saneShot(x); if (y !== x) d++; return y; }); if (!d) return h; ch += d; return { ...h, shots: S }; }); return ch; }
-const unpack = x => ({ made: !!x[0], geo: x[1] == null ? null : Object.assign({ dist: x[1], dx: x[2], dz: x[3] }, x[12] ? { cx: x[12][0], cy: x[12][1] } : {}), t: x[4] || 0, fixed: !!x[5], manual: !!x[6], fv: x[7] || null, p: x[8], rev: !!x[9], doubt: !!x[10], body: x[11] || null, arc: x[13] || null, mv: x[14] ? { ty: x[14][0] || null, fl: x[14][1] ? x[14][1].split(',') : [], nd: x[14][2] < 0 ? null : x[14][2], po: x[14][3] < 0 ? null : x[14][3], u: !!x[14][4], pose: x[14][5], mk: x[14][6] || null } : null });
+const unpack = x => ({ made: !!x[0], geo: x[1] == null ? null : Object.assign({ dist: x[1], dx: x[2], dz: x[3] }, x[12] ? { cx: x[12][0], cy: x[12][1] } : {}), t: x[4] || 0, fixed: !!x[5], manual: !!x[6], fv: x[7] || null, p: x[8], rev: !!x[9], doubt: !!x[10], body: x[11] || null, arc: x[13] || null, mv: x[14] ? { ty: x[14][0] || null, fl: x[14][1] ? x[14][1].split(',') : [], nd: x[14][2] < 0 ? null : x[14][2], po: x[14][3] < 0 ? null : x[14][3], u: !!x[14][4], pose: x[14][5], mk: x[14][6] || null, uf: x[14][7] ? 1 : 0 } : null });
 const pc = (c, a) => a ? Math.round(100 * c / a) + '%' : '–';
 function zonesHTML(list) {
   const Z = ZN.map(n => ({ n, a: 0, c: 0 }));
@@ -2061,7 +2065,7 @@ function myStyle(recent) { // seu perfil de arremessos (os 300 mais recentes ou 
   const MV = L.filter(x => x.mv), nm = MV.length, sh = f => nm ? MV.filter(f).length / nm : 0, has = (x, f) => (x.mv.fl || []).includes(f);
   const nb = MV.filter(x => x.mv.ty !== 'bandeja' && (has(x, 'pull') || has(x, 'sem')));
   R.mvN = nm;
-  R.u = nm >= 25 ? { sb: sh(x => x.mv.ty === 'stepback'), fa: sh(x => x.mv.ty === 'fadeaway' || has(x, 'fade')), fl: sh(x => x.mv.ty === 'floater'), eu: sh(x => has(x, 'euro')), hk: sh(x => x.mv.ty === 'gancho'), la: sh(x => x.mv.ty === 'bandeja'), pu: nb.length >= 15 ? nb.filter(x => has(x, 'pull')).length / nb.length : 0, cs: nb.length >= 15 ? nb.filter(x => has(x, 'sem')).length / nb.length : null, cr: sh(x => has(x, 'cross')), pf: sh(x => has(x, 'pf')), jb: sh(x => has(x, 'jab')), sp: sh(x => has(x, 'spin')), hs: sh(x => has(x, 'hes')), ss: sh(x => x.mv.ty === 'sidestep') } : null;
+  R.u = nm >= 25 ? { sb: sh(x => x.mv.ty === 'stepback' || x.mv.ty === 'sidestepback'), fa: sh(x => x.mv.ty === 'fadeaway' || has(x, 'fade')), fl: sh(x => x.mv.ty === 'floater'), eu: sh(x => has(x, 'euro')), hk: sh(x => x.mv.ty === 'gancho'), la: sh(x => x.mv.ty === 'bandeja'), pu: nb.length >= 15 ? nb.filter(x => has(x, 'pull')).length / nb.length : 0, cs: nb.length >= 15 ? nb.filter(x => has(x, 'sem')).length / nb.length : null, cr: sh(x => has(x, 'cross')), pf: sh(x => has(x, 'pf')), jb: sh(x => has(x, 'jab')), sp: sh(x => has(x, 'spin')), hs: sh(x => has(x, 'hes')), ss: sh(x => x.mv.ty === 'sidestep') } : null;
   const lg = G.filter(x => x.geo.dist >= 4); R.corner = lg.length >= 20 ? lg.filter(x => { const cc = toCourt(x.geo); return Math.atan2(Math.abs(cc.x), Math.max(0.01, cc.y)) * 180 / Math.PI >= 60; }).length / lg.length : null;
   const ftz = G.filter(x => isFTshot(x)); R.ft = ftz.length >= 10 ? ftz.filter(x => x.made).length / ftz.length : null;
   const J = L.filter(x => x.body && x.body.j != null); R.jump = J.length >= 10 ? J.reduce((t, x) => t + x.body.j, 0) / J.length : null;
@@ -2979,7 +2983,7 @@ const LM_FT = 4.2, LM_FTL = 0.6, LM_FTW = 0.1; // linha branca do lance livre: a
 function isFTshot(x) {
   if (!isFT(x) || !x.body) return false; const mv = x.mv || {}, fl = mv.fl || [], mk = mv.mk || {};
   if (x.body.j != null && x.body.j > 6) return false;
-  if (['stepback', 'fadeaway', 'oneleg', 'turnaround', 'sidestep', 'floater', 'bandeja', 'gancho'].includes(mv.ty)) return false;
+  if (['stepback', 'sidestepback', 'upunder', 'fadeaway', 'oneleg', 'turnaround', 'sidestep', 'floater', 'bandeja', 'gancho'].includes(mv.ty)) return false;
   if (fl.some(f => ['run', 'lean', 'euro', 's12', 'hop'].includes(f))) return false;
   if (mk.ldz != null && Math.hypot(mk.ldx || 0, mk.ldz) > 0.35) return false;
   return true;
@@ -3147,8 +3151,8 @@ function shotGeo(s) {
   if (g && bad(g) && h) return h; return g || h;
 }
 // ---------- movimentos: tipo de arremesso, dribles e fintas (bola + esqueleto) ----------
-const MVT = { parado: 'Parado (set shot)', jumper: 'Jumper', stepback: 'Step back', fadeaway: 'Fadeaway', oneleg: 'Fadeaway de uma perna', turnaround: 'Turnaround', sidestep: 'Side step', bandeja: 'Bandeja', floater: 'Floater', gancho: 'Gancho' };
-const MVF = { pull: 'depois do drible', sem: 'sem drible', cross: 'crossover', hid: 'troca de mão escondida (provável entre as pernas ou por trás)', hes: 'hesitação', pf: 'pump fake', jab: 'jab step', spin: 'giro', euro: 'euro step', rev: 'bandeja reversa', fade: 'caindo para trás', run: 'correndo (runner)', hop: 'jump stop (para nos dois pés)', s12: 'passada 1-2', one: 'sai de um pé só', two: 'sai dos dois pés', lean: 'inclinado para o lado (leaner)', btl: 'entre as pernas', btb: 'por trás das costas', dbl: 'step back duplo' };
+const MVT = { parado: 'Parado (set shot)', jumper: 'Jumper', pullup: 'Pull-up jumper (depois do drible)', stepback: 'Step back', sidestepback: 'Side step back (diagonal)', upunder: 'Up and under (finta e passa)', fadeaway: 'Fadeaway', oneleg: 'Fadeaway de uma perna', turnaround: 'Turnaround', sidestep: 'Side step', bandeja: 'Bandeja', floater: 'Floater', gancho: 'Gancho' };
+const MVF = { pull: 'depois do drible', sem: 'sem drible', cross: 'crossover', hid: 'troca de mão escondida (provável entre as pernas ou por trás)', hes: 'hesitação', pf: 'pump fake', jab: 'jab step', spin: 'giro', euro: 'euro step', rev: 'bandeja reversa', fade: 'caindo para trás', run: 'correndo (runner)', hop: 'jump stop (para nos dois pés)', s12: 'passada 1-2', one: 'sai de um pé só', two: 'sai dos dois pés', lean: 'inclinado para o lado (leaner)', btl: 'entre as pernas', btb: 'por trás das costas', dbl: 'step back duplo', oneh: 'uma mão só (a outra longe da bola)', esc: 'drible de fuga para trás', ins: 'in and out (finta de crossover)' };
 function geoK() {
   const F = floorNow(), h = A.hoop; if (!F || !h || !proc.width) return null;
   const ph = proc.height || 270, cd = +$('cam').value || 7; return { f: h.w * cd / 0.45, ph, cd, y0: F.y0 * ph, hc: F.hc };
@@ -3167,6 +3171,7 @@ function ballMoves(s, K, from) {
   const C = []; if (k >= 0 && B[k].t >= s.t - 1.6) { C.unshift(B[k]); for (let j = k - 1; j >= 0 && C[0].t - B[j].t <= 1.2; j--) C.unshift(B[j]); }
   const r = { nd: C.length, last: C.length ? +(s.t - C[C.length - 1].t).toFixed(2) : null, cross: 0, hid: 0, hes: 0, pf: 0, seen: H.filter(o => o.t >= s.t - 1.6).length, ts: C.map(c => c.t) };
   for (let j = 2; j < C.length; j++) { const a = C[j - 1].X - C[j - 2].X, b = C[j].X - C[j - 1].X; if (Math.abs(a) >= 0.35 && Math.abs(b) >= 0.35 && Math.sign(a) !== Math.sign(b)) r.cross++; }
+  for (let j = 2; j < C.length; j++) { const a = C[j - 1].X - C[j - 2].X, b2 = C[j].X - C[j - 1].X; if (Math.abs(a) >= 0.25 && Math.abs(a) < 0.6 && Math.abs(b2) >= 0.25 && Math.sign(a) !== Math.sign(b2) && Math.abs(C[j].X - C[j - 2].X) < 0.2) r.ins = (r.ins || 0) + 1; }
   for (let j = 1; j < C.length; j++) { const gap = C[j].t - C[j - 1].t, n = H.filter(q => q.t > C[j - 1].t + 0.05 && q.t < C[j].t - 0.05).length; if (gap > 0.3 && n <= 1 && Math.abs(C[j].X - C[j - 1].X) >= 0.4) r.hid++; }
   if (C.length >= 4) { const g = C.slice(1).map((c, j) => c.t - C[j].t), md = g.slice().sort((x, y) => x - y)[g.length >> 1]; for (let j = 0; j < g.length - 1; j++) if (g[j] > md * 1.7 && g[j + 1] < g[j] * 0.7) r.hes++; }
   const W = H.filter(o => o.t >= s.t - 2.2 && o.t <= s.t - 0.2 && o.Z < K.cd - 1.2), hi = W.findIndex(o => o.h > 1.85 && o.h < 3.2);
@@ -3251,6 +3256,14 @@ function poseMoves(s, T) {
   // finta: mãos acima da cabeça, descem até a cintura e depois o arremesso de verdade
   const Wp = win(-1.6, -0.45); const up = Wp.findIndex(o => top(o) < o.ny); m.pf = up >= 0 && Wp.slice(up).some(o => Math.max(o.wl[1], o.wr[1]) > o.sy + body * 0.12 && Math.min(o.wl[1], o.wr[1]) > o.sy);
   try { Object.assign(m, poseMore(T, Rf, tr, to, la, body, fg, mid)); } catch (e) {}
+  // uma mão só: na soltura a mão de apoio já saiu da bola (abaixo do ombro ou longe da mão que arremessa)
+  try { const hi = Rf.wl[1] < Rf.wr[1] ? Rf.wl : Rf.wr, lo = hi === Rf.wl ? Rf.wr : Rf.wl; m.oneh = hi[1] < Rf.ny && (lo[1] > Rf.sy + body * 0.04 || Math.hypot(lo[0] - hi[0], lo[1] - hi[1]) > body * 0.3); } catch (e) {}
+  // step back duplo: duas passadas para trás seguidas, cada uma de pelo menos 30 cm, antes de sair do chão
+  try { const D = winA(tTo - 1.6, tTo).map(o => ({ t: o.t, q: fg(mid(o)) })).filter(o => o.q); let n = 0, i0 = 0;
+    for (let i = 1; i < D.length; i++) { while (i0 < i && D[i].t - D[i0].t > 0.4) i0++; const mn = Math.min(...D.slice(i0, i).map(o => o.q.d)); if (D[i].q.d - mn >= 0.3) { n++; i0 = i; while (i + 1 < D.length && D[i + 1].t - D[i].t < 0.2) i++; i0 = i; } }
+    m.dbl = n >= 2; } catch (e) {}
+  // drible de fuga: recuando mais de 80 cm no último segundo e meio antes de armar
+  if (pre && pl) m.esc = pl.d - pre.d >= 0.8 && (m.back == null || m.back >= 0.8);
   return m;
 }
 // em qual mão a bola estava em cada drible (bola × punhos do esqueleto); troca na frente, entre as pernas ou por trás
@@ -3275,11 +3288,14 @@ function classifyShot(s, K, from) {
   else if (p && p.hook && dist != null && dist <= 4.5) ty = 'gancho';
   else if (p && p.jumped && p.leg && drift >= -0.1) ty = 'oneleg';
   else if (p && p.turn) ty = 'turnaround';
+  else if (p && (b && b.pf || p.pf) && back <= -0.4 && dist != null && dist <= 3.5) ty = 'upunder'; // finta, passa o defensor e finaliza perto
+  else if (p && back >= 0.35 && p.lat != null && Math.abs(p.lat) >= 0.5 && (dist == null || dist >= 2.3)) ty = 'sidestepback'; // para trás e para o lado ao mesmo tempo
   else if (p && back >= 0.45 && (dist == null || dist >= 2.3)) ty = 'stepback';
   else if (p && p.jumped && drift >= 0.3) ty = 'fadeaway';
   else if (p && p.lat != null && Math.abs(p.lat) >= 0.6 && Math.abs(back) < 0.45 && (dist == null || dist >= 2.3)) ty = 'sidestep';
   else if (p) ty = p.jumped ? 'jumper' : 'parado';
-  if (ty === 'stepback' && p.jumped && drift >= 0.3) fl.push('fade');
+  if ((ty === 'stepback' || ty === 'sidestepback') && p.jumped && drift >= 0.3) fl.push('fade');
+  if ((ty === 'stepback' || ty === 'sidestepback') && p.dbl) fl.push('dbl');
   if (p && ty !== 'bandeja' && drift <= -0.35) fl.push('run');
   if (b && b.seen >= 4) { fl.push(b.nd && b.last <= 1.3 ? 'pull' : 'sem'); if (b.cross) fl.push('cross'); if (b.hid) fl.push('hid'); if (b.hes) fl.push('hes'); }
   if ((b && b.pf) || (p && p.pf)) fl.push('pf');
@@ -3287,6 +3303,8 @@ function classifyShot(s, K, from) {
     if (p.hop) fl.push('hop'); else if (p.s12) fl.push('s12'); if (p.jumped && p.tf === 1) fl.push('one'); else if (p.jumped && p.tf === 2 && ty === 'bandeja') fl.push('two'); if (p.lean != null && Math.abs(p.lean) >= 15 && ty !== 'bandeja') fl.push('lean'); }
   let hd = null; try { hd = p && b ? dribbleHands(s, s.trk, b.ts) : null; } catch (e) {}
   if (hd) { if (hd.btl) fl.push('btl'); if (hd.btb && !fl.includes('hid')) fl.push('btb'); if (hd.x && !fl.includes('cross') && hd.x > hd.btl + hd.btb) fl.push('cross'); }
+  if (b && b.ins && !fl.includes('cross')) fl.push('ins'); if (p && p.oneh && ty !== 'bandeja' && ty !== 'gancho') fl.push('oneh'); if (p && p.esc && b && b.nd && ty !== 'bandeja') fl.push('esc');
+  if (ty === 'jumper' && fl.includes('pull')) ty = 'pullup'; // jumper logo depois de driblar
   const mk = p && p.mk ? { ...p.mk } : null; if (mk && hd) { mk.hl = hd.L; mk.hr = hd.R; } if (mk && p.lean != null) mk.ln = p.lean;
   return { ty, fl, nd: b && b.seen >= 4 ? b.nd : null, po: b && b.nd ? b.last : null, pose: p ? 1 : 0, mk };
 }
@@ -3294,10 +3312,46 @@ function classifyAll() {
   const K = geoK(); let from = -1e9;
   for (const s of A.shots) {
     if (s.manual) continue;
-    const keep = s.mv && s.mv.u ? s.mv.ty : null;
-    try { s.mv = classifyShot(s, K, from); if (keep) { s.mv.ty = keep; s.mv.u = 1; } } catch (e) { console.error(e); }
+    const keep = s.mv && s.mv.u ? s.mv.ty : null, keepF = s.mv && s.mv.uf ? s.mv.fl : null;
+    try { s.mv = classifyShot(s, K, from); if (keep) { s.mv.ty = keep; s.mv.u = 1; } if (keepF) { s.mv.fl = keepF; s.mv.uf = 1; } } catch (e) { console.error(e); }
     from = ((s.f && s.f.tc) || s.ta || s.t + 1) + 0.8;
   }
+}
+// banco de jogadas: combinações conhecidas (drible → passada → arremesso) com o nome usado no basquete
+const PLAYS = [
+  { n: 'Entre as pernas + side step back', ty: ['sidestepback'], all: ['btl'] },
+  { n: 'Crossover + side step back', ty: ['sidestepback'], all: ['cross'] },
+  { n: 'Combo Harden: entre as pernas + step back', ty: ['stepback', 'sidestepback'], all: ['btl'] },
+  { n: 'Crossover + step back', ty: ['stepback', 'sidestepback'], all: ['cross'] },
+  { n: 'Por trás das costas + step back', ty: ['stepback', 'sidestepback'], all: ['btb'] },
+  { n: 'Step back duplo', ty: ['stepback', 'sidestepback'], all: ['dbl'] },
+  { n: 'Entre as pernas + side step', ty: ['sidestep'], all: ['btl'] },
+  { n: 'Crossover + side step', ty: ['sidestep'], all: ['cross'] },
+  { n: 'Finta + side step', ty: ['sidestep', 'sidestepback'], all: ['pf'] },
+  { n: 'Hesitação + pull-up', ty: ['pullup'], all: ['hes'] },
+  { n: 'Crossover pull-up', ty: ['pullup'], all: ['cross'] },
+  { n: 'Entre as pernas + pull-up', ty: ['pullup'], all: ['btl'] },
+  { n: 'In and out + pull-up', ty: ['pullup'], all: ['ins'] },
+  { n: 'Drible de fuga + arremesso', ty: ['pullup', 'stepback', 'jumper', 'fadeaway'], all: ['esc'] },
+  { n: 'Giro + fadeaway (spin fade)', ty: ['fadeaway', 'stepback'], all: ['spin'] },
+  { n: 'Giro + jumper (spin move)', ty: ['jumper', 'pullup'], all: ['spin'] },
+  { n: 'Turnaround fadeaway', ty: ['turnaround'], all: ['fade'] },
+  { n: 'Jab step + jumper', ty: ['jumper', 'pullup', 'parado'], all: ['jab'] },
+  { n: 'Jab step + step back', ty: ['stepback', 'sidestepback'], all: ['jab'] },
+  { n: 'Finta + arremesso (pump fake)', ty: ['jumper', 'pullup', 'parado'], all: ['pf'] },
+  { n: 'Hop step + jumper', ty: ['jumper', 'pullup'], all: ['hop'] },
+  { n: 'Fadeaway de uma perna (estilo Dirk)', ty: ['oneleg'], all: [] },
+  { n: 'Euro step', ty: ['bandeja'], all: ['euro'] },
+  { n: 'Bandeja reversa', ty: ['bandeja'], all: ['rev'] },
+  { n: 'Runner', ty: ['floater', 'jumper', 'pullup'], all: ['run'] },
+  { n: 'Up and under', ty: ['upunder'], all: [] }
+];
+const SEQ1 = ['hes', 'ins', 'cross', 'btl', 'btb', 'hid', 'esc', 'spin'], SEQ2 = ['jab', 'pf', 'hop', 's12', 'dbl'], SEQ3 = ['fade', 'lean', 'run', 'one', 'two', 'oneh'];
+function playOf(mv) { // nome da jogada e a sequência na ordem em que aconteceu
+  if (!mv || !mv.ty) return null; const fl = mv.fl || [], P = PLAYS.filter(p => p.ty.includes(mv.ty) && p.all.every(f => fl.includes(f)));
+  const best = P.sort((a, b) => b.all.length - a.all.length || a.ty.length - b.ty.length)[0];
+  const nm = f => (MVF[f] || f).replace(/ \(.*\)$/, ''), seq = [...SEQ1.filter(f => fl.includes(f)).map(nm), ...SEQ2.filter(f => fl.includes(f)).map(nm), MVT[mv.ty].replace(/ \(.*\)$/, '').toLowerCase(), ...SEQ3.filter(f => fl.includes(f)).map(nm)];
+  return { n: best ? best.n : null, seq: seq.join(' → ') };
 }
 const mvTxt = mv => !mv ? '' : [mv.ty ? MVT[mv.ty] : '', ...(mv.fl || []).filter(f => f !== 'sem' || !mv.ty || mv.ty !== 'bandeja').map(f => f === 'pull' && mv.nd ? `depois de ${mv.nd} ${mv.nd === 1 ? 'drible' : 'dribles'}` : MVF[f])].filter(Boolean).join(' · ');
 
