@@ -150,7 +150,10 @@ tr.cur td{background:#2b2012}
 .cmp{display:grid;gap:8px;margin:8px 0}.cmp .ava{float:left;width:56px;height:56px;border-radius:50%;margin:2px 10px 4px 0;display:grid;place-items:center;background:#1f2a2c;border:2px solid var(--cyan);color:var(--cyan);font:800 22px "Barlow Condensed",sans-serif}.cmp .pl{background:#0b0907;border:1px solid var(--line);border-radius:12px;padding:10px}.cmp .pl b{font:800 22px "Barlow Condensed",sans-serif}.cmp .pl .sim{float:right;font:800 26px "Barlow Condensed",sans-serif;color:var(--cyan)}
 .zb{display:grid;grid-template-columns:5.2em 1fr 3.2em;gap:6px;align-items:center;font-size:13px;margin:3px 0}.zb .bar{height:12px;background:#0b0907;border-radius:6px;position:relative;overflow:hidden}.zb .bar i{position:absolute;left:0;top:0;bottom:0;background:var(--ball)}.zb .bar u{position:absolute;left:0;top:7px;bottom:0;background:var(--cyan);text-decoration:none}
 .tags{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0}.tags span{background:#2a1f12;border:1px solid #6b4a1e;border-radius:99px;padding:4px 10px;font:600 13px Barlow,sans-serif}
-.progs{display:grid;gap:8px;margin:8px 0}.prog2{display:grid;grid-template-columns:1fr auto;gap:8px;align-items:center;background:#0b0907;border:1px solid var(--line);border-radius:12px;padding:10px}.prog2 b{font:800 20px "Barlow Condensed",sans-serif}.prog2 small{display:block;color:var(--mute);font-size:13px;line-height:1.35}.prog2 .rec{color:var(--cyan);font-weight:600}.prog2 button{min-height:48px;background:var(--ball);color:#1a0c03;border-color:var(--ball);font-weight:800}
+.progs{display:grid;gap:8px;margin:8px 0}
+#mvLib details{border:1px solid var(--line);border-radius:12px;margin:6px 0;background:#0b0907}#mvLib summary{padding:12px;font:800 19px "Barlow Condensed",sans-serif;cursor:pointer}
+.mvc{border-top:1px solid var(--line);padding:10px 12px;display:grid;gap:6px}.mvc b{font:800 18px "Barlow Condensed",sans-serif}.mvc ol{margin:0;padding-left:20px}.mvc li{margin:2px 0}.mvc .drill{opacity:.9}
+.mvc .bts{display:flex;flex-wrap:wrap;gap:6px}.mvc .bts a,.mvc .bts button{min-height:40px;display:inline-flex;align-items:center;padding:0 12px;border-radius:10px;border:1px solid var(--line);background:#1a1511;color:inherit;text-decoration:none;font-weight:700}.prog2{display:grid;grid-template-columns:1fr auto;gap:8px;align-items:center;background:#0b0907;border:1px solid var(--line);border-radius:12px;padding:10px}.prog2 b{font:800 20px "Barlow Condensed",sans-serif}.prog2 small{display:block;color:var(--mute);font-size:13px;line-height:1.35}.prog2 .rec{color:var(--cyan);font-weight:600}.prog2 button{min-height:48px;background:var(--ball);color:#1a0c03;border-color:var(--ball);font-weight:800}
 .pgrow{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin:6px 0 12px;padding-bottom:8px;border-bottom:1px solid var(--line)}.pgrow select{min-height:42px;font:15px Barlow,sans-serif;background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:8px}
 .hudprog{position:absolute;left:10px;top:74px;max-width:min(60%,420px);background:rgba(0,0,0,.7);border:1px solid #3fd0e0;border-radius:12px;padding:8px 12px;font:700 clamp(15px,2.6vw,22px)/1.3 Barlow,sans-serif;color:#fff;pointer-events:none}.hudprog small{display:block;font-weight:600;color:#bbb;font-size:.72em}.hudprog .big2{font:800 clamp(22px,4vw,40px)/1 "Barlow Condensed",sans-serif;color:#ffb347}
 .gauge{display:flex;align-items:center;gap:14px}.gauge .num{font:800 64px/1 "Barlow Condensed",sans-serif;color:var(--cyan);flex:0 0 auto}.gauge .lbl{font:700 18px Barlow,sans-serif}.gauge small{color:var(--mute)}
@@ -387,6 +390,12 @@ tr.cur td{background:#2b2012}
         <div class="progs" id="progs"></div>
         <label class="row"><input type="checkbox" id="pgVoice" checked> Voz do treinador</label>
         <label class="row"><input type="checkbox" id="pgPos" checked> Conferir minha posição (fora do lugar não conta)</label>
+      </div>
+      <div class="card" data-tab="trein">
+        <h2>Treinos dos movimentos</h2>
+        <p class="note" style="margin-top:0">Como fazer cada movimento, um exercício para treinar e vídeos mostrando. "Começar" abre a câmera e o treinador conta os arremessos.</p>
+        <input id="mvSearch" type="search" placeholder="Procurar movimento (ex.: step back)" style="width:100%;min-height:44px;margin:4px 0 8px">
+        <div id="mvLib"></div>
       </div>
       <div class="card" data-tab="trein">
         <h2>Montar o meu treino</h2>
@@ -4140,6 +4149,78 @@ const PROGS = [
   { sk: 1, id: 'jab', name: 'Jab step', desc: 'Jab step e arremesso direto, 10 vezes.', mode: 'count', st: [SK(1, 'm', 10, 'Jab step: pisada rápida para a frente com o pé livre, volte e arremesse.')] },
   { sk: 1, id: 'combo', name: 'Combo do profissional', desc: 'Pull-up na esquerda, step back de frente e floater na direita, 5 de cada.', mode: 'count', st: [SK(0, 'm', 5, 'Pull-up depois de dois dribles.', 'pull'), SK(1, 'm', 5, 'Step back.'), SK(2, 'p', 5, 'Floater entrando para a cesta.')] }
 ];
+// ---------- treinos dos movimentos: como fazer, exercício e vídeos (busca no YouTube, sempre atualizada) ----------
+const MV_LIB = [
+ ['🏀 Arremessos', [
+  { k: 'parado', n: 'Arremesso parado (set shot)', how: ['Pés na largura dos ombros, pé direito um pouco à frente', 'Cotovelo embaixo da bola, olhos no aro', 'Estenda joelhos e braço juntos e termine com o punho dobrado (mão no pote)'], dr: '5 da esquerda, 5 da direita a 4 m', d: 'm', en: 'basketball set shot form tutorial', pt: 'como arremessar basquete fundamentos' },
+  { k: 'jumper', n: 'Jumper', how: ['Pare firme com os dois pés', 'Suba reto e solte a bola no ponto mais alto do salto', 'Caia no mesmo lugar em que saiu'], dr: '5 de cada lado a 4 m', d: 'm', en: 'jump shot basketball tutorial', pt: 'jump shot basquete como fazer' },
+  { k: 'catchshoot', n: 'Catch and shoot', how: ['Jogue a bola na parede ou para cima e receba já de frente para a cesta', 'Mãos prontas na altura do peito, joelhos dobrados ao receber', 'Arremesse sem driblar, num movimento só'], dr: '10 sem drible, de frente', d: 'm', sd: 1, need: 'sem', en: 'catch and shoot basketball footwork drill', pt: 'catch and shoot basquete treino' },
+  { k: 'pullup', n: 'Pull-up jumper', how: ['Um ou dois dribles fortes', 'Pare com os dois pés de uma vez (ou 1-2) e o corpo equilibrado', 'Suba e arremesse no alto'], dr: '5 de cada lado, sempre com drible antes', d: 'm', need: 'pull', en: 'pull up jumper basketball tutorial', pt: 'pull up arremesso depois do drible basquete' },
+  { k: 'onelegjumper', n: 'One leg jumper', how: ['Saia do chão com um pé só (o do lado oposto à mão do arremesso)', 'Suba reto, sem cair para trás', 'Solte alto, com o joelho da outra perna subindo'], dr: '5 de cada lado a 4 m', d: 'm', en: 'one leg jumper basketball tutorial', pt: 'arremesso de uma perna basquete' },
+  { k: 'oneleg', n: 'Fadeaway de uma perna (estilo Dirk)', how: ['De lado para a cesta, levante o joelho do lado da mão do arremesso', 'Saia do pé de apoio caindo um pouco para trás', 'Solte alto, por cima da cabeça'], dr: '5 de cada lado a 3-4 m', d: 'm', en: 'Dirk Nowitzki one leg fadeaway tutorial', pt: 'fadeaway de uma perna Dirk como fazer' },
+  { k: 'fadeaway', n: 'Fadeaway', how: ['Salte um pouco para trás', 'Mantenha os olhos no aro e o tronco firme', 'Solte mais alto e com mais força que o normal'], dr: '5 de cada lado a 3-4 m', d: 'm', en: 'fadeaway jumper tutorial basketball', pt: 'fadeaway basquete como fazer' },
+  { k: 'turnaround', n: 'Turnaround', how: ['De costas para a cesta, gire no pé de pivô', 'Fique de frente para o aro já subindo', 'Arremesse no alto (ou caindo para trás = turnaround fadeaway)'], dr: '5 de cada lado, de costas para a cesta', d: 'p', en: 'turnaround jumper tutorial post move', pt: 'turnaround jumper basquete' },
+  { k: 'floater', n: 'Floater', how: ['Entre driblando em direção à cesta', 'Saia de um ou dois pés antes de chegar embaixo do aro', 'Solte a bola alta e suave, com uma mão'], dr: '5 de cada lado entrando', d: 'p', en: 'floater tutorial basketball', pt: 'floater basquete como fazer' },
+  { k: 'gancho', n: 'Gancho', how: ['De lado para a cesta, ombro apontado para o aro', 'Suba o joelho do lado da mão', 'Braço por cima da cabeça, solte com o punho'], dr: '5 com cada mão', d: 'p', en: 'hook shot tutorial basketball', pt: 'gancho basquete como fazer' },
+  { k: 'skyhook', n: 'Sky hook', how: ['Como o gancho, mas com o braço todo esticado', 'A bola sai bem acima da cabeça, no ponto mais alto', 'O outro braço protege a bola'], dr: '5 de cada lado perto da cesta', d: 'p', en: 'Kareem sky hook tutorial', pt: 'sky hook Kareem como fazer' },
+  { k: 'll', n: 'Lance livre com rotina', how: ['Os dois pés na linha branca', 'Faça sempre a mesma rotina (ex.: 2 dribles, respira, olha o aro)', 'Mesmo ritmo em todos'], dr: '10 lances livres com a mesma rotina', d: 'll', sd: 1, en: 'free throw routine tips', pt: 'lance livre rotina dicas basquete' } ]],
+ ['👟 Passadas e pés', [
+  { k: 'stepback', n: 'Step back', how: ['Um drible para a frente para o defensor recuar', 'Empurre com o pé da frente e dê um passo grande para trás', 'Caia equilibrado nos dois pés e suba'], dr: '5 de cada lado a 4-5 m', d: 'm', en: 'step back jumper tutorial', pt: 'step back basquete como fazer' },
+  { k: 'sidestepback', n: 'Side step back (diagonal)', how: ['Drible para um lado', 'Passo para trás e para o lado ao mesmo tempo', 'Pare equilibrado e arremesse'], dr: '5 de cada lado', d: 'm', en: 'side step back basketball tutorial', pt: 'side step back basquete' },
+  { k: 'dbl', n: 'Step back duplo', how: ['Primeiro step back curto', 'Segundo passo para trás, mais longo', 'Suba sem perder o equilíbrio'], dr: '5 de cada lado', d: 'm', en: 'double step back tutorial', pt: 'step back duplo basquete' },
+  { k: 'sidestep', n: 'Side step', how: ['Drible numa direção', 'Passo lateral para o outro lado (sem cruzar os pés)', 'Pare e suba'], dr: '5 para cada lado', d: 'm', en: 'side step jumper tutorial', pt: 'side step basquete como fazer' },
+  { k: 'dside', n: 'Side step duplo', how: ['Dois passos laterais seguidos para o mesmo lado', 'O segundo mais largo que o primeiro', 'Pare firme e arremesse'], dr: '5 para cada lado', d: 'm', en: 'double side step basketball', pt: 'side step duplo basquete' },
+  { k: 'jab', n: 'Jab step', how: ['Pisada curta e rápida para a frente com o pé livre', 'Leia o defensor', 'Volte o pé e arremesse (ou vá para a cesta)'], dr: '10 jab step + arremesso', d: 'm', sd: 1, en: 'jab step series tutorial', pt: 'jab step basquete' },
+  { k: 'pf', n: 'Pump fake (finta de arremesso)', how: ['Leve a bola até a testa como se fosse arremessar', 'Pernas continuam dobradas', 'Arremesse de verdade ou saia no drible'], dr: '10 fintas + arremesso', d: 'm', sd: 1, en: 'pump fake basketball tutorial', pt: 'finta de arremesso basquete' },
+  { k: 'pgo', n: 'Pump and go', how: ['Finta de arremesso', 'Um drible longo para o lado', 'Pull-up logo depois'], dr: '5 para cada lado', d: 'm', need: 'pull', en: 'pump fake one dribble pull up drill', pt: 'finta drible e arremesso basquete' },
+  { k: 'hop', n: 'Jump stop / hop step', how: ['Saia de um pé e caia com os dois juntos', 'Joelhos dobrados ao cair', 'Arremesse ou faça bandeja'], dr: '10 entrando', d: 'm', en: 'hop step jumper tutorial', pt: 'jump stop basquete' },
+  { k: 's12', n: 'Stride stop (passada 1-2)', how: ['Chegue correndo', 'Pare em dois tempos: primeiro um pé, depois o outro', 'O primeiro pé é o de dentro (o mais perto da cesta)'], dr: '5 de cada lado', d: 'm', en: '1-2 step stride stop jumper', pt: 'passada 1-2 arremesso basquete' },
+  { k: 'piv', n: 'Pivô (front e reverse)', how: ['Um pé fica fixo no chão', 'Front: gire para a frente; reverse: gire para trás', 'Termine de frente para a cesta e arremesse'], dr: '5 front + 5 reverse', d: 'm', en: 'front pivot reverse pivot basketball footwork', pt: 'pivô basquete fundamentos' },
+  { k: 'dream', n: 'Dream shake', how: ['De costas perto da cesta, finta para um lado', 'Pivô para o outro', 'Finalize (bandeja, gancho ou arremesso)'], dr: '5 de cada lado no garrafão', d: 'p', en: 'Hakeem dream shake tutorial', pt: 'dream shake Hakeem como fazer' },
+  { k: 'upunder', n: 'Up and under', how: ['Finta de arremesso convincente', 'Passe o pé livre por cima do pé do defensor', 'Bandeja do outro lado'], dr: '5 de cada lado', d: 'p', en: 'up and under move tutorial', pt: 'up and under basquete' } ]],
+ ['⛹️ Dribles antes do arremesso', [
+  { k: 'cross', n: 'Crossover', how: ['Drible baixo e rápido de uma mão para a outra', 'Ombro e pé vão junto para o lado da bola', 'Um drible e suba'], dr: '5 de cada lado', d: 'm', need: 'pull', en: 'crossover tutorial basketball', pt: 'crossover basquete como fazer' },
+  { k: 'dcross', n: 'Crossover duplo', how: ['Crossover para um lado', 'Volte com outro crossover na hora', 'Pull-up'], dr: '5 de cada lado', d: 'm', need: 'pull', en: 'double crossover tutorial', pt: 'crossover duplo basquete' },
+  { k: 'btl', n: 'Entre as pernas', how: ['Pé da frente à frente, bola passa baixa entre as pernas', 'Troque de mão sem olhar a bola', 'Arremesse ou faça step back'], dr: '5 de cada lado', d: 'm', need: 'pull', en: 'between the legs dribble tutorial', pt: 'drible entre as pernas basquete' },
+  { k: 'btb', n: 'Por trás das costas', how: ['A bola passa por trás da cintura', 'Empurre com a mão até o outro lado', 'Siga para o arremesso'], dr: '5 de cada lado', d: 'm', need: 'pull', en: 'behind the back dribble tutorial', pt: 'drible por trás das costas basquete' },
+  { k: 'ins', n: 'In and out', how: ['Finta de crossover: a bola vai para dentro', 'Volta para fora com a mesma mão', 'Ombro vende a finta'], dr: '5 de cada lado', d: 'm', need: 'pull', en: 'in and out dribble tutorial', pt: 'in and out drible basquete' },
+  { k: 'hes', n: 'Hesitação', how: ['Diminua a velocidade e levante o tronco', 'Acelere de novo de repente', 'Pull-up ou siga para a cesta'], dr: '5 de cada lado', d: 'm', need: 'pull', en: 'hesitation dribble tutorial', pt: 'drible de hesitação basquete' },
+  { k: 'spin', n: 'Giro (spin move)', how: ['Pé de dentro firme no chão', 'Gire de costas, puxando a bola junto ao corpo', 'Saia de frente e arremesse'], dr: '5 de cada lado', d: 'm', en: 'spin move tutorial basketball', pt: 'giro spin move basquete' },
+  { k: 'snatch', n: 'Snatch back', how: ['Drible forte puxando a bola para trás', 'O corpo vai junto, recuando', 'Step back ou arremesso'], dr: '5 de cada lado', d: 'm', en: 'snatch back dribble tutorial', pt: 'snatch back drible basquete' },
+  { k: 'sham', n: 'Shammgod', how: ['Empurre a bola para a frente com uma mão', 'Puxe de volta com a outra, cruzando', 'Siga para o arremesso ou bandeja'], dr: '10 tentativas devagar, depois rápido', d: 'm', en: 'shammgod tutorial', pt: 'shammgod como fazer' },
+  { k: 'pound', n: 'Dribles parado (pound)', how: ['Dribles fortes e baixos sem sair do lugar', 'Olhos no aro', 'No último drible, suba'], dr: '10 com 3+ dribles antes', d: 'm', sd: 1, need: 'pull', en: 'pound dribble pull up drill', pt: 'drible parado basquete treino' },
+  { k: 'esc', n: 'Drible de fuga', how: ['Dois dribles recuando', 'Ganhe espaço', 'Arremesse'], dr: '5 de cada lado', d: 'm', en: 'retreat dribble escape dribble tutorial', pt: 'drible de recuo basquete' },
+  { k: 'rip', n: 'Rip through', how: ['Com a bola no peito, passe-a de um lado para o outro do corpo', 'Baixo e rápido, protegendo a bola', 'Arremesse ou saia driblando'], dr: '10 rip + arremesso', d: 'm', sd: 1, en: 'rip through basketball move tutorial', pt: 'rip through basquete' } ]],
+ ['🧺 Bandejas', [
+  { k: 'bandeja', n: 'Bandeja', how: ['Passada direita-esquerda (para a mão direita)', 'Suba o joelho do lado da mão', 'Use a tabela, no quadrado'], dr: '10 bandejas', d: 'b', en: 'layup tutorial basketball', pt: 'bandeja basquete como fazer' },
+  { k: 'fraca', n: 'Bandeja com a mão fraca', how: ['Pela esquerda: passada esquerda-direita', 'Solte com a mão esquerda', 'Devagar até ficar natural'], dr: '10 só com a mão esquerda', d: 'b', en: 'weak hand layup drill', pt: 'bandeja mão fraca treino' },
+  { k: 'euro', n: 'Euro step', how: ['Primeiro passo para um lado', 'Segundo passo cruzando para o outro', 'Bandeja protegendo a bola'], dr: '5 de cada lado', d: 'b', en: 'euro step tutorial', pt: 'euro step basquete como fazer' },
+  { k: 'rev', n: 'Bandeja reversa', how: ['Passe por baixo do aro', 'Solte do outro lado, de costas', 'Use a tabela'], dr: '5 de cada lado', d: 'b', en: 'reverse layup tutorial', pt: 'bandeja reversa basquete' },
+  { k: 'scoop', n: 'Scoop', how: ['Palma da mão para cima', 'Solte por baixo, longe do corpo', 'Bola alta e suave'], dr: '5 de cada lado', d: 'b', en: 'scoop layup tutorial', pt: 'bandeja scoop basquete' },
+  { k: 'froll', n: 'Finger roll', how: ['Braço bem esticado', 'A bola rola pelos dedos', 'Solte no ponto mais alto'], dr: '5 de cada lado', d: 'b', en: 'finger roll layup tutorial', pt: 'finger roll bandeja' },
+  { k: 'mikan', n: 'Mikan', how: ['Bandeja de um lado', 'Pegue sem deixar quicar', 'Bandeja do outro lado, sem parar'], dr: 'Quantas cestas em 1 minuto', d: 'b', time: 60, en: 'mikan drill', pt: 'mikan drill bandeja' } ]],
+ ['🔥 Combinações', [
+  { k: 'c1', n: 'Entre as pernas + step back (Harden)', how: ['Drible entre as pernas', 'Step back grande', 'Arremesse equilibrado'], dr: '5 de cada lado', d: 'm', en: 'James Harden step back tutorial between the legs', pt: 'step back Harden como fazer' },
+  { k: 'c2', n: 'Entre as pernas + side step back', how: ['Entre as pernas', 'Passo para trás e para o lado', 'Suba'], dr: '5 de cada lado', d: 'm', en: 'between the legs side step back jumper', pt: 'entre as pernas side step basquete' },
+  { k: 'c3', n: 'Crossover + entre as pernas + pull-up', how: ['Crossover', 'Entre as pernas na hora', 'Pull-up'], dr: '5 de cada lado', d: 'm', need: 'pull', en: 'crossover between the legs combo pull up', pt: 'combo crossover entre as pernas' },
+  { k: 'c4', n: 'Hesitação + pull-up', how: ['Hesite', 'Acelere um drible', 'Pare e suba'], dr: '5 de cada lado', d: 'm', need: 'pull', en: 'hesitation pull up jumper tutorial', pt: 'hesitação arremesso basquete' },
+  { k: 'c5', n: 'Spin fadeaway', how: ['Giro', 'Pare de frente', 'Fadeaway'], dr: '5 de cada lado', d: 'm', en: 'spin fadeaway tutorial', pt: 'giro fadeaway basquete' },
+  { k: 'c6', n: 'Jab step + step back', how: ['Jab step', 'Step back', 'Arremesse'], dr: '5 de cada lado', d: 'm', en: 'jab step step back tutorial', pt: 'jab step step back basquete' } ]]
+];
+const ytUrl = q => 'https://www.youtube.com/results?search_query=' + encodeURIComponent(q);
+function mvProg(m) { const cue = m.how.join('. ') + '.', d = m.d === 'b' ? 'b' : m.d;
+  if (m.time) return { sk: 1, id: 'mv-' + m.k, name: m.n, desc: m.dr, mode: 'time', sec: m.time, st: [SK(null, d, 999, cue)] };
+  const st = m.sd != null || d === 'll' || d === 'b' ? [SK(m.sd != null ? m.sd : null, d, 10, cue, m.need)] : [SK(0, d, 5, cue, m.need), SK(2, d, 5, 'Agora do outro lado. ' + cue, m.need)];
+  return { sk: 1, id: 'mv-' + m.k, name: m.n, desc: m.dr, mode: 'count', st }; }
+function renderMvLib() {
+  const q = ($('mvSearch').value || '').trim().toLowerCase(), all = q.length > 1;
+  $('mvLib').innerHTML = MV_LIB.map(([g, L]) => { const I = L.filter(m => !q || (m.n + ' ' + m.how.join(' ')).toLowerCase().includes(q)); if (!I.length) return '';
+    return `<details ${all ? 'open' : ''}><summary>${g} <small style="opacity:.7">(${I.length})</small></summary>${I.map(m => { const pr = mvProg(m);
+      return `<div class="mvc"><b>${esc(m.n)}</b><ol>${m.how.map(h => `<li>${esc(h)}</li>`).join('')}</ol><small class="drill">🏋️ Exercício: ${esc(m.dr)} · ${recTxt(pr)}</small>
+      <div class="bts"><a href="${ytUrl(m.pt)}" target="_blank" rel="noopener">▶ Vídeos em português</a><a href="${ytUrl(m.en)}" target="_blank" rel="noopener">▶ Vídeos em inglês</a><button data-mvk="${m.k}">Começar</button></div></div>`; }).join('')}</details>`; }).join('') || '<p class="note">Nenhum movimento com esse nome.</p>';
+  for (const b of $('mvLib').querySelectorAll('button[data-mvk]')) b.onclick = () => { const m = MV_LIB.flatMap(x => x[1]).find(x => x.k === b.dataset.mvk); progStart(mvProg(m)); };
+}
+$('mvSearch').oninput = renderMvLib;
 let PROG = null;
 const pgSay = (t, now) => { if ($('pgVoice').checked) say(t, now); };
 const stName = st => (st.sd == null ? '' : SIDE_UI[st.sd] + ', ') + (st.d ? DIST[st.d][2] : 'qualquer lugar');
@@ -4151,7 +4232,7 @@ function renderProgs() {
   const card = p => `<div class="prog2"><div><b>${esc(p.name)}</b><small>${esc(p.desc)}</small><small class="rec">${recTxt(p)}</small></div><button data-pg="${p.id}">Começar</button></div>`;
   $('progs').innerHTML = '<h3>Arremesso</h3>' + allProgs().filter(p => !p.sk).map(card).join('') + '<h3>Habilidades e movimentos</h3>' + allProgs().filter(p => p.sk).map(card).join('');
   for (const b of $('progs').querySelectorAll('button[data-pg]')) b.onclick = () => progStart(allProgs().find(p => p.id === b.dataset.pg));
-  renderPgRes();
+  renderPgRes(); try { renderMvLib(); } catch (e) { console.error(e); }
 }
 // montar o meu treino
 let BUILD = (customProg() || { st: [ST(0, 'm', 5), ST(1, 'm', 5), ST(2, 'm', 5)] }).st.map(x => ({ ...x }));
