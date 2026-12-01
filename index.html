@@ -1213,7 +1213,7 @@ function toCourt(g) { // não existe arremesso atrás da tabela: a quadra acaba 
   return { x: g.dz * sn + g.dx * cs, y: Math.max(0, g.dz * cs - g.dx * sn) };
 }
 
-function msg(t) { const m = $('msg'); m.textContent = t || ''; m.classList.toggle('show', !!t); }
+function msg(t, html) { const m = $('msg'); if (html) m.innerHTML = t || ''; else m.textContent = t || ''; m.classList.toggle('show', !!t); }
 function status(t, cls) { $('status').textContent = t; $('dot').className = 'dot ' + (cls || ''); }
 
 async function startLive() {
@@ -1920,9 +1920,10 @@ function recDate(m, file) { // dia e hora em que o vídeo foi gravado (não quan
   return null;
 }
 function snapshotCur() {
-  const S = A.shots;
-  return { id: cur.id, date: cur.date, src: cur.src, dur: Math.round(cur.dur || (cur.src === 'Ao vivo' && cur.t0 ? (Date.now() - cur.t0) / 1000 : 0)), a: S.length, c: S.filter(s => s.made).length, fix: S.filter(s => s.fixed).length, cam: +$('cam').value || 7,
-    shots: S.map(s => [s.made ? 1 : 0, s.geo ? +s.geo.dist.toFixed(2) : null, s.geo ? +s.geo.dx.toFixed(2) : null, s.geo ? +s.geo.dz.toFixed(2) : null, +(+s.t || 0).toFixed(1), s.fixed ? 1 : 0, s.manual ? 1 : 0, s.f ? [s.f.cross, s.f.xin, s.f.emerge, s.f.slow, s.f.net, s.f.size, s.f.rebound, s.f.dwell, s.f.vx || 0].map(v => +(+v || 0).toFixed(3)) : null, s.p == null ? null : +s.p.toFixed(3), s.rev ? 1 : 0, s.doubt ? 1 : 0, s.body || null, s.geo && s.geo.cx != null ? [+s.geo.cx.toFixed(2), +s.geo.cy.toFixed(2)] : null, s.arc || null, s.mv ? [s.mv.ty || '', (s.mv.fl || []).join(','), s.mv.nd == null ? -1 : s.mv.nd, s.mv.po == null ? -1 : s.mv.po, s.mv.u ? 1 : 0, s.mv.pose || 0, s.mv.mk || null] : null]) };
+  const PV = cur.prev || [], pe = PV.length ? Math.max(...PV.map(x => +x[4] || 0)) + 1.2 : -1, S = A.shots.filter(s => s.t > pe); // na emenda, o mesmo arremesso não conta duas vezes
+  return { id: cur.id, date: cur.date, src: cur.src, dur: Math.round(cur.dur || (cur.src === 'Ao vivo' && cur.t0 ? (Date.now() - cur.t0) / 1000 : 0)), a: S.length + PV.length, c: S.filter(s => s.made).length + PV.filter(x => x[0]).length, fix: S.filter(s => s.fixed).length, cam: +$('cam').value || 7,
+    fname: cur.fname, fsize: cur.fsize, part: cur.part ? 1 : 0, vt: cur.part ? +(anaVt || 0).toFixed(1) : undefined,
+    shots: PV.concat(S.map(s => [s.made ? 1 : 0, s.geo ? +s.geo.dist.toFixed(2) : null, s.geo ? +s.geo.dx.toFixed(2) : null, s.geo ? +s.geo.dz.toFixed(2) : null, +(+s.t || 0).toFixed(1), s.fixed ? 1 : 0, s.manual ? 1 : 0, s.f ? [s.f.cross, s.f.xin, s.f.emerge, s.f.slow, s.f.net, s.f.size, s.f.rebound, s.f.dwell, s.f.vx || 0].map(v => +(+v || 0).toFixed(3)) : null, s.p == null ? null : +s.p.toFixed(3), s.rev ? 1 : 0, s.doubt ? 1 : 0, s.body || null, s.geo && s.geo.cx != null ? [+s.geo.cx.toFixed(2), +s.geo.cy.toFixed(2)] : null, s.arc || null, s.mv ? [s.mv.ty || '', (s.mv.fl || []).join(','), s.mv.nd == null ? -1 : s.mv.nd, s.mv.po == null ? -1 : s.mv.po, s.mv.u ? 1 : 0, s.mv.pose || 0, s.mv.mk || null] : null])) };
 }
 function saveCur() {
   if (!cur || demo || !A.shots.length) return;
@@ -1964,7 +1965,7 @@ let DAYS = {};
 function histDays(H) { const m = new Map();
   for (const h of H.slice().sort((a, b) => a.date < b.date ? -1 : 1)) { const k = dayKey(h.date), g = m.get(k);
     if (!g) m.set(k, { ...h, id: h.id, ids: [h.id], vids: 1, shots: (h.shots || []).slice() });
-    else { g.a = (+g.a || 0) + (+h.a || 0); g.c = (+g.c || 0) + (+h.c || 0); g.dur = (g.dur || 0) + (h.dur || 0); g.fix = (+g.fix || 0) + (+h.fix || 0); g.shots = g.shots.concat(h.shots || []); g.ids.push(h.id); g.vids++; g.id = 'dia-' + k; g.src = g.vids + ' vídeos'; } }
+    else { g.a = (+g.a || 0) + (+h.a || 0); g.c = (+g.c || 0) + (+h.c || 0); g.dur = (g.dur || 0) + (h.dur || 0); g.fix = (+g.fix || 0) + (+h.fix || 0); g.shots = g.shots.concat(h.shots || []); g.ids.push(h.id); g.vids++; if (h.part) { g.part = 1; g.vt = h.vt; } g.id = 'dia-' + k; g.src = g.vids + ' vídeos'; } }
   const L = [...m.values()]; for (const d of L) DAYS[d.id] = d; return L; }
 const findSess = id => hist.find(h => h.id === id) || DAYS[id] || null;
 function renderFT() {
@@ -2000,7 +2001,7 @@ function renderHistNow() {
     : '<p class="note">Aparece depois do primeiro treino.</p>';
   $('zones').innerHTML = zonesHTML(shots);
   $('sessList').innerHTML = H.length ? H.map(h => { const p = pc(h.c, h.a), id = esc(h.id), open = openDet === h.id;
-    return `<div class="sess"><div class="d">${esc(fmtD(h.date))}${cur && (h.ids || [h.id]).includes(cur.id) ? ' · atual' : ''}<small>${esc(h.src || '')} · ${+h.c || 0} de ${+h.a || 0}${h.fix ? ' · ' + (+h.fix) + ' corrigido' + (h.fix > 1 ? 's' : '') : ''}</small></div><div class="p">${p}</div><button data-o="${id}">${open ? 'Fechar' : 'Detalhes'}</button><button data-v="${id}">Mapa</button><button data-x="${id}">${delArm === h.id ? 'Confirmar apagar' : h.vids > 1 ? 'Apagar os ' + h.vids + ' vídeos' : 'Apagar treino'}</button>${open ? `<label class="row" style="flex:1 1 100%">Dia do treino <input type="date" data-dt="${esc(h.id)}" value="${ymd(h.date)}" style="font:16px Barlow,sans-serif;background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:8px;min-height:40px;padding:0 8px"></label>` : ''}${open && h.vids > 1 ? `<div class="vids" style="flex:1 1 100%"><h3 style="margin:8px 0 4px">Vídeos deste treino</h3>${h.ids.map(k => { const v = hist.find(x => x.id === k); if (!v) return ''; return `<div class="lr lr2"><span>${esc(new Date(v.date).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }))} · ${esc(v.src || 'vídeo')} · ${+v.c || 0} de ${+v.a || 0} <input type="date" data-dt="${esc(k)}" value="${ymd(v.date)}" title="mudar o dia só deste vídeo" style="font:14px Barlow,sans-serif;background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:8px;min-height:34px;padding:0 6px"></span><button data-x="${esc(k)}" class="danger" style="min-height:36px">${delArm === k ? 'Confirmar apagar' : 'Apagar este vídeo'}</button></div>`; }).join('')}</div>` : ''}${open ? sessDetail(h) : ''}</div>`; }).join('')
+    return `<div class="sess"><div class="d">${esc(fmtD(h.date))}${cur && (h.ids || [h.id]).includes(cur.id) ? ' · atual' : ''}<small>${esc(h.src || '')} · ${+h.c || 0} de ${+h.a || 0}${h.fix ? ' · ' + (+h.fix) + ' corrigido' + (h.fix > 1 ? 's' : '') : ''}${h.part && h.vt ? ' · <b style="color:#ffc531">parou em ' + fmtT(h.vt) + ' (mande o vídeo de novo para continuar)</b>' : ''}</small></div><div class="p">${p}</div><button data-o="${id}">${open ? 'Fechar' : 'Detalhes'}</button><button data-v="${id}">Mapa</button><button data-x="${id}">${delArm === h.id ? 'Confirmar apagar' : h.vids > 1 ? 'Apagar os ' + h.vids + ' vídeos' : 'Apagar treino'}</button>${open ? `<label class="row" style="flex:1 1 100%">Dia do treino <input type="date" data-dt="${esc(h.id)}" value="${ymd(h.date)}" style="font:16px Barlow,sans-serif;background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:8px;min-height:40px;padding:0 8px"></label>` : ''}${open && h.vids > 1 ? `<div class="vids" style="flex:1 1 100%"><h3 style="margin:8px 0 4px">Vídeos deste treino</h3>${h.ids.map(k => { const v = hist.find(x => x.id === k); if (!v) return ''; return `<div class="lr lr2"><span>${esc(new Date(v.date).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }))} · ${esc(v.src || 'vídeo')} · ${+v.c || 0} de ${+v.a || 0} <input type="date" data-dt="${esc(k)}" value="${ymd(v.date)}" title="mudar o dia só deste vídeo" style="font:14px Barlow,sans-serif;background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:8px;min-height:34px;padding:0 6px"></span><button data-x="${esc(k)}" class="danger" style="min-height:36px">${delArm === k ? 'Confirmar apagar' : 'Apagar este vídeo'}</button></div>`; }).join('')}</div>` : ''}${open ? sessDetail(h) : ''}</div>`; }).join('')
     : '<p class="note">Nenhum treino ' + (per ? 'neste período.' : 'salvo ainda.') + '</p>';
   const T = (t, f) => { if (tab === t) try { f(); } catch (e) { console.error(e); } };
   T('stats', () => renderEvo(H)); T('stats', renderFT); T('stats', () => renderRecs(histDays(hist))); T('stats', renderMvStats); T('tec', renderMvStats); T('stats', renderSeason); T('stats', renderGoals); T('comp', renderNBA); bkCheck(); T('tec', renderTec); try { if (document.body.dataset.t === 'conq') renderConq(); if (document.body.dataset.t === 'perfil') renderPerfil(); } catch (e) { console.error(e); }
@@ -2797,8 +2798,9 @@ function detectMarks(img, hp) {
 function mkAdj(ft) {
   if (ft && MARKS && MARKS.builtin && MARKS.hoop && A && A.hoop && proc.width) { // calibração fixa: o ao vivo pode enquadrar um pouco diferente do vídeo gravado
     const W = proc.width, H = proc.height || 270, hx = A.hoop.cx / W, hy = A.hoop.y / H, hw = A.hoop.w / W, m = MARKS.hoop;
-    if (Math.abs(hx - m.cx) > m.w * 1.5 || Math.abs(hy - m.y) > m.w * 1.5 * W / H || hw < m.w * 0.75 || hw > m.w * 1.33) return null; // a câmera mudou de lugar: não usa
-    return [ft[0] + (m.cx - hx), ft[1] + (m.y - hy)]; // corrige o pequeno deslocamento do enquadramento pelo aro
+    if (hw < m.w * 0.5 || hw > m.w * 2) return null; // aro de tamanho muito diferente: não é a mesma quadra
+    const k = m.w / hw; // a câmera chegou mais perto ou mais longe: escala em volta do aro
+    return [m.cx + (ft[0] - hx) * k, m.y + (ft[1] - hy) * k]; // sempre pelas linhas: corrige o deslocamento do enquadramento pelo aro
   }
   return ft;
 }
@@ -3047,7 +3049,7 @@ function lineMarker(file) { // abre a tela de marcação; resolve true quando vo
 }
 function floorGeo(ft) { const g = floorGeo0(ft); if (!g) return g; const c = toCourt(g); return { ...g, cx: c.x, cy: c.y, dist: Math.hypot(c.x, c.y) }; }
 function floorGeo0(ft) {
-  if (MARKS && ft) { const g = marksGeo(ft); if (g) return g; }
+  if (MARKS && MARKS.Hi) return ft ? marksGeo(ft) : null; // com as linhas calibradas, a distância vem só delas (nunca do palpite pelo tamanho do aro)
   const F = floorNow(), h = A.hoop; if (!F || !h || !ft) return null;
   const ph = proc.height || 270, cd = +$('cam').value || 7, f = h.w * cd / 0.45, Dh = cd;
   const dy = (ft[1] - F.y0) * ph; if (dy < 3) return null;
@@ -4359,6 +4361,10 @@ async function fastAnalyze(file) {
   try { const sp = await VideoDecoder.isConfigSupported(cfg); if (!sp.supported) return false; } catch (e) { return false; }
   prep(); fast = true; vid.hidden = true; demoC.hidden = false; keepAwake(true);
   cur.dur = info.dur; { const rd = recDate(lastMoov, file); if (rd) cur.date = rd; }
+  cur.fname = file.name; cur.fsize = file.size; cur.part = true; let startAt = 0;
+  { const old = hist.filter(h => h.part && h.fname === file.name && h.fsize === file.size && h.vt > 10 && h.vt < info.dur - 5).sort((a, b) => b.vt - a.vt)[0];
+    if (old) { const ch = await new Promise(res => { msg(`Este vídeo parou em ${fmtT(old.vt)} da outra vez (${old.a} arremessos contados). <button id="rsGo" class="primary" style="min-height:40px;margin:6px 6px 0 0">▶ Continuar de ${fmtT(old.vt)}</button><button id="rsNew" style="min-height:40px;margin-top:6px">Começar do zero</button>`, true); $('rsGo').onclick = () => res(1); $('rsNew').onclick = () => res(0); });
+      msg(''); if (ch) { cur.id = old.id; cur.date = old.date; startAt = Math.max(0, old.vt - 1); cur.prev = (old.shots || []).filter(x => (+x[4] || 0) < startAt); } } }
   status('Analisando o vídeo…', 'warn'); $('prog').hidden = false;
   const S = info.samples, n = S.length, ts = info.ts, cts0 = Math.min(...S.slice(0, 64).map(x => x.cts));
   // 1º passo: fundo da cena pela mediana de quadros-chave espalhados (sem você no meio)
@@ -4383,7 +4389,7 @@ async function fastAnalyze(file) {
   } catch (e) { /* segue sem o fundo pronto */ }
   status('Analisando o vídeo…', 'warn');
   snap = null; snap0 = null;
-  const t0w = performance.now(); let nextT = 0, done = 0, lastUI = 0, failed = null, shown = 0;
+  const t0w = performance.now(); let nextT = startAt, done = 0, lastUI = 0, failed = null, shown = 0;
   let lastR = 0;
   const prog = vt => {
     anaVt = vt; if (performance.now() - lastR > 1200 && A.shots.length) { lastR = performance.now(); try { render(); } catch (e) {} }
@@ -4395,9 +4401,12 @@ async function fastAnalyze(file) {
   const onFrame = fr => {
       try {
         const vt = (fr.timestamp / 1e6) - cts0 / ts;
-        if (running && vt + 0.004 >= nextT) {
-          nextT = vt + 1 / 30 - 0.004;
-          const show = (shown++ % 4) === 0;
+        if (running && vt + 0.004 >= nextT) { lastProg = performance.now();
+          // ritmo adaptativo: 30 quadros/s quando a bola sobe ou está perto do aro; 15/s no resto (driblar, buscar a bola) — análise bem mais rápida
+          let act = true; if (!window.__fullRate && A.hoop) { const H0 = A.hoop, lim = H0.bot + H0.w * 2; act = false; // bola subindo perto da altura do aro nos últimos 0,8 s
+            for (const q of A.plPts(vt - 0.8, vt + 1)) if (q.b && q.b.y < lim && Math.abs(q.b.x - H0.cx) < H0.w * 9) { act = true; break; } }
+          nextT = vt + (act || !A.hoop ? 1 / 30 : 1 / 10) - 0.004;
+          const show = (shown++ % 6) === 0;
           analyze(fr, fr.displayWidth, fr.displayHeight, info.rot, vt, false);
           if (lastBall && (!snap || lastBall.y < snap.ball.y)) snap = { img: pctx.getImageData(0, 0, proc.width, proc.height), ball: { ...lastBall }, t: vt };
           if (!snap0 && vt > info.dur * 0.3) snap0 = { img: pctx.getImageData(0, 0, proc.width, proc.height), t: vt };
@@ -4409,11 +4418,14 @@ async function fastAnalyze(file) {
         }
       } finally { fr.close(); done++; lastOutAt = performance.now(); }
   };
+  let lastProg = performance.now(); const stuckW = setInterval(() => { if (!running || !fast) { clearInterval(stuckW); return; } if (!document.hidden && performance.now() - lastProg > 12000 && !$('rsKick')) msg('A análise parece parada. <button id="rsKick" class="primary" style="min-height:40px;margin-top:6px">▶ Continuar</button>', true), $('rsKick').onclick = () => { window.__forceResume = true; lastProg = performance.now(); msg('Continuando de onde parou…'); }; }, 3000);
   let lastOutAt = performance.now(), recov = 0, skipped = 0, hard = false, lastFailK = -1, sameFail = 0, pausedMsg = false, lastSave = performance.now();
   const mkDec = () => { const d = new VideoDecoder({ output: onFrame, error: e => { failed = e; } }); d.configure(cfg); return d; };
   let dec; try { dec = mkDec(); } catch (e) { return false; }
   const wait = yieldNow;
   let i = 0;
+  if (startAt > 0) { for (let q = 0; q < n; q++) if (S[q].key && (S[q].cts - cts0) / ts <= startAt) i = q; } // continua de onde tinha parado
+  window.__forceResume = false;
   const whenVisible = () => new Promise(r => { if (!document.hidden) return r(); const f = () => { if (!document.hidden) { document.removeEventListener('visibilitychange', f); r(); } }; document.addEventListener('visibilitychange', f); });
   const keyBefore = t => { let k = 0; for (let q = 0; q < n; q++) if (S[q].key && tmS(S[q]) <= t + 0.001) k = q; return k; };
   // vai até o fim de verdade: se o decodificador cair (celular em segundo plano, memória, trecho estragado), recomeça do quadro-chave antes do último quadro analisado
@@ -4421,7 +4433,8 @@ async function fastAnalyze(file) {
   while (i < n && running) {
     if (document.hidden) { if (!pausedMsg) { pausedMsg = true; msg('A análise pausou porque o app saiu da tela. Volte para o app que ela continua de onde parou.'); } await whenVisible(); keepAwake(true); lastOutAt = performance.now(); }
     if (pausedMsg && !document.hidden) { pausedMsg = false; msg('Análise continuando de onde parou…'); }
-    if (performance.now() - lastSave > 30000 && A.shots.length) { lastSave = performance.now(); try { saveCur(); } catch (e) {} } // guarda o parcial: um travamento não apaga o que já foi contado
+    if (performance.now() - lastSave > 30000 && A.shots.length) { lastSave = performance.now(); try { saveCur(); } catch (e) {} }
+    if (window.__forceResume && !failed) { window.__forceResume = false; failed = new Error('continuar pelo botão'); msg('Continuando de onde parou…'); } // guarda o parcial: um travamento não apaga o que já foi contado
     if (failed) {
       recov++; try { dec.close(); } catch (e) {}
       if (done < 5 && recov >= 3) { hard = true; break; } // não decodifica nada: usa o modo compatível
@@ -4467,16 +4480,19 @@ async function fastAnalyze(file) {
   running = false; fast = false; reviewable = true; $('bStop').hidden = true;
   if (!stopped) { try { A.flush(info.dur); A.finalize(); applyPend(); } catch (e) { console.error(e); } } pendFx = []; // decide cada arremesso olhando a trajetória completa
   if (!stopped && A.hoop && bgMed) { try { sceneSave(bgMed); } catch (e) {} } bgMed = null;
-  if (!stopped) { try { const had = !!MARKS, mr = marksFromImgs(mkImgs); setMarks(mr, A.hoop); if (mr && mr.ok && !had) setTimeout(() => msg('Achei as marcas no chão: agora a distância e o lado de cada arremesso vêm delas. Confira o desenho na aba Quadra.'), 1500); } catch (e) { console.error(e); } mkImgs = []; }
+  if (!stopped) { try { const had = !!MARKS, mr = marksFromImgs(mkImgs); setMarks(mr, A.hoop); applyGeo();
+      if (had && MARKS && MARKS.builtin && mkLastRefine && !mkLastRefine.ok) setTimeout(() => msg('Não consegui encaixar as linhas do chão neste vídeo (câmera muito diferente ou linhas encobertas). As distâncias usam a última calibração, corrigida pelo aro. Se vierem estranhas, marque as linhas em Quadra → "Marcar as linhas num vídeo".'), 1500);
+      if (mr && mr.ok && !had) setTimeout(() => msg('Achei as marcas no chão: agora a distância e o lado de cada arremesso vêm delas. Confira o desenho na aba Quadra.'), 1500); } catch (e) { console.error(e); } mkImgs = []; }
   if (!stopped) for (const fn of [camMeasure, setFeet, setArcs, learnFloor, applyGeo, classifyAll, renderFloor]) { try { fn(); } catch (e) { console.error(e); } }
+  if (!stopped) cur.part = false; try { clearInterval(stuckW); } catch (e) {}
   prog(stopped ? 0 : info.dur);
   $('pTxt').textContent = (stopped ? 'Análise interrompida' : 'Análise concluída') + ` em ${Math.round((performance.now() - t0w) / 1000)} s · vídeo de ${fmtT(info.dur)}`;
   if (!stopped) $('pFill').style.width = '100%';
-  status((A.hoop ? 'Vídeo analisado: ' : 'Aro não encontrado no vídeo · ') + A.shots.length + ' arremessos. Toque em ▶ para rever', A.hoop ? 'on' : 'warn');
+  status((A.hoop ? 'Vídeo analisado: ' : 'Aro não encontrado no vídeo · ') + (A.shots.length + (cur.prev || []).length) + ' arremessos. Toque em ▶ para rever', A.hoop ? 'on' : 'warn');
   vid.currentTime = 0; octx.clearRect(0, 0, ov.width, ov.height);
   if (failed) msg(skipped > 0.5 ? `Um trecho de ${Math.round(skipped)} s do vídeo estava com defeito e foi pulado; o resto foi analisado até o fim.` : 'Parte do vídeo não pôde ser lida; os arremessos até ali foram contados.');
   for (const fn of [render, saveCur, () => { if (!stopped) commitLearning(); }, showDoubt, showDiag]) { try { fn(); } catch (e) { console.error(e); } }
-  try { if (A.hoop && A.shots.length && !/class="bad"/.test($('diag').innerHTML)) { previewShot(0); status('Vídeo analisado: ' + A.shots.length + ' arremessos. Confira cada um logo abaixo do vídeo', 'on'); } } catch (e) {}
+  try { if (A.hoop && A.shots.length && !/class="bad"/.test($('diag').innerHTML)) { previewShot(0); status('Vídeo analisado: ' + (A.shots.length + (cur.prev || []).length) + ' arremessos' + ((cur.prev || []).length ? ` (${cur.prev.length} do trecho anterior)` : '') + '. Confira cada um logo abaixo do vídeo', 'on'); } } catch (e) {}
   $('narrBar').hidden = true; keepAwake(false);
   if (!stopped) setTimeout(() => { try { checkAch(true); } catch (e) {} }, 800);
   if (!stopped && $('corpoOn').checked && A.shots.length) bgBody(file, info, cfg);
