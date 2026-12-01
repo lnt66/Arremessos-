@@ -254,6 +254,20 @@ tr.cur td{background:#2b2012}
       <div class="bkrem" id="bkRem" hidden>Faz tempo que você não salva uma cópia do histórico. <button id="bkNow">Salvar cópia agora</button></div>
     </section>
     <section class="side">
+      <div class="card" data-tab="treino">
+        <h2>🩹 Dor ou lesão</h2>
+        <p class="note" style="margin-top:0">Registre se sentiu alguma dor ou se machucou no treino. Fica junto com o treino do dia e vira estatística (aba Estatísticas).</p>
+        <label class="row">Dia <input type="date" id="lsDia" style="min-height:40px"></label>
+        <div class="chips" id="lsParte" style="flex-wrap:wrap"></div>
+        <div class="chips" id="lsLado" style="margin-top:6px"><button data-l="E">Esquerdo</button><button data-l="D">Direito</button><button data-l="">Os dois / centro</button></div>
+        <div class="chips" id="lsQdo" style="margin-top:6px;flex-wrap:wrap"><button data-q="antes">Já tinha antes</button><button data-q="durante">Começou no treino</button><button data-q="depois">Apareceu depois</button></div>
+        <label class="row" style="margin-top:6px">Intensidade <input type="range" id="lsInt" min="1" max="10" value="3" style="flex:1"> <b id="lsIntV">3</b>/10</label>
+        <div class="chips" id="lsTipo" style="flex-wrap:wrap"><button data-t="dor">Dor</button><button data-t="torcao">Torção</button><button data-t="pancada">Pancada</button><button data-t="cansaco">Cansaço / sobrecarga</button><button data-t="caimbra">Cãibra</button><button data-t="outro">Outro</button></div>
+        <input type="text" id="lsObs" placeholder="Observação (ex.: caí de mau jeito no rebote)" style="width:100%;min-height:44px;margin-top:6px">
+        <label class="row"><input type="checkbox" id="lsParou"> Tive que parar o treino</label>
+        <div class="btns"><button class="main" id="lsSave">Salvar</button></div>
+        <div id="lsHoje"></div>
+      </div>
       <div class="card" data-tab="ajustes">
         <h2>Ajustes</h2>
         <h3>Você</h3>
@@ -437,6 +451,10 @@ tr.cur td{background:#2b2012}
       <div class="card" data-tab="comp">
         <h2>Mecânica do arremesso</h2>
         <div id="comp"><p class="note">Aparece depois de alguns arremessos analisados com o reconhecimento do corpo ligado.</p></div>
+      </div>
+      <div class="card" data-tab="stats">
+        <h2>🩹 Lesões e dores</h2>
+        <div id="lsStats"></div>
       </div>
       <div class="card" data-tab="stats">
         <h2>Metas da semana</h2>
@@ -2053,7 +2071,7 @@ function renderHistNow() {
     return `<div class="sess"><div class="d">${esc(fmtD(h.date))}${cur && (h.ids || [h.id]).includes(cur.id) ? ' · atual' : ''}<small>${esc(h.src || '')} · ${+h.c || 0} de ${+h.a || 0}${h.fix ? ' · ' + (+h.fix) + ' corrigido' + (h.fix > 1 ? 's' : '') : ''}${h.part && h.vt ? ' · <b style="color:#ffc531">parou em ' + fmtT(h.vt) + ' (mande o vídeo de novo para continuar)</b>' : ''}</small></div><div class="p">${p}</div><button data-o="${id}">${open ? 'Fechar' : 'Detalhes'}</button><button data-v="${id}">Mapa</button><button data-x="${id}">${delArm === h.id ? 'Confirmar apagar' : h.vids > 1 ? 'Apagar os ' + h.vids + ' vídeos' : 'Apagar treino'}</button>${open ? `<label class="row" style="flex:1 1 100%">Dia do treino <input type="date" data-dt="${esc(h.id)}" value="${ymd(h.date)}" style="font:16px Barlow,sans-serif;background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:8px;min-height:40px;padding:0 8px"></label>` : ''}${open && h.vids > 1 ? `<div class="vids" style="flex:1 1 100%"><h3 style="margin:8px 0 4px">Vídeos deste treino</h3>${h.ids.map(k => { const v = hist.find(x => x.id === k); if (!v) return ''; return `<div class="lr lr2"><span>${esc(new Date(v.date).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }))} · ${esc(v.src || 'vídeo')} · ${+v.c || 0} de ${+v.a || 0} <input type="date" data-dt="${esc(k)}" value="${ymd(v.date)}" title="mudar o dia só deste vídeo" style="font:14px Barlow,sans-serif;background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:8px;min-height:34px;padding:0 6px"></span><button data-x="${esc(k)}" class="danger" style="min-height:36px">${delArm === k ? 'Confirmar apagar' : 'Apagar este vídeo'}</button></div>`; }).join('')}</div>` : ''}${open ? sessDetail(h) : ''}</div>`; }).join('')
     : '<p class="note">Nenhum treino ' + (per ? 'neste período.' : 'salvo ainda.') + '</p>';
   const T = (t, f) => { if (tab === t) try { f(); } catch (e) { console.error(e); } }; T('iverson', renderIverson);
-  T('stats', () => renderEvo(H)); T('stats', renderFT); T('stats', () => renderRecs(histDays(hist))); T('stats', renderMvStats); T('tec', renderMvStats); T('stats', renderSeason); T('stats', renderGoals); T('comp', renderNBA); bkCheck(); T('tec', renderTec); try { if (document.body.dataset.t === 'conq') renderConq(); if (document.body.dataset.t === 'perfil') renderPerfil(); } catch (e) { console.error(e); }
+  T('stats', () => renderEvo(H)); T('stats', renderFT); T('stats', renderLsStats); T('stats', () => renderRecs(histDays(hist))); T('stats', renderMvStats); T('tec', renderMvStats); T('stats', renderSeason); T('stats', renderGoals); T('comp', renderNBA); bkCheck(); T('tec', renderTec); try { if (document.body.dataset.t === 'conq') renderConq(); if (document.body.dataset.t === 'perfil') renderPerfil(); } catch (e) { console.error(e); }
   T('quadra', renderLearn);
 }
 // ---------- metas da semana ----------
@@ -2071,6 +2089,70 @@ for (const id of ['gA', 'gP']) $(id).onchange = () => { const a = Math.max(10, +
 // ---------- lembrete de cópia de segurança ----------
 function bkCheck() { const last = +(store('arremessos-ultbackup') || 0), first = hist.length ? new Date(hist[0].date).getTime() : Date.now(); const ref = last || first; $('bkRem').hidden = !(hist.length >= 3 && Date.now() - ref > 7 * 864e5); }
 $('bkNow').onclick = () => $('bExp').click();
+// ---------- monitoramento de lesões e dores: registro por dia de treino e estatística ----------
+const LS_PARTES = [['tornozelo', 'Tornozelo', 1], ['pe', 'Pé', 1], ['panturrilha', 'Panturrilha', 1], ['joelho', 'Joelho', 1], ['coxa', 'Coxa (posterior/anterior)', 1], ['virilha', 'Virilha / quadril', 1], ['lombar', 'Lombar / costas', 0], ['ombro', 'Ombro', 1], ['cotovelo', 'Cotovelo', 1], ['punho', 'Punho', 1], ['dedos', 'Dedos / mão', 1], ['pescoco', 'Pescoço', 0], ['cabeca', 'Cabeça / rosto', 0], ['outro', 'Outro lugar', 0]];
+const LS_TIPO = { dor: 'dor', torcao: 'torção', pancada: 'pancada', cansaco: 'cansaço / sobrecarga', caimbra: 'cãibra', outro: 'outro' }, LS_Q = { antes: 'já tinha antes', durante: 'começou no treino', depois: 'apareceu depois' };
+const lsLoadAll = () => { try { return JSON.parse(store('arremessos-lesoes') || '[]'); } catch (e) { return []; } };
+const lsSaveAll = L => store('arremessos-lesoes', JSON.stringify(L));
+const lsNome = x => { const p = LS_PARTES.find(q => q[0] === x.p); return (p ? p[1] : x.p) + (x.l === 'E' ? ' esquerdo' : x.l === 'D' ? ' direito' : ''); };
+let LSF = { p: null, l: '', q: 'durante', t: 'dor' };
+function lsForm() {
+  if (!$('lsDia').value) $('lsDia').value = ymd(cur && cur.date ? cur.date : new Date());
+  $('lsParte').innerHTML = LS_PARTES.map(([k, n]) => `<button data-p="${k}" class="${LSF.p === k ? 'on' : ''}">${n}</button>`).join('');
+  for (const b of $('lsParte').children) b.onclick = () => { LSF.p = b.dataset.p; lsForm(); };
+  const two = !LSF.p || (LS_PARTES.find(q => q[0] === LSF.p) || [])[2]; $('lsLado').style.display = two ? '' : 'none'; if (!two) LSF.l = '';
+  for (const b of $('lsLado').children) { b.classList.toggle('on', b.dataset.l === LSF.l); b.onclick = () => { LSF.l = b.dataset.l; lsForm(); }; }
+  for (const b of $('lsQdo').children) { b.classList.toggle('on', b.dataset.q === LSF.q); b.onclick = () => { LSF.q = b.dataset.q; lsForm(); }; }
+  for (const b of $('lsTipo').children) { b.classList.toggle('on', b.dataset.t === LSF.t); b.onclick = () => { LSF.t = b.dataset.t; lsForm(); }; }
+  const d = $('lsDia').value, H = lsLoadAll().filter(x => x.d === d);
+  $('lsHoje').innerHTML = H.length ? `<h3>Registrado em ${esc(new Date(d + 'T12:00').toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' }))}</h3>` + H.map(x => `<div style="display:flex;justify-content:space-between;gap:8px;align-items:center;background:#1a1511;border-radius:8px;padding:8px;margin:4px 0"><span>🩹 <b>${esc(lsNome(x))}</b> · ${esc(LS_TIPO[x.t] || x.t)} ${x.i}/10 · ${esc(LS_Q[x.q] || '')}${x.parou ? ' · parou o treino' : ''}${x.o ? '<br><small>' + esc(x.o) + '</small>' : ''}</span><button data-del="${x.id}" style="min-height:36px">Apagar</button></div>`).join('') : '';
+  for (const b of $('lsHoje').querySelectorAll('button[data-del]')) b.onclick = () => { lsSaveAll(lsLoadAll().filter(x => x.id !== b.dataset.del)); lsForm(); try { renderLsStats(); } catch (e) {} };
+}
+$('lsInt').oninput = () => { $('lsIntV').textContent = $('lsInt').value; };
+$('lsDia').onchange = lsForm;
+$('lsSave').onclick = () => {
+  if (!LSF.p) { msg('Escolha onde foi a dor ou lesão.'); return; }
+  const L = lsLoadAll(); L.push({ id: Date.now().toString(36), d: $('lsDia').value || ymd(new Date()), p: LSF.p, l: LSF.l, q: LSF.q, t: LSF.t, i: +$('lsInt').value, o: $('lsObs').value.trim().slice(0, 200), parou: $('lsParou').checked ? 1 : 0 });
+  lsSaveAll(L); $('lsObs').value = ''; $('lsParou').checked = false; LSF.p = null; lsForm(); msg('Registrado. Cuide-se! 🩹'); try { renderLsStats(); } catch (e) {}
+};
+function renderLsStats() {
+  const el = $('lsStats'); if (!el) return; const L = lsLoadAll().sort((a, b) => a.d < b.d ? -1 : 1);
+  const days = histDays(hist).map(h => ({ d: ymd(h.date), a: +h.a || 0, c: +h.c || 0, h })).sort((a, b) => a.d < b.d ? -1 : 1);
+  if (!L.length) { el.innerHTML = `<p class="note">Nenhuma dor ou lesão registrada. ${days.length ? `São ${days.length} treinos sem lesão. 💪` : ''} Registre na aba Treino, no quadro "🩹 Dor ou lesão".</p>`; return; }
+  const dd = d => new Date(d + 'T12:00'), fmt = d => dd(d).toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit', year: '2-digit' }), today = ymd(new Date());
+  const last = L[L.length - 1].d, sinceDays = Math.round((dd(today) - dd(last)) / 864e5), injD = new Set(L.map(x => x.d));
+  const trainsSince = days.filter(x => x.d > last).length, comLes = days.filter(x => injD.has(x.d)).length, pctT = days.length ? Math.round(100 * comLes / days.length) : 0;
+  // por região
+  const by = {}; for (const x of L) { const k = lsNome(x); (by[k] = by[k] || []).push(x); }
+  const reg = Object.entries(by).map(([k, v]) => ({ k, n: v.length, im: v.reduce((t, x) => t + x.i, 0) / v.length, last: v[v.length - 1].d, parou: v.filter(x => x.parou).length })).sort((a, b) => b.n - a.n || b.im - a.im);
+  const mxN = Math.max(...reg.map(r => r.n));
+  // alertas: a mesma região várias vezes em pouco tempo, ou dor forte recente
+  const al = []; for (const r of reg) { const rec = by[r.k].filter(x => (dd(today) - dd(x.d)) / 864e5 <= 21); if (rec.length >= 3) al.push(`<b>${esc(r.k)}</b>: ${rec.length} registros nas últimas 3 semanas — está se repetindo.`); else if (rec.some(x => x.i >= 7)) al.push(`<b>${esc(r.k)}</b>: dor forte (7 ou mais) nas últimas 3 semanas.`); }
+  // carga: arremessos e salto nos treinos com e sem lesão; carga da semana antes da lesão
+  const avg = a => a.length ? a.reduce((t, x) => t + x, 0) / a.length : null, dl = days.filter(x => injD.has(x.d)), dn = days.filter(x => !injD.has(x.d));
+  const jmp = h => { const B = (h.shots || []).map(x => x[11]).filter(b => b && b.j != null); return B.length ? avg(B.map(b => b.j)) : null; };
+  const jl = avg(dl.map(x => jmp(x.h)).filter(v => v != null)), jn = avg(dn.map(x => jmp(x.h)).filter(v => v != null));
+  const wkLoad = d => days.filter(x => x.d < d && (dd(d) - dd(x.d)) / 864e5 <= 7).reduce((t, x) => t + x.a, 0);
+  const preL = avg([...injD].map(wkLoad)), allW = avg(days.map(x => wkLoad(x.d)).filter(v => v > 0));
+  const n1 = v => v == null ? '–' : Math.round(v);
+  // linha do tempo: últimos 8 meses
+  const mk = []; for (let i = 7; i >= 0; i--) { const t = new Date(); t.setDate(1); t.setMonth(t.getMonth() - i); mk.push(t.getFullYear() + '-' + String(t.getMonth() + 1).padStart(2, '0')); }
+  const perM = mk.map(m => ({ m, n: L.filter(x => x.d.startsWith(m)).length, t: days.filter(x => x.d.startsWith(m)).length })), mxM = Math.max(1, ...perM.map(x => x.n));
+  el.innerHTML = `<div class="kpis" style="display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-bottom:8px">
+      <div style="background:#1a1511;border-radius:10px;padding:8px;text-align:center"><b style="font-size:24px">${sinceDays}</b><br><small>dias desde a última (${trainsSince} treinos)</small></div>
+      <div style="background:#1a1511;border-radius:10px;padding:8px;text-align:center"><b style="font-size:24px">${L.length}</b><br><small>registros</small></div>
+      <div style="background:#1a1511;border-radius:10px;padding:8px;text-align:center"><b style="font-size:24px">${pctT}%</b><br><small>dos treinos com dor</small></div></div>
+    ${al.length ? `<div style="background:#2a0f14;border:1px solid #6b1f2a;border-radius:10px;padding:8px;margin-bottom:8px"><b>⚠️ Atenção</b><br><small>${al.join('<br>')}</small></div>` : ''}
+    <h3>Onde mais acontece</h3>${reg.map(r => `<div style="margin:5px 0"><div style="display:flex;justify-content:space-between"><span>${esc(r.k)}</span><small>${r.n}× · média ${r.im.toFixed(1).replace('.', ',')}/10 · última ${fmt(r.last)}${r.parou ? ` · parou ${r.parou}×` : ''}</small></div><div class="ivbar"><i style="width:${Math.round(100 * r.n / mxN)}%;background:linear-gradient(90deg,#ffb000,#c8102e)"></i></div></div>`).join('')}
+    <h3>Por mês</h3><div class="evo">${perM.map(x => `<div title="${x.n} registros em ${x.t} treinos"><span>${x.n || ''}</span><i style="height:${Math.round(100 * x.n / mxM)}%;background:#c8102e"></i></div>`).join('')}</div><div style="display:flex;gap:4px">${perM.map(x => `<small style="flex:1;text-align:center;font-size:10px">${['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'][+x.m.slice(5) - 1]}</small>`).join('')}</div>
+    <h3>Carga de treino</h3><div class="scroll"><table class="wk rt"><thead><tr><th></th><th>Com dor</th><th>Sem dor</th></tr></thead><tbody>
+      <tr><td>Arremessos no treino</td><td><b>${n1(avg(dl.map(x => x.a)))}</b></td><td><b>${n1(avg(dn.map(x => x.a)))}</b></td></tr>
+      <tr><td>Salto médio</td><td><b>${jl == null ? '–' : n1(jl) + ' cm'}</b></td><td><b>${jn == null ? '–' : n1(jn) + ' cm'}</b></td></tr>
+      <tr><td>Arremessos nos 7 dias antes</td><td><b>${n1(preL)}</b></td><td><b>${n1(allW)}</b></td></tr></tbody></table></div>
+    ${preL != null && allW && preL > allW * 1.3 ? `<p class="note">As dores tendem a vir depois de semanas mais pesadas (${n1(preL)} arremessos nos 7 dias antes, contra ${n1(allW)} normalmente).</p>` : ''}
+    <h3>Histórico</h3>${L.slice().reverse().slice(0, 12).map(x => `<div style="font-size:14px;margin:3px 0">${fmt(x.d)} · <b>${esc(lsNome(x))}</b> · ${esc(LS_TIPO[x.t] || x.t)} ${x.i}/10${x.parou ? ' · parou' : ''}${x.o ? ' · <i>' + esc(x.o) + '</i>' : ''}</div>`).join('')}`;
+}
+setTimeout(() => { try { lsForm(); } catch (e) { console.error(e); } }, 800);
 // ---------- cópia automática: um arquivo em Downloads, fora do navegador, depois de cada treino ----------
 $('bkAuto').checked = store('arremessos-bk-auto') !== '0'; $('bkAuto').onchange = e => { store('arremessos-bk-auto', e.target.checked ? '1' : '0'); bkShow(); };
 const bkSig = () => hist.length + ':' + hist.reduce((t, h) => t + (+h.a || 0) + (+h.c || 0) * 1000, 0);
