@@ -254,7 +254,7 @@ tr.cur td{background:#2b2012}
       <div class="bkrem" id="bkRem" hidden>Faz tempo que você não salva uma cópia do histórico. <button id="bkNow">Salvar cópia agora</button></div>
     </section>
     <section class="side">
-      <div class="card" data-tab="treino">
+      <div class="card" data-tab="treino" id="lsCard">
         <h2>🩹 Dor ou lesão</h2>
         <p class="note" style="margin-top:0">Registre se sentiu alguma dor ou se machucou no treino. Fica junto com o treino do dia e vira estatística (aba Estatísticas).</p>
         <label class="row">Dia <input type="date" id="lsDia" style="min-height:40px"></label>
@@ -2068,7 +2068,7 @@ function renderHistNow() {
     : '<p class="note">Aparece depois do primeiro treino.</p>';
   $('zones').innerHTML = zonesHTML(shots);
   $('sessList').innerHTML = H.length ? H.map(h => { const p = pc(h.c, h.a), id = esc(h.id), open = openDet === h.id;
-    return `<div class="sess"><div class="d">${esc(fmtD(h.date))}${cur && (h.ids || [h.id]).includes(cur.id) ? ' · atual' : ''}<small>${esc(h.src || '')} · ${+h.c || 0} de ${+h.a || 0}${h.fix ? ' · ' + (+h.fix) + ' corrigido' + (h.fix > 1 ? 's' : '') : ''}${h.part && h.vt ? ' · <b style="color:#ffc531">parou em ' + fmtT(h.vt) + ' (mande o vídeo de novo para continuar)</b>' : ''}</small></div><div class="p">${p}</div><button data-o="${id}">${open ? 'Fechar' : 'Detalhes'}</button><button data-v="${id}">Mapa</button><button data-x="${id}">${delArm === h.id ? 'Confirmar apagar' : h.vids > 1 ? 'Apagar os ' + h.vids + ' vídeos' : 'Apagar treino'}</button>${open ? `<label class="row" style="flex:1 1 100%">Dia do treino <input type="date" data-dt="${esc(h.id)}" value="${ymd(h.date)}" style="font:16px Barlow,sans-serif;background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:8px;min-height:40px;padding:0 8px"></label>` : ''}${open && h.vids > 1 ? `<div class="vids" style="flex:1 1 100%"><h3 style="margin:8px 0 4px">Vídeos deste treino</h3>${h.ids.map(k => { const v = hist.find(x => x.id === k); if (!v) return ''; return `<div class="lr lr2"><span>${esc(new Date(v.date).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }))} · ${esc(v.src || 'vídeo')} · ${+v.c || 0} de ${+v.a || 0} <input type="date" data-dt="${esc(k)}" value="${ymd(v.date)}" title="mudar o dia só deste vídeo" style="font:14px Barlow,sans-serif;background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:8px;min-height:34px;padding:0 6px"></span><button data-x="${esc(k)}" class="danger" style="min-height:36px">${delArm === k ? 'Confirmar apagar' : 'Apagar este vídeo'}</button></div>`; }).join('')}</div>` : ''}${open ? sessDetail(h) : ''}</div>`; }).join('')
+    return `<div class="sess"><div class="d">${esc(fmtD(h.date))}${cur && (h.ids || [h.id]).includes(cur.id) ? ' · atual' : ''}<small>${esc(h.src || '')} · ${+h.c || 0} de ${+h.a || 0}${h.fix ? ' · ' + (+h.fix) + ' corrigido' + (h.fix > 1 ? 's' : '') : ''}${(() => { const LL = lsLoadAll().filter(x => x.d === ymd(h.date)); return LL.length ? ' · <b style="color:#ff8a98">🩹 ' + LL.map(x => esc(lsNome(x)) + ' ' + x.i + '/10').join(', ') + '</b>' : ''; })()}${h.part && h.vt ? ' · <b style="color:#ffc531">parou em ' + fmtT(h.vt) + ' (mande o vídeo de novo para continuar)</b>' : ''}</small></div><div class="p">${p}</div><button data-o="${id}">${open ? 'Fechar' : 'Detalhes'}</button><button data-ls="${ymd(h.date)}">🩹 Lesão</button><button data-v="${id}">Mapa</button><button data-x="${id}">${delArm === h.id ? 'Confirmar apagar' : h.vids > 1 ? 'Apagar os ' + h.vids + ' vídeos' : 'Apagar treino'}</button>${open ? `<label class="row" style="flex:1 1 100%">Dia do treino <input type="date" data-dt="${esc(h.id)}" value="${ymd(h.date)}" style="font:16px Barlow,sans-serif;background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:8px;min-height:40px;padding:0 8px"></label>` : ''}${open && h.vids > 1 ? `<div class="vids" style="flex:1 1 100%"><h3 style="margin:8px 0 4px">Vídeos deste treino</h3>${h.ids.map(k => { const v = hist.find(x => x.id === k); if (!v) return ''; return `<div class="lr lr2"><span>${esc(new Date(v.date).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }))} · ${esc(v.src || 'vídeo')} · ${+v.c || 0} de ${+v.a || 0} <input type="date" data-dt="${esc(k)}" value="${ymd(v.date)}" title="mudar o dia só deste vídeo" style="font:14px Barlow,sans-serif;background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:8px;min-height:34px;padding:0 6px"></span><button data-x="${esc(k)}" class="danger" style="min-height:36px">${delArm === k ? 'Confirmar apagar' : 'Apagar este vídeo'}</button></div>`; }).join('')}</div>` : ''}${open ? sessDetail(h) : ''}</div>`; }).join('')
     : '<p class="note">Nenhum treino ' + (per ? 'neste período.' : 'salvo ainda.') + '</p>';
   const T = (t, f) => { if (tab === t) try { f(); } catch (e) { console.error(e); } }; T('iverson', renderIverson);
   T('stats', () => renderEvo(H)); T('stats', renderFT); T('stats', renderLsStats); T('stats', () => renderRecs(histDays(hist))); T('stats', renderMvStats); T('tec', renderMvStats); T('stats', renderSeason); T('stats', renderGoals); T('comp', renderNBA); bkCheck(); T('tec', renderTec); try { if (document.body.dataset.t === 'conq') renderConq(); if (document.body.dataset.t === 'perfil') renderPerfil(); } catch (e) { console.error(e); }
@@ -2108,6 +2108,18 @@ function lsForm() {
   $('lsHoje').innerHTML = H.length ? `<h3>Registrado em ${esc(new Date(d + 'T12:00').toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' }))}</h3>` + H.map(x => `<div style="display:flex;justify-content:space-between;gap:8px;align-items:center;background:#1a1511;border-radius:8px;padding:8px;margin:4px 0"><span>🩹 <b>${esc(lsNome(x))}</b> · ${esc(LS_TIPO[x.t] || x.t)} ${x.i}/10 · ${esc(LS_Q[x.q] || '')}${x.parou ? ' · parou o treino' : ''}${x.o ? '<br><small>' + esc(x.o) + '</small>' : ''}</span><button data-del="${x.id}" style="min-height:36px">Apagar</button></div>`).join('') : '';
   for (const b of $('lsHoje').querySelectorAll('button[data-del]')) b.onclick = () => { lsSaveAll(lsLoadAll().filter(x => x.id !== b.dataset.del)); lsForm(); try { renderLsStats(); } catch (e) {} };
 }
+// abrir o registro de lesão de um treino do histórico: o mesmo quadro, numa janela por cima
+function lsOpen(day) {
+  const card = $('lsCard'); let M = $('lsModal');
+  if (!M) { M = document.createElement('div'); M.id = 'lsModal'; M.style.cssText = 'position:fixed;inset:0;z-index:60;background:rgba(0,0,0,.75);overflow-y:auto;padding:16px 10px';
+    M.innerHTML = '<div id="lsModalIn" style="max-width:560px;margin:0 auto"></div>'; document.body.appendChild(M);
+    M.onclick = e => { if (e.target === M) lsClose(); }; }
+  if (!M.dataset.home) { M.dataset.home = '1'; card._home = card.parentNode; card._next = card.nextSibling; }
+  card.removeAttribute('data-tab'); $('lsModalIn').appendChild(card);
+  if (!$('lsClose')) { const b = document.createElement('button'); b.id = 'lsClose'; b.textContent = 'Fechar'; b.style.cssText = 'min-height:44px;width:100%;margin-top:8px'; b.onclick = lsClose; card.appendChild(b); }
+  $('lsClose').hidden = false; $('lsDia').value = day; lsForm(); M.hidden = false; document.body.style.overflow = 'hidden';
+}
+function lsClose() { const M = $('lsModal'), card = $('lsCard'); if (!M) return; card.setAttribute('data-tab', 'treino'); card._home.insertBefore(card, card._next); M.dataset.home = ''; M.hidden = true; document.body.style.overflow = ''; if ($('lsClose')) $('lsClose').hidden = true; renderHist(); }
 $('lsInt').oninput = () => { $('lsIntV').textContent = $('lsInt').value; };
 $('lsDia').onchange = lsForm;
 $('lsSave').onclick = () => {
@@ -2512,6 +2524,7 @@ $('sessList').onchange = e => { const inp = e.target.closest('input[data-dt]'); 
   for (const k of (DAYS[id] && DAYS[id].ids) || [id]) { const i = hist.findIndex(x => x.id === k); if (i < 0) continue; const t = new Date(hist[i].date); t.setFullYear(Y, M - 1, D); hist[i] = { ...hist[i], date: t.toISOString() }; if (cur && cur.id === k) cur.date = hist[i].date; } // objeto novo: o banco do celular grava a mudança
   openDet = null; try { lsSave(); } catch (x) {} renderHist(); };
 $('sessList').onclick = e => {
+  const lsb = e.target.closest('button[data-ls]'); if (lsb) { lsOpen(lsb.dataset.ls); return; }
   const v = e.target.closest('button[data-v]'), x = e.target.closest('button[data-x]'), o = e.target.closest('button[data-o]');
   if (o) { openDet = openDet === o.dataset.o ? null : o.dataset.o; renderHist(); }
   if (v) { viewSess = findSess(v.dataset.v); court(); $('viewing').scrollIntoView({ block: 'nearest' }); }
