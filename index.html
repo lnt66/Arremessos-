@@ -137,8 +137,10 @@ tr.cur td{background:#2b2012}
 .hudtop{flex-direction:column;align-items:flex-start;justify-content:flex-start;gap:4px;align-self:flex-start}.hudtop div{padding:2px 8px;min-width:56px;border-radius:9px}.hudtop small{font-size:10px}.hudtop b{font-size:clamp(18px,3.6vw,30px)!important}.hud.mk .hudtop{display:none}
 .hudlast{align-self:flex-start;background:rgba(0,0,0,.62);border-radius:12px;padding:6px 12px;font:700 clamp(15px,2.4vw,22px) Barlow,sans-serif;min-height:1em}.hudlast:empty{display:none}
 .hudbtns{display:flex;gap:6px;margin-left:auto;align-items:flex-end}.hudb{pointer-events:auto;min-height:48px;padding:0 14px;font:700 15px Barlow,sans-serif;background:rgba(0,0,0,.65);color:#fff;border:1px solid #fff6;border-radius:24px}.hudb.on{background:var(--cyan);color:#041417}
-.stage canvas.zoom{position:absolute;z-index:5;inset:auto;left:50%;top:50%;transform:translate(-50%,-50%);height:78%;aspect-ratio:1;width:auto;object-fit:fill;border:3px solid var(--cyan);border-radius:12px;background:#000;touch-action:manipulation;cursor:crosshair}
-.hudbot{display:flex;justify-content:space-between;align-items:flex-end;gap:8px}.hudstop{pointer-events:auto;margin-left:auto;min-height:52px;padding:0 22px;font:800 20px Barlow,sans-serif;background:#ff4d4d;color:#fff;border:0;border-radius:26px}
+.stage canvas.zoom{position:absolute;z-index:5;inset:auto;left:8px;bottom:8px;top:auto;transform:none;height:68%;aspect-ratio:1;width:auto;object-fit:fill;border:3px solid var(--cyan);border-radius:12px;background:#000;touch-action:manipulation;cursor:crosshair}
+.hudbot{display:flex;justify-content:space-between;align-items:flex-end;gap:8px}
+/* marcando o aro: tudo embaixo, à direita da lupa; o alto da imagem (onde fica o aro) fica livre para tocar */
+.hud.mk{justify-content:flex-end}.hud.mk .hudbot{flex-direction:column;align-items:flex-end;padding-left:42%}.hud.mk .hudlast{align-self:flex-end;font-size:15px}.hud.mk .hudbtns{flex-wrap:wrap;justify-content:flex-end}.hudstop{pointer-events:auto;margin-left:auto;min-height:52px;padding:0 22px;font:800 20px Barlow,sans-serif;background:#ff4d4d;color:#fff;border:0;border-radius:26px}
 .stage:fullscreen{border-radius:0;border:0;aspect-ratio:auto;width:100vw;height:100vh}.stage:fullscreen .chip{display:none}
 .stage.livefs{position:fixed;inset:0;z-index:100;border-radius:0;aspect-ratio:auto;width:100vw;height:100vh;border:0}
 .liveopt{flex:1 1 100%;display:grid;gap:6px;background:#1b1510;border:1px solid var(--line);border-radius:12px;padding:8px 10px}.liveopt>span{font:600 14px Barlow,sans-serif;color:var(--mute)}.liveopt .chips{margin:0}.liveopt .chips button{flex:1}
@@ -222,11 +224,14 @@ tr.cur td{background:#2b2012}
         <div class="btns"><button id="rvAgain">Ver de novo</button><button id="rvSkip">Pular</button><button id="rvEnd">Parar de conferir</button></div>
       </div>
       <div class="btns">
+        <div class="liveopt" id="velOpt"><span>Velocidade da análise do vídeo:</span><div class="chips" id="vel"><button data-v="rapida">⚡ Rápida</button><button data-v="normal">Normal</button><button data-v="completa">🔍 Completa</button></div><span id="velTxt" style="font-size:13px;opacity:.8"></span></div>
         <label class="btn main big pick">Enviar vídeo do celular<input type="file" accept="video/*" id="fOpen" aria-label="Escolher vídeo"></label>
         <button class="big live" id="bLive">● Ao vivo com a câmera</button>
+        <button class="big" id="bRecSave" hidden></button>
         <div class="liveopt" id="liveOpt"><span>Câmera:</span><div class="chips" id="camSide"><button data-c="environment">Traseira</button><button data-c="user">Frontal</button></div><span>Série ao vivo:</span><div class="chips" id="goal"><button data-g="0" class="on">Livre</button><button data-g="10">10</button><button data-g="25">25</button><button data-g="50">50</button><button data-g="100">100</button></div>
-          <label class="row"><input type="checkbox" id="bip"> Bipe de cesta e de erro</label>
-          <label class="row"><input type="checkbox" id="spk"> Falar a contagem a cada arremesso</label></div>
+          <label class="row"><input type="checkbox" id="bip"> Bipe a cada arremesso (duplo na cesta)</label>
+          <label class="row"><input type="checkbox" id="spk"> Falar a contagem a cada 5 arremessos</label>
+          <label class="row"><input type="checkbox" id="recV"> Gravar o vídeo do treino ao vivo (para salvar na galeria)</label></div>
         <label class="btn pick alt">Não abriu a galeria? Toque aqui<input type="file" id="fAny" aria-label="Escolher arquivo de vídeo"></label>
         <label class="row"><input type="checkbox" id="mkAsk"> Marcar as linhas do chão antes de analisar o vídeo</label>
         <button id="bStop" hidden>Parar</button>
@@ -2967,6 +2972,56 @@ function isFT(s) {
   const f2 = s.body && s.body.ft2; if (f2 && typeof marksGeo === 'function' && MARKS) { const a = marksGeo([f2[0], f2[1]]), b = marksGeo([f2[2], f2[3]]); if (a && b) return foot(a) && foot(b) && mid({ cx: (a.cx + b.cx) / 2, cy: (a.cy + b.cy) / 2 }); }
   const c = toCourt(g); return mid({ cx: c.x, cy: c.y });
 }
+// marcação rápida das linhas (ao vivo): o desenho da quadra já vem encaixado; você só arrasta as miras que estiverem fora
+function lineQuick(fr) {
+  return new Promise(done => {
+    const W = fr.width, H = fr.height, R = MK_R(), pw = proc.width || 480, ph = proc.height || 270;
+    const WP = [[0, 0], [0, R[0]], [0, R[2]], [-R[1] * Math.sin(Math.PI / 3), R[1] * Math.cos(Math.PI / 3)], [R[1] * Math.sin(Math.PI / 3), R[1] * Math.cos(Math.PI / 3)], [-R[2] * Math.SQRT1_2, R[2] * Math.SQRT1_2], [R[2] * Math.SQRT1_2, R[2] * Math.SQRT1_2]];
+    const NM = ['embaixo do aro', `linha do meio a ${R[0]} m`, `linha do meio a ${R[2]} m`, `arco de ${R[1]} m (esq.)`, `arco de ${R[1]} m (dir.)`, `arco de ${R[2]} m (esq.)`, `arco de ${R[2]} m (dir.)`];
+    const base = (MARKS && MARKS.H) ? MARKS : MY_MARKS; let Hc = base.H.slice();
+    if (base.hoop && A.hoop) { const dx = A.hoop.cx / pw - base.hoop.cx, dy = A.hoop.y / ph - base.hoop.y; Hc = [Hc[0] + dx * Hc[6], Hc[1] + dx * Hc[7], Hc[2] + dx * Hc[8], Hc[3] + dy * Hc[6], Hc[4] + dy * Hc[7], Hc[5] + dy * Hc[8], Hc[6], Hc[7], Hc[8]]; } // segue o aro de hoje
+    let hp = WP.map(w => hApply(Hc, w[0], w[1])), sel = -1, auto = '';
+    const box = document.createElement('div'); box.id = 'lmBox';
+    box.innerHTML = `<div class="lmTop"><b id="lqTxt"></b></div><div class="lmView" id="lqView"><canvas id="lqC" style="position:absolute;touch-action:none"></canvas><canvas id="lqL" width="240" height="240" style="position:absolute;right:8px;top:8px;width:120px;height:120px;border:2px solid #ffd23f;border-radius:10px;display:none"></canvas></div><div class="lmBtns"><button id="lqAuto">🪄 Encaixar sozinho</button><button id="lqFull">Marcação completa</button><button id="lqX">Cancelar</button><button class="main" id="lqOk">✓ Está certo</button></div>`;
+    document.body.appendChild(box);
+    try { box.requestFullscreen({ navigationUI: 'hide' }).then(() => screen.orientation.lock('landscape')).catch(() => {}); } catch (e) {}
+    const V = box.querySelector('#lqView'), C = box.querySelector('#lqC'), x = C.getContext('2d'), L = box.querySelector('#lqL'), lx = L.getContext('2d'); C.width = W; C.height = H;
+    const lay = () => { const r = V.getBoundingClientRect(), s = Math.min(r.width / W, r.height / H); C.style.width = W * s + 'px'; C.style.height = H * s + 'px'; C.style.left = (r.width - W * s) / 2 + 'px'; C.style.top = (r.height - H * s) / 2 + 'px'; };
+    const fitH = () => homog(WP.map((w, i) => [w[0], w[1], hp[i][0], hp[i][1]]));
+    const draw = () => {
+      const Hm = fitH(); x.drawImage(fr, 0, 0); const sc = W / 900;
+      if (Hm) { x.strokeStyle = '#ffd23f'; x.lineWidth = 3 * sc; x.setLineDash([10 * sc, 6 * sc]);
+        const line = Pts => { x.beginPath(); let f0 = true; for (const [a, b] of Pts) { const q = hApply(Hm, a, b); if (!isFinite(q[0])) continue; if (f0) { x.moveTo(q[0] * W, q[1] * H); f0 = false; } else x.lineTo(q[0] * W, q[1] * H); } x.stroke(); };
+        for (const rr of R) { const P = []; for (let a = -88; a <= 88; a += 2) { const t = a * Math.PI / 180; P.push([rr * Math.sin(t), rr * Math.cos(t)]); } line(P); }
+        line([[0, 0], [0, 7.5]]); x.strokeStyle = '#fff'; line([[-LM_FTL / 2, LM_FT], [LM_FTL / 2, LM_FT]]); x.setLineDash([]); }
+      hp.forEach((p, i) => { const X = p[0] * W, Y = p[1] * H, on = i === sel; x.strokeStyle = on ? '#ffd23f' : '#3fd0e0'; x.lineWidth = 2.5 * sc;
+        x.beginPath(); x.moveTo(X - 22 * sc, Y); x.lineTo(X - 6 * sc, Y); x.moveTo(X + 6 * sc, Y); x.lineTo(X + 22 * sc, Y); x.moveTo(X, Y - 22 * sc); x.lineTo(X, Y - 6 * sc); x.moveTo(X, Y + 6 * sc); x.lineTo(X, Y + 22 * sc); x.stroke();
+        x.beginPath(); x.arc(X, Y, 14 * sc, 0, 7); x.stroke(); });
+      box.querySelector('#lqTxt').textContent = sel >= 0 ? `Arrastando: ${NM[sel]}. A mira anda devagar para ficar precisa.` : (auto || 'Os traços amarelos devem cair em cima das linhas pintadas. Se algum estiver fora, arraste a mira azul mais perto dele (o dedo pode ficar longe da mira).');
+      if (sel >= 0) { const p = hp[sel], S = 60; L.style.display = 'block'; lx.drawImage(C, p[0] * W - S / 2, p[1] * H - S / 2, S, S, 0, 0, 240, 240); lx.strokeStyle = '#ffd23f'; lx.beginPath(); lx.moveTo(120, 0); lx.lineTo(120, 240); lx.moveTo(0, 120); lx.lineTo(240, 120); lx.stroke(); } else L.style.display = 'none';
+    };
+    const onRs = () => { lay(); draw(); }; addEventListener('resize', onRs); lay(); draw();
+    let last = null;
+    C.addEventListener('pointerdown', e => { e.preventDefault(); const r = C.getBoundingClientRect(), px = (e.clientX - r.left) / r.width, py = (e.clientY - r.top) / r.height;
+      let bi = -1, bd = 1e9; hp.forEach((p, i) => { const d = Math.hypot((p[0] - px) * r.width, (p[1] - py) * r.height); if (d < bd) { bd = d; bi = i; } });
+      if (bd > Math.max(80, r.width * 0.12)) return; sel = bi; last = [e.clientX, e.clientY]; C.setPointerCapture(e.pointerId); auto = ''; draw(); });
+    C.addEventListener('pointermove', e => { if (sel < 0 || !last) return; const r = C.getBoundingClientRect(); hp[sel] = [hp[sel][0] + (e.clientX - last[0]) / r.width * 0.5, hp[sel][1] + (e.clientY - last[1]) / r.height * 0.5]; last = [e.clientX, e.clientY]; draw(); });
+    const up = () => { sel = -1; last = null; draw(); }; C.addEventListener('pointerup', up); C.addEventListener('pointercancel', up);
+    const close = ok => { removeEventListener('resize', onRs); try { screen.orientation.unlock(); if (document.fullscreenElement) document.exitFullscreen(); } catch (e) {} box.remove(); done(ok); };
+    box.querySelector('#lqX').onclick = () => close(false);
+    box.querySelector('#lqFull').onclick = async () => { box.remove(); removeEventListener('resize', onRs); let ok = false; try { ok = await lineMarker(fr); } catch (e) {} done(ok); };
+    box.querySelector('#lqAuto').onclick = () => { auto = 'Procurando as linhas…'; draw(); setTimeout(() => {
+      try { const k = Math.min(1, 960 / W), c2 = document.createElement('canvas'); c2.width = Math.round(W * k); c2.height = Math.round(H * k); const g = c2.getContext('2d'); g.drawImage(fr, 0, 0, c2.width, c2.height);
+        const h = A.hoop ? { cx: A.hoop.cx, y: A.hoop.y, w: A.hoop.w, bot: A.hoop.bot } : null, f = mkRefine(g.getImageData(0, 0, c2.width, c2.height), { ...base, H: fitH() || Hc }, h);
+        if (f && f.H && f.cost <= f.start) { hp = WP.map(w => hApply(f.H, w[0], w[1])); auto = f.ok ? 'Encaixei nas linhas pintadas ✓ Confira e toque em "Está certo".' : 'Encaixei o melhor que deu; confira e arraste o que estiver fora.'; }
+        else auto = 'Não achei as linhas sozinho: arraste as miras.'; } catch (e) { console.error(e); auto = 'Não achei as linhas sozinho: arraste as miras.'; } draw(); }, 30); };
+    box.querySelector('#lqOk').onclick = () => { const Hm = fitH(), Hi = Hm && hInv(Hm); if (!Hm || !Hi) return close(false);
+      const hoop = A.hoop ? { cx: A.hoop.cx / pw, y: A.hoop.y / ph, w: A.hoop.w / pw } : base.hoop, b0 = { ...base }; delete b0._cam; delete b0.base;
+      const M = { ...b0, H: Hm, Hi, X: hApply(Hm, 0, 0), hoop, builtin: true, manual: true, date: new Date().toISOString() }; M.base = { ...M }; MARKS = M;
+      store('arremessos-marcas', JSON.stringify(MARKS)); try { renderMarks(); } catch (e) {} msg('Linhas marcadas ✓ As distâncias vêm delas.'); close(true); };
+    if (MARKS && MARKS.builtin) box.querySelector('#lqAuto').click(); // tenta encaixar sozinho logo ao abrir
+  });
+}
 function lineMarker(file) { // abre a tela de marcação; resolve true quando você confirma
   return new Promise(async done => {
     status('Abrindo a imagem do vídeo para marcar as linhas…', 'warn'); msg('Abrindo a imagem do vídeo para marcar as linhas…');
@@ -3279,7 +3334,7 @@ $('hudFlip').onclick = async e => {
   facing = facing === 'environment' ? 'user' : 'environment'; store('arremessos-cam-lado', facing); paintCam();
   try {
     const ns = await navigator.mediaDevices.getUserMedia({ video: { facingMode: facing, width: { ideal: 960 }, height: { ideal: 540 }, frameRate: { ideal: 30 } }, audio: false });
-    if (stream) stream.getTracks().forEach(t => t.stop()); stream = ns; vid.srcObject = ns; await vid.play().catch(() => {});
+    await recStop(); if (stream) stream.getTracks().forEach(t => t.stop()); stream = ns; vid.srcObject = ns; await vid.play().catch(() => {}); recStart(ns);
   } catch (x) { $('hudL').textContent = 'Não consegui trocar a câmera'; return; }
   A.setProfile(liveProfile()); A.relearn(); A.reset(); liveSaid = []; calStart(); // outra visão da quadra: placar e calibração recomeçam
   $('hudL').textContent = facing === 'user' ? 'Câmera frontal' : 'Câmera traseira'; hudUpdate();
@@ -3287,19 +3342,32 @@ $('hudFlip').onclick = async e => {
 // ---- marcar o aro à mão: imagem congelada, toque na ponta esquerda e na ponta direita do aro
 let mk = null; // { step: 0 perto do aro, 1-2 pontas na lupa }
 function mkMsg(t) { $('hudL').innerHTML = `<span style="color:var(--cyan)">${t}</span>`; }
-function mkZoom() { // lupa: mostra em tamanho grande a região tocada, com a resolução total da câmera
-  const z = $('zoomC'), V = vid, vw = V.videoWidth, vh = V.videoHeight, k = vw / proc.width, side = Math.round(Math.min(vw, vh) * 0.32);
-  const cx = mk.c[0] * k, cy = mk.c[1] * k; mk.z = { sx: Math.max(0, Math.min(vw - side, cx - side / 2)), sy: Math.max(0, Math.min(vh - side, cy - side / 2)), side, k };
-  z.width = z.height = 600; z.hidden = false; mkPaint();
+function mkZoom() { // lupa grande em volta do aro, com a resolução total da câmera
+  const z = $('zoomC'), V = vid, vw = V.videoWidth, vh = V.videoHeight, k = vw / proc.width;
+  const [a, b] = mk.pts, hw = Math.abs(b[0] - a[0]) * k, side = Math.round(Math.max(Math.min(vw, vh) * 0.2, Math.min(Math.min(vw, vh) * 0.5, hw * 3)));
+  const cx = (a[0] + b[0]) / 2 * k, cy = (a[1] + b[1]) / 2 * k; mk.z = { sx: Math.max(0, Math.min(vw - side, cx - side / 2)), sy: Math.max(0, Math.min(vh - side, cy - side / 2)), side, k };
+  z.width = z.height = 720; z.hidden = false; z.style.touchAction = 'none'; mkPaint();
 }
 function mkPaint() {
   const z = $('zoomC'), x = z.getContext('2d'), Z = mk.z, s2 = z.width / Z.side;
-  x.drawImage(vid, Z.sx, Z.sy, Z.side, Z.side, 0, 0, z.width, z.height);
-  x.fillStyle = '#3fd0e0'; x.strokeStyle = '#3fd0e0'; x.lineWidth = 4;
+  x.imageSmoothingQuality = 'high'; x.drawImage(vid, Z.sx, Z.sy, Z.side, Z.side, 0, 0, z.width, z.height);
   const P = mk.pts.map(p => [(p[0] * Z.k - Z.sx) * s2, (p[1] * Z.k - Z.sy) * s2]);
-  for (const p of P) { x.beginPath(); x.arc(p[0], p[1], 9, 0, 7); x.fill(); }
-  if (P.length === 2) { const cx = (P[0][0] + P[1][0]) / 2, cy = (P[0][1] + P[1][1]) / 2, w = Math.abs(P[1][0] - P[0][0]); x.beginPath(); x.ellipse(cx, cy, w / 2, Math.max(4, w * 0.14), 0, 0, 7); x.stroke(); }
+  if (P.length === 2) { const cx = (P[0][0] + P[1][0]) / 2, cy = (P[0][1] + P[1][1]) / 2, w = Math.hypot(P[1][0] - P[0][0], P[1][1] - P[0][1]);
+    x.strokeStyle = 'rgba(63,208,224,.9)'; x.lineWidth = 2; x.beginPath(); x.ellipse(cx, cy, w / 2, Math.max(3, w * 0.13), Math.atan2(P[1][1] - P[0][1], P[1][0] - P[0][0]), 0, 7); x.stroke(); }
+  P.forEach((p, i) => { const on = mk.drag === i; x.strokeStyle = on ? '#ffd23f' : '#3fd0e0'; x.lineWidth = 2;
+    x.beginPath(); x.moveTo(p[0] - 26, p[1]); x.lineTo(p[0] - 6, p[1]); x.moveTo(p[0] + 6, p[1]); x.lineTo(p[0] + 26, p[1]); x.moveTo(p[0], p[1] - 26); x.lineTo(p[0], p[1] - 6); x.moveTo(p[0], p[1] + 6); x.lineTo(p[0], p[1] + 26); x.stroke(); // mira fina: o centro fica livre para ver a ponta do aro
+    x.beginPath(); x.arc(p[0], p[1], 14, 0, 7); x.stroke(); x.fillStyle = on ? '#ffd23f' : '#3fd0e0'; x.font = '700 20px Barlow,sans-serif'; x.fillText(i ? 'D' : 'E', p[0] - 6, p[1] - 30); });
 }
+// arrastar: a bolinha anda a metade do que o dedo anda (precisão), e o dedo pode ficar longe dela
+(() => { const z = $('zoomC'); let last = null;
+  const toZ = e => { const r = z.getBoundingClientRect(); return [(e.clientX - r.left) / r.width * z.width, (e.clientY - r.top) / r.height * z.height, z.width / r.width]; };
+  z.addEventListener('pointerdown', e => { e.stopPropagation(); e.preventDefault(); if (!mk || !mk.z || mk.pts.length < 2) return; const Z = mk.z, s2 = z.width / Z.side, [px, py] = toZ(e);
+    const d = mk.pts.map(p => Math.hypot((p[0] * Z.k - Z.sx) * s2 - px, (p[1] * Z.k - Z.sy) * s2 - py)); mk.drag = d[0] <= d[1] ? 0 : 1; last = [e.clientX, e.clientY]; z.setPointerCapture(e.pointerId); mkPaint(); });
+  z.addEventListener('pointermove', e => { if (!mk || mk.drag == null || !last) return; e.preventDefault(); const Z = mk.z, r = z.getBoundingClientRect(), f = Z.side / r.width / Z.k * 0.5;
+    const p = mk.pts[mk.drag]; p[0] += (e.clientX - last[0]) * f; p[1] += (e.clientY - last[1]) * f; last = [e.clientX, e.clientY]; mkPaint(); });
+  const up = e => { if (!mk) return; last = null; mk.drag = null; mkPaint(); };
+  z.addEventListener('pointerup', up); z.addEventListener('pointercancel', up); z.addEventListener('click', e => e.stopPropagation());
+})();
 function mkStart() {
   if (!live || !proc.width) return;
   mk = { step: 0, pts: [] }; vid.pause(); running = false; $('hud').classList.add('mk'); // congela a imagem e tira o placar da frente do aro
@@ -3307,13 +3375,13 @@ function mkStart() {
   mkMsg('Imagem parada. Toque perto do aro');
 }
 function mkEnd() { mk = null; $('hud').classList.remove('mk'); $('zoomC').hidden = true; $('hudMark').classList.remove('on'); $('hudOk').hidden = true; $('hudRedo').hidden = true; vid.play().catch(() => {}); running = true; loop(); }
-function mkTap(x, y) { if (mk.step === 0) { mk.c = [x, y]; mk.step = 1; mkZoom(); $('hudRedo').hidden = false; mkMsg('Na lupa: toque na ponta ESQUERDA do aro'); } }
-$('zoomC').addEventListener('click', e => {
-  e.stopPropagation(); if (!mk || !mk.z || mk.pts.length >= 2) return;
-  const r = $('zoomC').getBoundingClientRect(), Z = mk.z, fx = (e.clientX - r.left) / r.width, fy = (e.clientY - r.top) / r.height;
-  mk.pts.push([(Z.sx + fx * Z.side) / Z.k, (Z.sy + fy * Z.side) / Z.k]); mkPaint();
-  if (mk.pts.length === 1) mkMsg('Agora toque na ponta DIREITA do aro'); else { mkMsg('O círculo ficou em cima do aro?'); $('hudOk').hidden = false; }
-});
+function mkTap(x, y) { if (mk.step !== 0) return; mk.c = [x, y]; mk.step = 1;
+  let H = null; const A0 = A.hoop;
+  try { const W = proc.width, Hh = proc.height, r = A.hoopFromTap(pctx.getImageData(0, 0, W, Hh).data, W, Hh, Math.round(x), Math.round(y)); if (r && r.found && r.hoop && Math.hypot(r.hoop.cx * W - x, r.hoop.y * Hh - y) < Math.max(18, r.hoop.w * W * 1.2)) H = { x0: r.hoop.x0 * W, x1: r.hoop.x1 * W, y: r.hoop.y * Hh }; } catch (e) {} // aro achado onde você tocou
+  if (!H && A0 && Math.hypot(A0.cx - x, A0.y - y) < A0.w * 0.8) H = { x0: A0.x0 != null ? A0.x0 : A0.cx - A0.w / 2, x1: A0.x1 != null ? A0.x1 : A0.cx + A0.w / 2, y: A0.y }; // tocou no aro já marcado
+  mk.pts = H ? [[H.x0, H.y], [H.x1, H.y]] : [[x - 9, y], [x + 9, y]]; // já começa com o aro achado perto do toque: você só ajusta
+  mkZoom(); $('hudRedo').hidden = false; $('hudOk').hidden = false;
+  mkMsg('Arraste as miras E e D até as pontas do aro (o dedo pode ficar longe da mira). Depois toque em ✓ Confirmar'); }
 function mkConfirm() {
   const [a, b] = mk.pts, pw = proc.width, ph = proc.height, x0 = Math.min(a[0], b[0]), x1 = Math.max(a[0], b[0]), w = Math.max(3, x1 - x0), y = (a[1] + b[1]) / 2;
   setHoop({ cx: (x0 + x1) / 2 / pw, y: y / ph, w: w / pw, x0: x0 / pw, x1: x1 / pw, top: (y - w * 0.12) / ph, bot: (y + w * 0.12) / ph });
@@ -3326,7 +3394,7 @@ $('hudMark').onclick = e => { e.stopPropagation(); if (mk) mkEnd(); else mkStart
 // ao vivo: marcar as linhas do chão à mão em cima da imagem de agora (a contagem pausa enquanto isso)
 $('hudLines').onclick = async e => { e.stopPropagation(); if (!live || !vid.videoWidth || mk) return;
   const c = document.createElement('canvas'); c.width = vid.videoWidth; c.height = vid.videoHeight; c.getContext('2d').drawImage(vid, 0, 0);
-  running = false; try { await lineMarker(c); } catch (err) { console.error(err); }
+  running = false; try { await lineQuick(c); } catch (err) { console.error(err); }
   if (!live) return; running = true; loop(); try { setFeet(); applyGeo(); render(); renderCamSt(); } catch (err) {} try { goFull(); } catch (err) {} };
 $('hudRedo').onclick = e => { e.stopPropagation(); if (mk) { mk.pts = []; mk.step = 0; mk.z = null; $('zoomC').hidden = true; $('hudOk').hidden = true; $('hudRedo').hidden = true; mkMsg('Toque perto do aro'); } };
 $('hudOk').onclick = e => { e.stopPropagation(); if (mk && mk.pts.length === 2) mkConfirm(); };
@@ -3401,14 +3469,38 @@ function calTick() {
   const el = (performance.now() - calib.ms) / 1000;
   $('hudL').innerHTML = arcs.length >= 6 || el > 90 ? '<span style="color:#ffb347">Não consegui achar o aro. Toque em ◎ Marcar aro</span>' : `<span style="color:var(--cyan)">Calibrando: faça 3 arremessos (${Math.min(3, arcs.length)}/3)</span>`;
 }
+// velocidade da análise do vídeo enviado: quadros por segundo [com a bola perto do aro, no resto]
+const VEL_R = { rapida: [20, 5], normal: [30, 10], completa: [30, 30] }, VEL_T = { rapida: 'analisa menos quadros: mais rápida no celular, mas pode errar um ou outro arremesso (você confere depois)', normal: 'equilíbrio entre velocidade e precisão', completa: 'todos os quadros: a mais lenta, para vídeos difíceis' };
+let VEL = store('arremessos-vel') || 'normal'; if (!VEL_R[VEL]) VEL = 'normal';
+const paintVel = () => { for (const b of $('vel').children) b.classList.toggle('on', b.dataset.v === VEL); $('velTxt').textContent = VEL_T[VEL]; };
+for (const b of $('vel').children) b.onclick = () => { VEL = b.dataset.v; store('arremessos-vel', VEL); paintVel(); }; paintVel();
 let GOAL = +(store('arremessos-serie') || 0); $('spk').checked = store('arremessos-falar') !== '0'; // voz ligada, a menos que você desligue
 $('spk').onchange = e => store('arremessos-falar', e.target.checked ? '1' : '0');
+$('recV').checked = store('arremessos-gravar') !== '0'; $('recV').onchange = e => store('arremessos-gravar', e.target.checked ? '1' : '0');
+// ---- gravação do treino ao vivo: no fim, um toque salva na galeria do celular
+let REC = null, recParts = [];
+function recStart(st) {
+  REC = null; if (!$('recV').checked || !st || !('MediaRecorder' in window)) return;
+  const mime = ['video/mp4;codecs=avc1', 'video/mp4', 'video/webm;codecs=vp9', 'video/webm'].find(m => { try { return MediaRecorder.isTypeSupported(m); } catch (e) { return false; } }); if (!mime) return;
+  try { const r = new MediaRecorder(st, { mimeType: mime, videoBitsPerSecond: 2.5e6 }), ch = []; r.ondataavailable = e => { if (e.data && e.data.size) ch.push(e.data); }; r.start(4000); REC = { r, ch, mime, t: new Date() }; } catch (e) { REC = null; }
+}
+function recStop() { return new Promise(res => { const R = REC; REC = null; if (!R) return res(); const fin = () => { if (R.ch.length) recParts.push({ blob: new Blob(R.ch, { type: R.mime.split(';')[0] }), t: R.t, ext: /mp4/.test(R.mime) ? 'mp4' : 'webm' }); res(); };
+  if (R.r.state === 'inactive') return fin(); R.r.onstop = fin; try { R.r.stop(); } catch (e) { fin(); } setTimeout(fin, 4000); }); }
+async function recSave() { // Android: baixa o arquivo (aparece na galeria em Downloads); iPhone: menu "Salvar vídeo"
+  const P = recParts.slice(); if (!P.length) return; const p2 = n => String(n).padStart(2, '0');
+  const files = P.map((p, i) => new File([p.blob], `treino-${p.t.getFullYear()}-${p2(p.t.getMonth() + 1)}-${p2(p.t.getDate())}_${p2(p.t.getHours())}h${p2(p.t.getMinutes())}${P.length > 1 ? '-' + (i + 1) : ''}.${p.ext}`, { type: p.blob.type }));
+  const ios = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  if (ios && navigator.canShare && navigator.canShare({ files })) { try { await navigator.share({ files }); recParts = []; recBar(); return; } catch (e) { if (e && e.name === 'AbortError') return; } }
+  for (const f of files) { const a = document.createElement('a'), u = URL.createObjectURL(f); a.href = u; a.download = f.name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(u), 60000); await sleep(400); }
+  recParts = []; recBar(); msg('Vídeo salvo na pasta Downloads do celular: ele aparece na galeria (álbum Download).');
+}
+function recBar() { const b = $('bRecSave'); if (!b) return; const n = recParts.length, mb = recParts.reduce((t, p) => t + p.blob.size, 0) / 1e6; b.hidden = !n; b.textContent = `💾 Salvar o vídeo do treino na galeria (${Math.round(mb)} MB)`; }
 $('bip').checked = store('arremessos-bipe') !== '0'; $('bip').onchange = e => store('arremessos-bipe', e.target.checked ? '1' : '0');
 let AC = null;
-function beep(made) { // cesta: dois tons subindo; erro: um tom grave
+function beep(made) { // um bipe a cada arremesso; bipe duplo na cesta
   try { AC = AC || new (window.AudioContext || window.webkitAudioContext)(); const t = AC.currentTime;
     const tone = (f, a, d) => { const o = AC.createOscillator(), g = AC.createGain(); o.frequency.value = f; o.type = 'sine'; g.gain.setValueAtTime(0.0001, t + a); g.gain.exponentialRampToValueAtTime(0.35, t + a + 0.02); g.gain.exponentialRampToValueAtTime(0.0001, t + a + d); o.connect(g).connect(AC.destination); o.start(t + a); o.stop(t + a + d + 0.05); };
-    if (made) { tone(880, 0, 0.14); tone(1320, 0.13, 0.2); } else tone(300, 0, 0.35);
+    tone(1000, 0, 0.12); if (made) tone(1000, 0.2, 0.12);
   } catch (e) {}
 }
 const paintGoal = () => { for (const b of $('goal').children) b.classList.toggle('on', +b.dataset.g === GOAL); };
@@ -3422,7 +3514,7 @@ async function liveStart() {
   try { stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: facing, width: { ideal: 960 }, height: { ideal: 540 }, frameRate: { ideal: 30 } }, audio: false }); }
   catch (e) { exitFull(); msg('A câmera não abriu. Abra o app pelo endereço do GitHub no Chrome e permita o uso da câmera.'); return; }
   vid.srcObject = stream; vid.removeAttribute('src'); live = true;
-  await vid.play().catch(() => {});
+  await vid.play().catch(() => {}); recParts = []; recBar(); recStart(stream);
   try { wakeL = await navigator.wakeLock.request('screen'); } catch (e) { wakeL = null; }
   A.setProfile(liveProfile()); prep(); cur.src = 'Ao vivo'; liveSaid = []; liveEnding = false; calStart(); vid.playbackRate = 1;
   setTimeout(() => { try { if (!live || !proc.width) return; const sim = sceneSim(proc); if (sim == null && A.hoop) sceneSave(proc); if (sim != null && sim < 0.5) { forgetCourt(); calStart(); $('hudL').innerHTML = '<span style="color:var(--cyan)">Câmera em lugar novo: procurando o aro. Se demorar, toque em Marcar aro.</span>'; if ($('spk').checked) say('Câmera em lugar novo. Procurando o aro.', true); } } catch (e) { console.error(e); } }, 1800);
@@ -3454,7 +3546,7 @@ async function liveStart() {
       liveSaid.push(sh.t); flash(sh.made); if ($('bip').checked) beep(sh.made);
       if (PROG) { try { setFeet(); applyGeo(); classifyAll(); } catch (e) {} progShot(A.shots.find(x => x.t === sh.t) || sh); continue; }
       const c = S.filter(x => x.made && x.t <= sh.t).length, a = S.filter(x => x.t <= sh.t).length;
-      if ($('spk').checked) say((sh.made ? 'Cesta. ' : 'Errou. ') + c + ' de ' + a + '.', false);
+      if ($('spk').checked && a % 5 === 0) say(`${a} arremessos, ${c} ${c === 1 ? 'acerto' : 'acertos'}.`, false); // a voz atualiza a cada 5 arremessos
     }
     render(); saveCur(); hudUpdate();
     if (!PROG && GOAL && liveSaid.length >= GOAL && !liveEnding) { liveEnding = true; $('hudL').innerHTML = '<span style="color:var(--cyan)">Série completa!</span>'; setTimeout(liveStop, 2500); }
@@ -3469,7 +3561,8 @@ function liveStop() {
   A.flush(end); A.finalize(); camMeasure(); setFeet(); setArcs(); applyGeo();
   if (GOAL && liveEnding) while (A.shots.length > GOAL) A.remove(A.shots.length - 1);
   cur.dur = cur.t0 ? (Date.now() - cur.t0) / 1000 : 0;
-  if (stream) { stream.getTracks().forEach(t => t.stop()); stream = null; }
+  const recP = recStop(); recP.then(() => { recBar(); if (recParts.length) msg('Treino gravado. <button id="rsRec" class="primary" style="min-height:44px;margin-top:6px">💾 Salvar o vídeo na galeria</button>', true); });
+  recP.then(() => { if (stream && !live) { stream.getTracks().forEach(t => t.stop()); stream = null; } });
   try { wakeL && wakeL.release(); } catch (e) {} wakeL = null;
   live = false; vid.srcObject = null; reviewable = false; $('hud').hidden = true; exitFull();
   $('bLive').classList.remove('on'); $('bLive').textContent = '● Ao vivo com a câmera';
@@ -3480,6 +3573,8 @@ function liveStop() {
   setTimeout(() => { try { checkAch(true); } catch (e) {} }, 800);
 }
 $('bLive').onclick = () => { if (live) liveStop(); else liveStart(); };
+$('bRecSave').onclick = () => recSave().catch(e => msg('Não consegui salvar o vídeo: ' + e.message));
+$('msg').addEventListener('click', e => { if (e.target && e.target.id === 'rsRec') recSave().catch(x => msg('Não consegui salvar o vídeo: ' + x.message)); });
 // ---------- perfil do jogador ----------
 const clamp99 = v => Math.max(1, Math.min(99, Math.round(v)));
 const rate = (v, v50, v90) => v == null || !isFinite(v) ? null : clamp99(50 + (v - v50) * 40 / (v90 - v50)); // 50 = bom para treino em casa, 90 = excelente
@@ -4403,9 +4498,9 @@ async function fastAnalyze(file) {
         const vt = (fr.timestamp / 1e6) - cts0 / ts;
         if (running && vt + 0.004 >= nextT) { lastProg = performance.now();
           // ritmo adaptativo: 30 quadros/s quando a bola sobe ou está perto do aro; 15/s no resto (driblar, buscar a bola) — análise bem mais rápida
-          let act = true; if (!window.__fullRate && A.hoop) { const H0 = A.hoop, lim = H0.bot + H0.w * 2; act = false; // bola subindo perto da altura do aro nos últimos 0,8 s
+          let act = true; if (!window.__fullRate && VEL !== 'completa' && A.hoop) { const H0 = A.hoop, lim = H0.bot + H0.w * 2; act = false; // bola subindo perto da altura do aro nos últimos 0,8 s
             for (const q of A.plPts(vt - 0.8, vt + 1)) if (q.b && q.b.y < lim && Math.abs(q.b.x - H0.cx) < H0.w * 9) { act = true; break; } }
-          nextT = vt + (act || !A.hoop ? 1 / 30 : 1 / 10) - 0.004;
+          const VR = VEL_R[VEL] || VEL_R.normal; nextT = vt + (act || !A.hoop ? 1 / VR[0] : 1 / VR[1]) - 0.004;
           const show = (shown++ % 6) === 0;
           analyze(fr, fr.displayWidth, fr.displayHeight, info.rot, vt, false);
           if (lastBall && (!snap || lastBall.y < snap.ball.y)) snap = { img: pctx.getImageData(0, 0, proc.width, proc.height), ball: { ...lastBall }, t: vt };
