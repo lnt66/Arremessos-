@@ -4346,6 +4346,56 @@ const IV_BADGES = [
   ['🌀', 'Contorcionista', '50 bandejas de scoop, reversa ou com a esquerda', st => st.sc / 50], ['⚡', 'Coast to coast', '30 cestas em contra-ataque', st => st.run / 30],
   ['🎯', 'Média distância', '200 pull-ups convertidos de 3,5 a 6,5 m', st => st.pu / 200], ['🔥', 'Cestinha', '40 cestas num só treino', st => st.best / 40],
   ['🧩', 'Repertório completo', 'Fazer as 14 jogadas dele pelo menos 5 vezes cada', st => st.cov / IV.length], ['🏆', 'Desafios', '4 desafios da semana completos', st => st.ch / 4] ];
+// mapa da aba Iverson: os seus arremessos (pontos ou calor) e a comparação com as zonas dele (números reais da carreira).
+// a sua quadra não chega a 7,2 m: 6 m ou mais conta como bola de 3, só nesta aba
+const IV_RING = [[0, 0.9, 'Colado'], [0.9, 3, 'Curta'], [3, 4.9, 'Média'], [4.9, 6, 'Longa de 2'], [6, 7.6, 'De 3']];
+function ivMap() {
+  const el = $('ivCourt'); if (!el) return; const v = store('arremessos-iv-mapa') || 'pts', only = store('arremessos-iv-mapa-so') === '1';
+  for (const b of $('ivMapV').children) b.classList.toggle('on', b.dataset.v === v);
+  let L = hist.flatMap(h => (h.shots || []).map(x => unpack(x))).filter(x => x.geo && x.geo.dist != null);
+  if (only) L = L.filter(x => x.mv && IV.some(m => { try { return m.m(x); } catch (e) { return false; } }));
+  const P = NBAP.find(p => p[21] === 'iversal01'), k = 46 / 7.6, X = m => 50 + m * k, Y = m => 4 + m * k;
+  const pts = L.map(x => ({ c: toCourt(x.geo), d: x.geo.dist, made: x.made }));
+  const ring = (r1, r2) => { r2 = Math.max(r2, 0.05); const a = `M${X(-r2)},${Y(0)} A${r2 * k},${r2 * k} 0 0 0 ${X(r2)},${Y(0)}`; return r1 > 0 ? a + ` L${X(r1)},${Y(0)} A${r1 * k},${r1 * k} 0 0 1 ${X(-r1)},${Y(0)} Z` : a + ' Z'; };
+  const zi = d => d < 0.9 ? 0 : d < 3 ? 1 : d < 4.9 ? 2 : d < 6 ? 3 : 4;
+  const mine = [0, 1, 2, 3, 4].map(i => { const q = pts.filter(p => zi(p.d) === i); return { n: q.length, c: q.filter(p => p.made).length }; }), N = pts.length || 1;
+  const his = [0, 1, 2, 3, 4].map(i => ({ s: P[6 + i], a: P[11 + i] })), pv = x => Math.round(x * 100) + '%';
+  let g = `<rect width="100" height="56" fill="#2a1f15" rx="3"/>`, txt = '';
+  const lbl = (i, t1, t2) => { if (i < 2) return ''; // perto da cesta as faixas são finas: os números ficam na tabela de baixo
+    const r = (IV_RING[i][0] + Math.min(IV_RING[i][1], 7.3)) / 2, y = Y(r) + (i === 0 ? 2.5 : 0); return `<text x="50" y="${y - 0.6}" text-anchor="middle" fill="#fff" font-size="2.9" font-weight="700" font-family="Barlow,sans-serif" style="paint-order:stroke" stroke="#000" stroke-width=".5">${t1}</text>${t2 ? `<text x="50" y="${y + 2.6}" text-anchor="middle" fill="#fff" font-size="2.4" font-family="Barlow,sans-serif" style="paint-order:stroke" stroke="#000" stroke-width=".45">${t2}</text>` : ''}`; };
+  if (v === 'ele' || v === 'qtd' || v === 'ac') {
+    const mxS = Math.max(...his.map(h => h.s));
+    for (let i = 4; i >= 0; i--) { const [r1, r2] = IV_RING[i]; let fill, op;
+      if (v === 'ele') { const f = his[i].s / mxS; fill = f > 0.66 ? '#ff3b1f' : f > 0.4 ? '#ff9f1c' : '#ffd23f'; op = 0.25 + 0.6 * f; }
+      else if (v === 'qtd') { const d = mine[i].n / N - his[i].s; fill = Math.abs(d) < 0.05 ? '#9aa0a6' : d > 0 ? '#3fd0e0' : '#c8102e'; op = 0.25 + Math.min(0.6, Math.abs(d) * 2.5); }
+      else { const my = mine[i].n >= 5 ? mine[i].c / mine[i].n : null, d = my == null ? 0 : my - his[i].a; fill = my == null ? '#555' : Math.abs(d) < 0.04 ? '#9aa0a6' : d > 0 ? '#3fcf6e' : '#ff5a5a'; op = my == null ? 0.2 : 0.3 + Math.min(0.55, Math.abs(d) * 2.5); }
+      g += `<path d="${ring(r1, r2)}" fill="${fill}" opacity="${op.toFixed(2)}" stroke="#000" stroke-width=".25"/>`; }
+  }
+  // linhas da quadra por cima
+  g += `<g fill="none" stroke="#111" stroke-width=".8" opacity=".9">${(MARKS && MARKS.rad || [2, 4, 6]).map(r => `<circle cx="50" cy="${Y(0)}" r="${r * k}"/>`).join('')}</g>`;
+  g += `<line x1="50" y1="${Y(0)}" x2="50" y2="56" stroke="#f26b1d" stroke-width=".6" opacity=".8"/><line x1="${X(-LM_FTL / 2)}" y1="${Y(LM_FT)}" x2="${X(LM_FTL / 2)}" y2="${Y(LM_FT)}" stroke="#fff" stroke-width="1.4" stroke-linecap="round"/>`;
+  g += `<path d="${ring(6, 6.02)}" fill="none" stroke="#c8102e" stroke-width=".7" stroke-dasharray="1.6 1"/><text x="${X(-7.4)}" y="${Y(0) + 3}" fill="#ff8a98" font-size="2.6" font-family="Barlow,sans-serif">linha de 3 (6 m)</text>`;
+  for (const r of [2, 4]) g += `<text x="51" y="${Y(r) + 3}" fill="#c9b49a" font-size="2.6" font-family="Barlow,sans-serif">${r} m</text>`;
+  g += `<line x1="${X(-0.9)}" y1="${Y(-0.35)}" x2="${X(0.9)}" y2="${Y(-0.35)}" stroke="#ddd" stroke-width="1"/><circle cx="50" cy="${Y(0)}" r="${0.225 * k + 0.4}" fill="none" stroke="#f26b1d" stroke-width=".8"/>`;
+  if (v === 'calor' && pts.length) {
+    const st = 0.25, sg = 0.45, x0 = -7.6, y0 = -0.4, nx = Math.ceil(15.2 / st), ny = Math.ceil(8 / st), D = new Float32Array(nx * ny);
+    for (const p of pts) { const ci = (p.c.x - x0) / st, cj = (p.c.y - y0) / st, r = Math.ceil(2.5 * sg / st);
+      for (let j = Math.max(0, Math.floor(cj - r)); j <= Math.min(ny - 1, Math.ceil(cj + r)); j++) for (let i = Math.max(0, Math.floor(ci - r)); i <= Math.min(nx - 1, Math.ceil(ci + r)); i++) { const dx = (i + 0.5 - ci) * st, dy = (j + 0.5 - cj) * st; D[j * nx + i] += Math.exp(-(dx * dx + dy * dy) / (2 * sg * sg)); } }
+    let mxD = 0; for (const q of D) mxD = Math.max(mxD, q);
+    const col = f => f < 0.33 ? `rgb(${Math.round(60 + 500 * f)},${Math.round(90 + 300 * f)},255)` : f < 0.66 ? `rgb(255,${Math.round(230 - 200 * (f - 0.33))},${Math.round(80 - 200 * (f - 0.33))})` : `rgb(255,${Math.round(165 - 400 * (f - 0.66))},30)`;
+    for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) { const f = D[j * nx + i] / (mxD || 1); if (f < 0.06) continue; g += `<rect x="${X(x0 + i * st)}" y="${Y(y0 + j * st)}" width="${st * k + 0.05}" height="${st * k + 0.05}" fill="${col(f)}" opacity="${(0.25 + 0.6 * f).toFixed(2)}"/>`; }
+  }
+  if (v === 'pts') for (const p of pts) { const x = Math.max(2, Math.min(98, X(p.c.x))), y = Math.max(2, Math.min(54, Y(p.c.y)));
+    g += p.made ? `<circle cx="${x}" cy="${y}" r="1.3" fill="#4cd57a" opacity=".9"/>` : `<g stroke="#ff5a5a" stroke-width=".6" opacity=".9"><line x1="${x - 1.1}" y1="${y - 1.1}" x2="${x + 1.1}" y2="${y + 1.1}"/><line x1="${x - 1.1}" y1="${y + 1.1}" x2="${x + 1.1}" y2="${y - 1.1}"/></g>`; }
+  if (v === 'ele') { for (let i = 0; i < 5; i++) g += lbl(i, pv(his[i].s), 'acerta ' + pv(his[i].a)); txt = 'Onde o Iverson arremessava na carreira (quanto mais quente, mais arremessos daquela distância) e quanto acertava. As distâncias da NBA foram trazidas para a sua quadra: a linha de 3 é a de 6 m.'; }
+  else if (v === 'qtd') { for (let i = 0; i < 5; i++) g += lbl(i, `você ${pv(mine[i].n / N)} · ele ${pv(his[i].s)}`); txt = 'Azul: você arremessa mais daquela distância que ele. Vermelho: arremessa menos. Cinza: parecido. Para jogar como ele, deixe tudo cinza.'; }
+  else if (v === 'ac') { for (let i = 0; i < 5; i++) g += lbl(i, mine[i].n >= 5 ? `você ${pv(mine[i].c / mine[i].n)} · ele ${pv(his[i].a)}` : `ele ${pv(his[i].a)}`, mine[i].n >= 5 ? `${mine[i].n} arremessos seus` : 'faltam arremessos seus'); txt = 'Verde: você acerta mais que ele naquela distância. Vermelho: acerta menos. Cinza: igual. Precisa de pelo menos 5 arremessos seus na faixa.'; }
+  else if (v === 'calor') txt = `Onde você mais arremessa (${pts.length} arremessos${only ? ' das jogadas dele' : ''}). Compare com "Calor dele".`;
+  else txt = `${pts.length} arremessos${only ? ' das jogadas dele' : ''}: ● cesta, ✕ erro.`;
+  el.innerHTML = g;
+  const tb = `<div class="scroll" style="margin-top:6px"><table class="wk rt"><thead><tr><th>Distância</th><th>Você</th><th>Iverson</th></tr></thead><tbody>${IV_RING.map(([a, b, n], i) => `<tr><td>${n} <small>(${i === 4 ? '6 m ou mais' : String(a).replace('.', ',') + '–' + String(b).replace('.', ',') + ' m'})</small></td><td>${pv(mine[i].n / N)} <small>dos arremessos · acerta ${mine[i].n ? pv(mine[i].c / mine[i].n) : '–'}</small></td><td>${pv(his[i].s)} <small>· acerta ${pv(his[i].a)}</small></td></tr>`).join('')}</tbody></table></div>`;
+  $('ivMapTxt').innerHTML = (pts.length ? esc(txt) : 'Ainda não há arremessos com distância' + (only ? ' nas jogadas dele.' : '.')) + tb;
+}
 let IV_CLIPS = [];
 function renderIverson() {
   const L = ivShots(), R = ivEval(L), idx = ivIndex(R), mi = x => { try { return x.made; } catch (e) { return 0; } };
@@ -4378,6 +4428,10 @@ function renderIverson() {
     <p class="note" style="margin-top:0">${IV_FACTS.join(' · ')}.</p>
     <div class="ivm"><b class="t">🔥 Desafio da semana: ${esc(C.m.n)}</b><small>${C.goalA} tentativas e ${C.goalP}% de acerto até domingo. ${C.done ? '<b style="color:#7be0a4">✓ Completo!</b>' : `Você: ${C.a} tentativas · ${C.p}%`}</small>${bar(Math.min(1, C.a / C.goalA))}<div class="lk"><button data-iv="${C.m.k}">Treinar agora</button></div></div>
     <h3>Evolução do seu índice</h3>${evo.length >= 2 ? `<div class="evo">${evo.map(e => `<div title="${e.v}%"><span>${e.v}%</span><i style="height:${Math.max(2, e.v)}%"></i></div>`).join('')}</div><small class="note">Semana a semana, com tudo o que você fez até ela.</small>` : '<p class="note">Aparece a partir da segunda semana com treinos.</p>'}
+    <h3>Mapa de arremessos: você × Iverson</h3>
+    <div class="chips" id="ivMapV" style="flex-wrap:wrap"><button data-v="pts">● Pontos</button><button data-v="calor">🔥 Seu calor</button><button data-v="ele">🏀 Calor dele</button><button data-v="qtd">⚖️ Onde arremessa</button><button data-v="ac">🎯 Acerto × ele</button></div>
+    <label class="row" style="margin:4px 0"><input type="checkbox" id="ivMapOnly"> Só os arremessos das jogadas dele</label>
+    <svg id="ivCourt" viewBox="0 0 100 56" style="width:100%;display:block;border-radius:12px"></svg><small class="note" id="ivMapTxt"></small>
     <h3>Você × Iverson em números</h3>${stat}
     <h3>Seus melhores lances</h3><div id="ivClips"><p class="note">Carregando…</p></div>
     <h3>Conquistas Iverson</h3><div class="ivck" style="display:grid;gap:6px">${B.map(b => `<div style="display:grid;grid-template-columns:34px 1fr;gap:8px;align-items:center;opacity:${b.p >= 1 ? 1 : 0.75}"><span style="font-size:26px">${b.p >= 1 ? b.ic : '🔒'}</span><div><b>${esc(b.n)}</b> <small>${esc(b.d)}</small>${bar(b.p, b.p >= 1 ? '#2e9e5b' : '')}</div></div>`).join('')}</div>
@@ -4389,6 +4443,9 @@ function renderIverson() {
       <small>${M.length ? `Você fez <b>${M.length}</b> · acertou <b>${rate}%</b> · parecido com ele <b>${sim}%</b>` : 'Você ainda não fez esta jogada num vídeo.'} · 🏋️ ${esc(m.dr)}</small>
       <div class="lk"><a href="${ytUrl(m.q[0])}" target="_blank" rel="noopener">▶ Como fazer</a><a href="${ytUrl(m.q[1])}" target="_blank" rel="noopener">▶ Análise da jogada</a><a href="${ytUrl(m.q[2])}" target="_blank" rel="noopener">▶ Ele fazendo</a><a href="${ytUrl(m.pt)}" target="_blank" rel="noopener">▶ Em português</a><button data-iv="${m.k}">Treinar ao vivo</button></div></div>`).join('')}`;
   for (const b of $('ivBox').querySelectorAll('button[data-iv]')) b.onclick = () => { const m = IV.find(x => x.k === b.dataset.iv), p = mvProg({ k: 'iv-' + m.k, n: 'Iverson: ' + m.n, how: m.how, dr: m.dr, d: m.d, need: m.need }); for (const x of p.st) x.iv = m.k; progStart(p); };
+  try { ivMap(); } catch (e) { console.error(e); }
+  for (const b of $('ivMapV').children) b.onclick = () => { store('arremessos-iv-mapa', b.dataset.v); ivMap(); };
+  $('ivMapOnly').checked = store('arremessos-iv-mapa-so') === '1'; $('ivMapOnly').onchange = e => { store('arremessos-iv-mapa-so', e.target.checked ? '1' : '0'); ivMap(); };
   ivClipsShow().catch(e => { console.error(e); $('ivClips').innerHTML = '<p class="note">Não consegui abrir os lances guardados.</p>'; });
 }
 // ---------- seus melhores lances das jogadas do Iverson: trechos curtos (3 s, 10 quadros/s) guardados no aparelho ----------
