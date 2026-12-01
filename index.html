@@ -1668,7 +1668,7 @@ function showFix() {
 function showMv(s) {
   const el = $('fxMv'); if (!s || s.manual) { el.innerHTML = ''; return; }
   const mv = s.mv || { ty: null, fl: [] }, rest = mvTxt({ ...mv, ty: null });
-  const pl = playOf(mv), ED = ['pound', 'cross', 'dcross', 'btl', 'btb', 'ins', 'hes', 'sham', 'snatch', 'esc', 'spin', 'rip', 'jab', 'pf', 'pgo', 'dream', 'piv', 'hop', 's12', 'dbl', 'dside', 'fade', 'oneh', 'one', 'lean', 'euro', 'rev', 'fraca', 'scoop', 'froll', 'quina', 'rot'];
+  const pl = playOf(mv), ED = ['pound', 'cross', 'dcross', 'btl', 'btb', 'ins', 'hes', 'sham', 'snatch', 'esc', 'spin', 'rip', 'jab', 'pf', 'pgo', 'dream', 'piv', 'hop', 's12', 'dbl', 'dside', 'fade', 'oneh', 'one', 'lean', 'euro', 'rev', 'fraca', 'scoop', 'froll', 'clutch', 'quina', 'rot'];
   el.innerHTML = `Tipo: <select id="fxTy" aria-label="Tipo de arremesso"><option value="">${mv.pose ? '–' : 'não sei (sem o corpo)'}</option>${Object.entries(MVT).map(([k, v]) => `<option value="${k}" ${mv.ty === k ? 'selected' : ''}>${v}</option>`).join('')}</select>${mv.u || mv.uf ? ' <span class="fx">corrigido</span>' : ''}${pl ? `<div style="margin-top:6px">🎯 <b>${pl.n || 'Jogada'}</b><br><small>${pl.seq}</small></div>` : (rest ? ' · ' + rest : '')}
     <details style="margin-top:6px"><summary>Corrigir os movimentos</summary><div class="chips" id="fxFl" style="flex-wrap:wrap;margin-top:6px">${ED.map(f => `<button data-f="${f}" class="${(mv.fl || []).includes(f) ? 'on' : ''}">${MVF[f].replace(/ \(.*\)$/, '')}</button>`).join('')}</div></details>`;
   $('fxTy').onchange = e => { s.mv = Object.assign({ fl: [] }, s.mv || {}, { ty: e.target.value || null, u: 1 }); render(); saveCur(); };
@@ -3189,7 +3189,7 @@ function shotGeo(s) {
 }
 // ---------- movimentos: tipo de arremesso, dribles e fintas (bola + esqueleto) ----------
 const MVT = { parado: 'Parado (set shot)', jumper: 'Jumper', catchshoot: 'Catch and shoot (recebe e arremessa)', pullup: 'Pull-up jumper (depois do drible)', onelegjumper: 'One leg jumper (sai de um pé)', stepback: 'Step back', sidestepback: 'Side step back (diagonal)', upunder: 'Up and under (finta e passa)', fadeaway: 'Fadeaway', oneleg: 'Fadeaway de uma perna', turnaround: 'Turnaround', sidestep: 'Side step', bandeja: 'Bandeja', floater: 'Floater', gancho: 'Gancho', skyhook: 'Sky hook (gancho com o braço esticado)' };
-const MVF = { pull: 'depois do drible', sem: 'sem drible', cross: 'crossover', hid: 'troca de mão escondida (provável entre as pernas ou por trás)', hes: 'hesitação', pf: 'pump fake', jab: 'jab step', spin: 'giro', euro: 'euro step', rev: 'bandeja reversa', fade: 'caindo para trás', run: 'correndo (runner)', hop: 'jump stop (para nos dois pés)', s12: 'passada 1-2 (stride stop)', one: 'sai de um pé só', two: 'sai dos dois pés', lean: 'inclinado para o lado (leaner)', btl: 'entre as pernas', btb: 'por trás das costas', dbl: 'step back duplo', oneh: 'uma mão só (a outra longe da bola)', quina: 'da quina (canto)', rot: 'rotina de lance livre', pgo: 'finta e um drible (pump and go)', rip: 'rip through (bola cruza o corpo)', dcross: 'crossover duplo', snatch: 'snatch back (puxa a bola para trás)', sham: 'shammgod', pound: 'dribles parado (pound)', piv: 'pivô', dside: 'side step duplo', dream: 'dream shake', fraca: 'mão fraca', scoop: 'scoop (por baixo)', froll: 'finger roll', ldir: 'entrou pela direita', lesq: 'entrou pela esquerda', esc: 'drible de fuga para trás', ins: 'in and out (finta de crossover)' };
+const MVF = { pull: 'depois do drible', sem: 'sem drible', cross: 'crossover', hid: 'troca de mão escondida (provável entre as pernas ou por trás)', hes: 'hesitação', pf: 'pump fake', jab: 'jab step', spin: 'giro', euro: 'euro step', rev: 'bandeja reversa', fade: 'caindo para trás', run: 'correndo (runner)', hop: 'jump stop (para nos dois pés)', s12: 'passada 1-2 (stride stop)', one: 'sai de um pé só', two: 'sai dos dois pés', lean: 'inclinado para o lado (leaner)', btl: 'entre as pernas', btb: 'por trás das costas', dbl: 'step back duplo', oneh: 'uma mão só (a outra longe da bola)', quina: 'da quina (canto)', rot: 'rotina de lance livre', pgo: 'finta e um drible (pump and go)', rip: 'rip through (bola cruza o corpo)', dcross: 'crossover duplo', snatch: 'snatch back (puxa a bola para trás)', sham: 'shammgod', pound: 'dribles parado (pound)', piv: 'pivô', dside: 'side step duplo', dream: 'dream shake', fraca: 'mão fraca', scoop: 'scoop (por baixo)', froll: 'finger roll', ldir: 'entrou pela direita', clutch: 'troca de mão no ar', lesq: 'entrou pela esquerda', esc: 'drible de fuga para trás', ins: 'in and out (finta de crossover)' };
 function geoK() {
   const F = floorNow(), h = A.hoop; if (!F || !h || !proc.width) return null;
   const ph = proc.height || 270, cd = +$('cam').value || 7; return { f: h.w * cd / 0.45, ph, cd, y0: F.y0 * ph, hc: F.hc };
@@ -3641,7 +3641,7 @@ function recStop() { return new Promise(res => { const R = REC; REC = null; if (
   if (R.r.state === 'inactive') return fin(); R.r.onstop = fin; try { R.r.stop(); } catch (e) { fin(); } setTimeout(fin, 4000); }); }
 async function recSave() { // Android: baixa o arquivo (aparece na galeria em Downloads); iPhone: menu "Salvar vídeo"
   const P = recParts.slice(); if (!P.length) return; const p2 = n => String(n).padStart(2, '0');
-  const files = P.map((p, i) => new File([p.blob], `treino-${p.t.getFullYear()}-${p2(p.t.getMonth() + 1)}-${p2(p.t.getDate())}_${p2(p.t.getHours())}h${p2(p.t.getMinutes())}${P.length > 1 ? '-' + (i + 1) : ''}.${p.ext}`, { type: p.blob.type }));
+  const files = P.map((p, i) => new File([p.blob], `${p.nm || 'treino'}-${p.t.getFullYear()}-${p2(p.t.getMonth() + 1)}-${p2(p.t.getDate())}_${p2(p.t.getHours())}h${p2(p.t.getMinutes())}${P.length > 1 ? '-' + (i + 1) : ''}.${p.ext}`, { type: p.blob.type }));
   const ios = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
   if (ios && navigator.canShare && navigator.canShare({ files })) { try { await navigator.share({ files }); recParts = []; recBar(); return; } catch (e) { if (e && e.name === 'AbortError') return; } }
   for (const f of files) { const a = document.createElement('a'), u = URL.createObjectURL(f); a.href = u; a.download = f.name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(u), 60000); await sleep(400); }
@@ -4252,19 +4252,19 @@ $('mvSearch').oninput = renderMvLib;
 // ---------- aba ALLEN IVERSON: as jogadas marca registrada dele, para você copiar o mais parecido possível ----------
 // cada jogada tem: o que ele fazia, os detalhes que deixam igual (conferidos nos seus arremessos), exercício e vídeos externos
 const IV = [
- { k: 'killer', n: 'Killer crossover', o: 'O crossover mais famoso da história: drible baixo e muito rápido de uma mão para a outra, com o ombro vendendo o lado errado, e explosão para o outro lado.',
+ { k: 'killer', bo: 1, n: 'Killer crossover', o: 'O crossover mais famoso da história: drible baixo e muito rápido de uma mão para a outra, com o ombro vendendo o lado errado, e explosão para o outro lado.',
    how: ['Drible baixo, na altura do joelho', 'Balance o ombro e a cabeça para um lado', 'Troque de mão com força e ataque o outro lado com o primeiro passo largo', 'Termine com pull-up ou bandeja'],
    m: x => x.mv.fl.includes('cross') || x.mv.fl.includes('dcross'), ck: [['Crossover', x => x.mv.fl.includes('cross') || x.mv.fl.includes('dcross')], ['Termina rápido (1-3 dribles)', x => x.mv.nd != null && x.mv.nd <= 3], ['Pull-up ou bandeja', x => ['pullup', 'bandeja', 'floater'].includes(x.mv.ty)], ['Soltura rápida (≤ 0,5 s)', x => x.body && x.body.tp != null && x.body.tp <= 0.5]],
    dr: '5 crossovers + pull-up de cada lado, 5 + bandeja', d: 'm', need: 'pull', q: ['Allen Iverson crossover tutorial', 'Allen Iverson crossover breakdown', 'Allen Iverson best crossovers'], pt: 'crossover do Allen Iverson como fazer' },
- { k: 'hesi', n: 'Hesitação + crossover', o: 'Ele desacelerava e levantava o tronco como se fosse parar ou arremessar, e quando o defensor relaxava vinha o crossover.',
+ { k: 'hesi', bo: 1, n: 'Hesitação + crossover', o: 'Ele desacelerava e levantava o tronco como se fosse parar ou arremessar, e quando o defensor relaxava vinha o crossover.',
    how: ['Venha driblando em velocidade', 'Freie e levante o tronco (olhar no aro)', 'Na hora em que o defensor se endireita, crossover e acelera'],
    m: x => x.mv.fl.includes('hes'), ck: [['Hesitação', x => x.mv.fl.includes('hes')], ['Com crossover', x => x.mv.fl.includes('cross') || x.mv.fl.includes('dcross')], ['Ataca: pull-up ou bandeja', x => ['pullup', 'bandeja', 'floater'].includes(x.mv.ty)]],
    dr: '5 de cada lado', d: 'm', need: 'pull', q: ['Allen Iverson hesitation crossover tutorial', 'Allen Iverson hesitation move breakdown', 'Allen Iverson hesi crossover highlights'], pt: 'hesitação crossover Iverson' },
- { k: 'dcross', n: 'Crossover duplo', o: 'Crossover para um lado e, quando o defensor reagia, outro crossover na hora para o lado de volta.',
+ { k: 'dcross', bo: 1, n: 'Crossover duplo', o: 'Crossover para um lado e, quando o defensor reagia, outro crossover na hora para o lado de volta.',
    how: ['Primeiro crossover curto, para enganar', 'Segundo crossover logo em seguida, mais largo', 'Aceleração para o lado livre'],
    m: x => x.mv.fl.includes('dcross'), ck: [['Crossover duplo', x => x.mv.fl.includes('dcross')], ['Pull-up ou bandeja', x => ['pullup', 'bandeja', 'floater'].includes(x.mv.ty)], ['Soltura rápida (≤ 0,5 s)', x => x.body && x.body.tp != null && x.body.tp <= 0.5]],
    dr: '5 de cada lado', d: 'm', need: 'pull', q: ['Allen Iverson double crossover tutorial', 'double crossover tutorial', 'Allen Iverson double crossover highlights'], pt: 'crossover duplo como fazer' },
- { k: 'btlx', n: 'Entre as pernas + crossover', o: 'Combinação para tirar o defensor do equilíbrio: entre as pernas, crossover e explosão.',
+ { k: 'btlx', bo: 1, n: 'Entre as pernas + crossover', o: 'Combinação para tirar o defensor do equilíbrio: entre as pernas, crossover e explosão.',
    how: ['Drible entre as pernas para trocar de mão', 'Crossover imediato de volta', 'Primeiro passo agressivo'],
    m: x => x.mv.fl.includes('btl') && (x.mv.fl.includes('cross') || x.mv.fl.includes('dcross')), ck: [['Entre as pernas', x => x.mv.fl.includes('btl')], ['Crossover', x => x.mv.fl.includes('cross') || x.mv.fl.includes('dcross')], ['Pull-up ou bandeja', x => ['pullup', 'bandeja', 'floater'].includes(x.mv.ty)]],
    dr: '5 de cada lado', d: 'm', need: 'pull', q: ['between the legs crossover combo tutorial', 'Allen Iverson between the legs crossover', 'Allen Iverson handles breakdown'], pt: 'entre as pernas crossover combo' },
@@ -4291,25 +4291,170 @@ const IV = [
  { k: 'fade', n: 'Fadeaway / leaner', o: 'Quando era marcado de perto, ele inclinava o corpo e caía para o lado ou para trás para ganhar espaço.',
    how: ['Pull-up com o corpo inclinado para trás ou de lado', 'Olhos no aro o tempo todo', 'Solte mais alto que o normal'],
    m: x => x.mv.ty === 'fadeaway' || x.mv.fl.includes('fade') || x.mv.fl.includes('lean'), ck: [['Caindo ou inclinado', x => x.mv.ty === 'fadeaway' || x.mv.fl.includes('fade') || x.mv.fl.includes('lean')], ['Depois de drible', x => (x.mv.nd || 0) >= 1 || x.mv.fl.includes('pull')]],
-   dr: '5 de cada lado a 3–4 m', d: 'm', q: ['Allen Iverson fadeaway', 'leaner jumper tutorial', 'fadeaway jumper tutorial'], pt: 'fadeaway como fazer basquete' }
+   dr: '5 de cada lado a 3–4 m', d: 'm', q: ['Allen Iverson fadeaway', 'leaner jumper tutorial', 'fadeaway jumper tutorial'], pt: 'fadeaway como fazer basquete' },
+ { k: 'jabx', n: 'Jab step + crossover', o: 'Parado com a bola, ele fazia o jab step para o defensor recuar e saía no crossover para o outro lado.', bo: 1,
+   how: ['Jab step forte com o pé livre', 'Leia o defensor recuando', 'Crossover e primeiro passo para o outro lado'],
+   m: x => x.mv.fl.includes('jab') && (x.mv.fl.includes('cross') || x.mv.fl.includes('dcross')), ck: [['Jab step', x => x.mv.fl.includes('jab')], ['Crossover', x => x.mv.fl.includes('cross') || x.mv.fl.includes('dcross')], ['Pull-up ou bandeja', x => ['pullup', 'bandeja', 'floater'].includes(x.mv.ty)]],
+   dr: '5 de cada lado', d: 'm', need: 'pull', q: ['jab step crossover tutorial', 'Allen Iverson jab step crossover', 'Allen Iverson triple threat moves'], pt: 'jab step crossover basquete' },
+ { k: 'trx', n: 'Crossover em transição', o: 'No contra-ataque, em velocidade máxima, um crossover para passar o defensor e finalizar sem diminuir.', bo: 1,
+   how: ['Saia driblando em velocidade', 'Crossover sem frear', 'Bandeja, floater ou pull-up correndo'],
+   m: x => x.mv.fl.includes('run') && (x.mv.fl.includes('cross') || x.mv.fl.includes('dcross')), ck: [['Em velocidade', x => x.mv.fl.includes('run')], ['Crossover', x => x.mv.fl.includes('cross') || x.mv.fl.includes('dcross')], ['Bandeja ou floater', x => x.mv.ty === 'bandeja' || x.mv.ty === 'floater']],
+   dr: '10 saindo do meio da quadra', d: 'b', q: ['crossover in transition drill', 'Allen Iverson fast break crossover', 'Allen Iverson open court highlights'], pt: 'crossover em velocidade treino' },
+ { k: 'sb3', n: 'Step back de longe', o: 'O step back também servia para os arremessos longos: passo para trás e arremesso de fora.',
+   how: ['Ataque com um ou dois dribles', 'Step back grande, terminando atrás da sua marca de 6 m', 'Arremesso equilibrado'],
+   m: x => (x.mv.ty === 'stepback' || x.mv.ty === 'sidestepback') && x.geo && x.geo.dist >= 5.5, ck: [['Step back', x => x.mv.ty === 'stepback' || x.mv.ty === 'sidestepback'], ['De longe (≥ 5,5 m)', x => x.geo && x.geo.dist >= 5.5], ['Equilibrado (sem cair para trás)', x => !x.mv.fl.includes('fade')]],
+   dr: '5 de cada lado a 6 m', d: 'l', q: ['step back three tutorial', 'Allen Iverson step back three', 'Allen Iverson three pointers'], pt: 'step back de três como fazer' },
+ { k: 'clutch', n: 'Bandeja trocando de mão no ar', o: 'Ele subia com a bola numa mão e, no ar, passava para a outra para fugir do toco.',
+   how: ['Suba para a bandeja com a bola protegida', 'No ar, passe a bola para a outra mão', 'Finalize com a mão de fora, longe do defensor'],
+   m: x => x.mv.ty === 'bandeja' && x.mv.fl.includes('clutch'), ck: [['Bandeja', x => x.mv.ty === 'bandeja'], ['Troca de mão no ar', x => x.mv.fl.includes('clutch')], ['Termina com a esquerda', x => x.mv.fl.includes('fraca')]],
+   dr: '5 de cada lado, devagar no começo', d: 'b', q: ['double clutch layup tutorial', 'Allen Iverson hand switch layup', 'Allen Iverson acrobatic finishes'], pt: 'bandeja trocando de mão no ar' }
 ];
+// o que fazer para ficar igual, por detalhe
+const IV_TIP = { 'Crossover': 'faça o crossover baixo e forte antes de atacar', 'Termina rápido (1-3 dribles)': 'depois do crossover ataque logo: no máximo 1 a 3 dribles',
+  'Pull-up ou bandeja': 'termine com pull-up ou bandeja, como ele', 'Soltura rápida (≤ 0,5 s)': 'solte a bola mais rápido: do começo do arremesso até sair da mão em até 0,5 s', 'Soltura rápida (≤ 0,55 s)': 'solte mais rápido depois do step back',
+  'Hesitação': 'freie e levante o tronco antes do crossover, vendendo a parada', 'Com crossover': 'depois da hesitação vem o crossover', 'Ataca: pull-up ou bandeja': 'depois da finta, ataque: pull-up ou bandeja',
+  'Crossover duplo': 'volte com o segundo crossover na hora', 'Entre as pernas': 'comece com o drible entre as pernas', 'Pull-up': 'arremesse logo depois do drible, sem parar para ajeitar',
+  'Média distância (3,5–6,5 m)': 'arremesse de 3,5 a 6,5 m: a média distância era a zona dele', 'Salto bom (≥ 25 cm)': 'suba mais: ele saltava alto para compensar a altura',
+  'Step back': 'o passo para trás tem que ser grande e forte', 'Depois de drible': 'faça depois do drible, não parado', 'Pela lateral ou quina': 'faça pela lateral, perto da linha de fundo, como em 2001',
+  'Floater': 'solte a bola alta antes de chegar embaixo da cesta', 'Uma mão': 'floater é com uma mão só', 'Bandeja': 'finalize perto da cesta', 'Scoop, reversa ou euro': 'varie: scoop por baixo, reversa ou euro step',
+  'Com a mão esquerda': 'use a mão esquerda: ele finalizava com as duas', 'Em velocidade': 'chegue correndo, sem diminuir', 'Bandeja ou floater': 'termine com bandeja ou floater perto da cesta',
+  'Caindo ou inclinado': 'incline o corpo ou caia para trás para ganhar espaço', 'Jab step': 'comece com o jab step: pisada curta e rápida', 'De longe (≥ 5,5 m)': 'termine o step back a 5,5 m ou mais',
+  'Equilibrado (sem cair para trás)': 'caia no mesmo lugar: step back de longe sem fadeaway', 'Troca de mão no ar': 'troque a bola de mão no ar (marque em "Corrigir os movimentos" quando fizer)', 'Termina com a esquerda': 'termine com a mão esquerda' };
 const IV_FACTS = ['1,83 m — a sua altura', 'MVP da NBA em 2001', '4 vezes cestinha da NBA', '11 vezes All-Star', '26,7 pontos por jogo na carreira'];
-function renderIverson() {
-  const L = hist.flatMap(h => (h.shots || []).map(x => ({ ...unpack(x), date: h.date }))).filter(x => x.mv);
-  const res = IV.map(m => { const M = L.filter(x => { try { return m.m(x); } catch (e) { return false; } }); const sc = M.map(x => { const ok = m.ck.map(([, f]) => { try { return !!f(x); } catch (e) { return false; } }); return ok.filter(Boolean).length / ok.length; });
+function ivEval(L) { // para cada jogada: quantas você fez, acerto, semelhança e o detalhe que mais falta
+  return IV.map(m => { const M = L.filter(x => { try { return m.m(x); } catch (e) { return false; } });
+    const okF = (f, x) => { try { return !!f(x); } catch (e) { return false; } };
+    const sc = M.map(x => m.ck.filter(([, f]) => okF(f, x)).length / m.ck.length);
     const sim = sc.length ? Math.round(100 * sc.reduce((a, b) => a + b, 0) / sc.length) : 0, mk = M.filter(x => x.made).length, rate = M.length ? Math.round(100 * mk / M.length) : null;
-    const chk = m.ck.map(([n, f]) => { const k = M.filter(x => { try { return f(x); } catch (e) { return false; } }).length; return { n, ok: M.length && k / M.length >= 0.6 }; });
-    const score = Math.round(sim * Math.min(1, M.length / 10)); return { m, M, sim, rate, chk, score }; });
-  const idx = Math.round(res.reduce((t, r) => t + r.score, 0) / res.length);
-  $('ivBox').innerHTML = `<div class="ivh"><div class="big">${idx}%</div><div><b>Seu índice Iverson</b><div class="ivbar"><i style="width:${idx}%"></i></div><small>Sobe quando você faz as jogadas dele (pelo menos 10 de cada) com os mesmos detalhes. O app reconhece sozinho nos vídeos e ao vivo.</small></div></div>
-    <p class="note" style="margin-top:0">${IV_FACTS.join(' · ')}. Baixo, muito rápido e com o melhor crossover da história: o modelo perfeito para quem tem a sua altura.</p>
-    ${res.map(({ m, M, sim, rate, chk }) => `<div class="ivm"><b class="t">${esc(m.n)}</b><small>${esc(m.o)}</small>
+    const chk = m.ck.map(([n, f]) => { const k = M.filter(x => okF(f, x)).length; return { n, r: M.length ? k / M.length : 0, ok: M.length && k / M.length >= 0.6 }; });
+    const weak = M.length >= 3 ? chk.slice().sort((a, b) => a.r - b.r)[0] : null;
+    return { m, M, sim, rate, chk, weak: weak && weak.r < 0.8 ? weak : null, score: Math.round(sim * Math.min(1, M.length / 10)) }; });
+}
+const ivIndex = R => Math.round(R.reduce((t, r) => t + r.score, 0) / R.length);
+const ivShots = () => hist.flatMap(h => (h.shots || []).map(x => ({ ...unpack(x), date: h.date, sid: h.id }))).filter(x => x.mv);
+const wkKey = d => { const x = new Date(d); x.setHours(12, 0, 0, 0); x.setDate(x.getDate() - ((x.getDay() + 6) % 7)); return x.toISOString().slice(0, 10); };
+function ivChallenge(L) { // desafio da semana: uma jogada dele por semana, girando
+  const now = new Date(), wk = wkKey(now), n = Math.floor(new Date(wk).getTime() / (7 * 864e5)), m = IV[n % IV.length], goalA = 50, goalP = ['bandeja', 'b'].includes(m.d) ? 55 : 40;
+  const W = L.filter(x => wkKey(x.date) === wk).filter(x => { try { return m.m(x); } catch (e) { return false; } }), mk = W.filter(x => x.made).length, p = W.length ? Math.round(100 * mk / W.length) : 0;
+  return { m, a: W.length, p, goalA, goalP, done: W.length >= goalA && p >= goalP };
+}
+const IV_BADGES = [
+  ['🅰️', 'The Answer', 'Índice Iverson de 50%', st => st.idx / 50], ['👑', 'MVP 2001', 'Índice Iverson de 80%', st => st.idx / 80],
+  ['❌', 'Killer Crossover', '100 cestas depois de crossover', st => st.cx / 100], ['🧊', 'Hesitação mortal', '30 cestas com hesitação + crossover', st => st.hz / 30],
+  ['🔙', 'Step back de 2001', '25 cestas de step back pela lateral', st => st.sbl / 25], ['💧', 'Teardrop', '50 floaters convertidos', st => st.fl / 50],
+  ['🌀', 'Contorcionista', '50 bandejas de scoop, reversa ou com a esquerda', st => st.sc / 50], ['⚡', 'Coast to coast', '30 cestas em contra-ataque', st => st.run / 30],
+  ['🎯', 'Média distância', '200 pull-ups convertidos de 3,5 a 6,5 m', st => st.pu / 200], ['🔥', 'Cestinha', '40 cestas num só treino', st => st.best / 40],
+  ['🧩', 'Repertório completo', 'Fazer as 14 jogadas dele pelo menos 5 vezes cada', st => st.cov / IV.length], ['🏆', 'Desafios', '4 desafios da semana completos', st => st.ch / 4] ];
+let IV_CLIPS = [];
+function renderIverson() {
+  const L = ivShots(), R = ivEval(L), idx = ivIndex(R), mi = x => { try { return x.made; } catch (e) { return 0; } };
+  // evolução semana a semana (índice calculado só com as jogadas daquela semana)
+  const wks = [...new Set(L.map(x => wkKey(x.date)))].sort().slice(-10), evo = wks.map(w => ({ w, v: ivIndex(ivEval(L.filter(x => wkKey(x.date) <= w))) }));
+  // conquistas Iverson
+  const all = hist.flatMap(h => (h.shots || []).map(x => ({ ...unpack(x), date: h.date }))), has = (x, f) => x.mv && x.mv.fl.includes(f);
+  let chDone = []; try { chDone = JSON.parse(store('arremessos-iv-desafios') || '[]'); } catch (e) {}
+  const C = ivChallenge(L); if (C.done && !chDone.includes(wkKey(new Date()))) { chDone.push(wkKey(new Date())); store('arremessos-iv-desafios', JSON.stringify(chDone)); }
+  const st = { idx, cx: all.filter(x => x.made && (has(x, 'cross') || has(x, 'dcross'))).length, hz: all.filter(x => x.made && has(x, 'hes') && (has(x, 'cross') || has(x, 'dcross'))).length,
+    sbl: all.filter(x => x.made && x.mv && (x.mv.ty === 'stepback' || x.mv.ty === 'sidestepback') && x.geo && x.geo.cx != null && Math.abs(x.geo.cx) >= 2).length,
+    fl: all.filter(x => x.made && x.mv && x.mv.ty === 'floater').length, sc: all.filter(x => x.made && x.mv && x.mv.ty === 'bandeja' && ['scoop', 'rev', 'fraca', 'euro', 'clutch'].some(f => has(x, f))).length,
+    run: all.filter(x => x.made && has(x, 'run')).length, pu: all.filter(x => x.made && x.mv && (x.mv.ty === 'pullup' || has(x, 'pull')) && x.geo && x.geo.dist >= 3.5 && x.geo.dist <= 6.5).length,
+    best: Math.max(0, ...histDays(hist).map(h => +h.c || 0)), cov: R.filter(r => r.M.length >= 5).length, ch: chDone.length };
+  const B = IV_BADGES.map(([ic, n, d, f]) => ({ ic, n, d, p: Math.max(0, Math.min(1, f(st) || 0)) }));
+  // comparação estatística com os números reais dele (Basketball-Reference)
+  const P = NBAP.find(p => p[21] === 'iversal01'); let stat = '<p class="note">A comparação de números aparece com pelo menos 15 arremessos com distância.</p>';
+  try { const M = myStyle(false); if (M && P) {
+    const all2 = NBAP.map(p => ({ p, s: nbaSim(M, p) })).sort((a, b) => b.s - a.s), pos = all2.findIndex(x => x.p === P) + 1, sim = nbaSim(M, P);
+    const pv = n => n == null ? '–' : Math.round(n * 100) + '%', zs = ['Colado (até 0,9 m)', 'Curta (0,9–3 m)', 'Média (3–4,9 m)', 'Longa de 2 (4,9–7,2 m)', 'De 3 (7,2 m ou mais)'];
+    const rows = zs.map((z, i) => `<tr><td>${z}</td><td>${pv(M.z[i])} <small>(acerta ${M.n[i] ? pv(M.raw[i]) : '–'})</small></td><td>${pv(P[6 + i])} <small>(acerta ${pv(P[11 + i])})</small></td></tr>`).join('');
+    const ov = M.ov, pov = [0, 1, 2, 3, 4].reduce((t, i) => t + P[6 + i] * P[11 + i], 0), big = (() => { let k = -1, d = 0; for (let i = 0; i < 5; i++) { const dd = M.z[i] - P[6 + i]; if (Math.abs(dd) > Math.abs(d)) { d = dd; k = i; } } return k >= 0 ? `Maior diferença: ${zs[k].toLowerCase()} — você ${d > 0 ? 'arremessa mais' : 'arremessa menos'} daí que ele (${pv(M.z[k])} × ${pv(P[6 + k])}).` : ''; })();
+    stat = `<p style="margin:0 0 6px">Semelhança estatística com ele: <b>${sim}%</b> · ele é o seu <b>nº ${pos}</b> mais parecido entre ${NBAP.length} jogadores da NBA.</p>
+      <div class="scroll"><table class="wk rt"><thead><tr><th>De onde arremessa</th><th>Você</th><th>Iverson</th></tr></thead><tbody>${rows}
+      <tr><td>Distância média</td><td>${(M.dist / 3.281).toFixed(1).replace('.', ',')} m</td><td>${(P[5] / 3.281).toFixed(1).replace('.', ',')} m</td></tr>
+      <tr><td>Acerto geral</td><td>${pv(ov)}</td><td>${pv(pov)} <small>(de 2 e 3)</small></td></tr>
+      <tr><td>Lance livre</td><td>${M.ft != null ? pv(M.ft) : '–'}</td><td>${pv(P[16])}</td></tr></tbody></table></div><small>${big} Números dele: médias da carreira 1997–2010 (Basketball-Reference); as zonas usam as distâncias da NBA.</small>`; } } catch (e) { console.error(e); }
+  const bar = (p, c) => `<div class="ivbar"><i style="width:${Math.round(p * 100)}%;${c ? 'background:' + c : ''}"></i></div>`;
+  $('ivBox').innerHTML = `<div class="ivh"><div class="big">${idx}%</div><div><b>Seu índice Iverson</b>${bar(idx / 100)}<small>Sobe quando você faz as jogadas dele (pelo menos 10 de cada) com os mesmos detalhes.</small></div></div>
+    <p class="note" style="margin-top:0">${IV_FACTS.join(' · ')}.</p>
+    <div class="ivm"><b class="t">🔥 Desafio da semana: ${esc(C.m.n)}</b><small>${C.goalA} tentativas e ${C.goalP}% de acerto até domingo. ${C.done ? '<b style="color:#7be0a4">✓ Completo!</b>' : `Você: ${C.a} tentativas · ${C.p}%`}</small>${bar(Math.min(1, C.a / C.goalA))}<div class="lk"><button data-iv="${C.m.k}">Treinar agora</button></div></div>
+    <h3>Evolução do seu índice</h3>${evo.length >= 2 ? `<div class="evo">${evo.map(e => `<div title="${e.v}%"><span>${e.v}%</span><i style="height:${Math.max(2, e.v)}%"></i></div>`).join('')}</div><small class="note">Semana a semana, com tudo o que você fez até ela.</small>` : '<p class="note">Aparece a partir da segunda semana com treinos.</p>'}
+    <h3>Você × Iverson em números</h3>${stat}
+    <h3>Seus melhores lances</h3><div id="ivClips"><p class="note">Carregando…</p></div>
+    <h3>Conquistas Iverson</h3><div class="ivck" style="display:grid;gap:6px">${B.map(b => `<div style="display:grid;grid-template-columns:34px 1fr;gap:8px;align-items:center;opacity:${b.p >= 1 ? 1 : 0.75}"><span style="font-size:26px">${b.p >= 1 ? b.ic : '🔒'}</span><div><b>${esc(b.n)}</b> <small>${esc(b.d)}</small>${bar(b.p, b.p >= 1 ? '#2e9e5b' : '')}</div></div>`).join('')}</div>
+    <h3>As jogadas dele</h3>
+    ${R.map(({ m, M, sim, rate, chk, weak }) => `<div class="ivm"><b class="t">${esc(m.n)}</b><small>${esc(m.o)}</small>
       <ol style="margin:0;padding-left:20px">${m.how.map(h => `<li>${esc(h)}</li>`).join('')}</ol>
       <div><small>Para ficar igual:</small><div class="ivck">${chk.map(c => `<span class="${c.ok ? 'ok' : ''}">${c.ok ? '✓' : '○'} ${esc(c.n)}</span>`).join('')}</div></div>
+      ${weak ? `<div style="background:#2a0f14;border-radius:8px;padding:6px 8px"><small>👉 <b>O que falta:</b> ${esc(IV_TIP[weak.n] || weak.n)} <i>(você faz em ${Math.round(weak.r * 100)}% das vezes)</i></small></div>` : ''}
       <small>${M.length ? `Você fez <b>${M.length}</b> · acertou <b>${rate}%</b> · parecido com ele <b>${sim}%</b>` : 'Você ainda não fez esta jogada num vídeo.'} · 🏋️ ${esc(m.dr)}</small>
       <div class="lk"><a href="${ytUrl(m.q[0])}" target="_blank" rel="noopener">▶ Como fazer</a><a href="${ytUrl(m.q[1])}" target="_blank" rel="noopener">▶ Análise da jogada</a><a href="${ytUrl(m.q[2])}" target="_blank" rel="noopener">▶ Ele fazendo</a><a href="${ytUrl(m.pt)}" target="_blank" rel="noopener">▶ Em português</a><button data-iv="${m.k}">Treinar ao vivo</button></div></div>`).join('')}`;
-  for (const b of $('ivBox').querySelectorAll('button[data-iv]')) b.onclick = () => { const m = IV.find(x => x.k === b.dataset.iv); progStart(mvProg({ k: 'iv-' + m.k, n: 'Iverson: ' + m.n, how: m.how, dr: m.dr, d: m.d, need: m.need })); };
+  for (const b of $('ivBox').querySelectorAll('button[data-iv]')) b.onclick = () => { const m = IV.find(x => x.k === b.dataset.iv), p = mvProg({ k: 'iv-' + m.k, n: 'Iverson: ' + m.n, how: m.how, dr: m.dr, d: m.d, need: m.need }); for (const x of p.st) x.iv = m.k; progStart(p); };
+  ivClipsShow().catch(e => { console.error(e); $('ivClips').innerHTML = '<p class="note">Não consegui abrir os lances guardados.</p>'; });
 }
+// ---------- seus melhores lances das jogadas do Iverson: trechos curtos (3 s, 10 quadros/s) guardados no aparelho ----------
+let CLIPDB = null;
+function clipDb() { return CLIPDB || (CLIPDB = new Promise(res => { try { const r = indexedDB.open('arremessos-lances', 1); r.onupgradeneeded = () => r.result.createObjectStore('c', { keyPath: 'id' }); r.onsuccess = () => res(r.result); r.onerror = () => res(null); } catch (e) { res(null); } })); }
+async function clipAll() { const db = await clipDb(); if (!db) return []; return new Promise(res => { const q = db.transaction('c').objectStore('c').getAll(); q.onsuccess = () => res(q.result || []); q.onerror = () => res([]); }); }
+async function clipPut(o) { const db = await clipDb(); if (!db) return; return new Promise(res => { const t = db.transaction('c', 'readwrite'); t.objectStore('c').put(o); t.oncomplete = res; t.onerror = res; }); }
+async function clipDel(id) { const db = await clipDb(); if (!db) return; return new Promise(res => { const t = db.transaction('c', 'readwrite'); t.objectStore('c').delete(id); t.oncomplete = res; t.onerror = res; }); }
+let clipBusy = false;
+async function ivClipsRun() { // depois da análise: guarda os lances das jogadas dele (prefere cestas e os mais parecidos)
+  if (clipBusy || !fileURL || !cur || !A.shots.length) return; clipBusy = true;
+  try {
+    const sid = cur.id, have = new Set((await clipAll()).map(c => c.id)), cand = [];
+    for (const sh of A.shots) { if (!sh.mv || sh.t < 1) continue; const x = { ...sh, mv: sh.mv };
+      for (const m of IV) { let ok = false; try { ok = m.m(x); } catch (e) {} if (!ok) continue;
+        const sc = m.ck.filter(([, f]) => { try { return f(x); } catch (e) { return false; } }).length / m.ck.length; cand.push({ sh, m, sc: sc + (sh.made ? 1 : 0) }); } }
+    cand.sort((a, b) => b.sc - a.sc); const per = {}, pick = [];
+    for (const c of cand) { if ((per[c.m.k] || 0) >= 2 || pick.some(p => p.sh === c.sh)) continue; per[c.m.k] = (per[c.m.k] || 0) + 1; pick.push(c); if (pick.length >= 10) break; }
+    const todo = pick.filter(c => !have.has(sid + '@' + c.sh.t.toFixed(2))); if (!todo.length) return;
+    const v = document.createElement('video'); v.muted = true; v.playsInline = true; v.preload = 'auto'; v.src = fileURL;
+    await new Promise(r => { v.onloadeddata = r; v.onerror = r; setTimeout(r, 8000); }); if (!v.videoWidth) return;
+    const W = 360, H = Math.round(W * v.videoHeight / v.videoWidth), cv = document.createElement('canvas'); cv.width = W; cv.height = H; const cx = cv.getContext('2d');
+    const seek = t => new Promise(r => { const d = () => { v.removeEventListener('seeked', d); r(); }; v.addEventListener('seeked', d); v.currentTime = t; setTimeout(d, 1500); });
+    $('bodyNote').hidden = false;
+    for (let n = 0; n < todo.length; n++) { const { sh, m } = todo[n]; $('bodyNote').textContent = `Guardando seus melhores lances (${n + 1} de ${todo.length})…`;
+      const fr = []; for (let t = sh.t - 2.2; t <= sh.t + 1.0001; t += 0.1) { if (t < 0) continue; await seek(t); cx.drawImage(v, 0, 0, W, H); fr.push(await new Promise(r => cv.toBlob(r, 'image/jpeg', 0.62))); }
+      await clipPut({ id: sid + '@' + sh.t.toFixed(2), sid, t: sh.t, k: m.k, made: !!sh.made, date: cur.date || new Date().toISOString(), fps: 10, w: W, h: H, fr: fr.filter(Boolean) }); }
+    // guarda no máximo 120 lances: saem os mais antigos que não são cestas
+    const allC = await clipAll(); if (allC.length > 120) { const del = allC.sort((a, b) => (a.made - b.made) || (a.date < b.date ? -1 : 1)).slice(0, allC.length - 120); for (const c of del) await clipDel(c.id); }
+    $('bodyNote').textContent = '🎬 Seus melhores lances das jogadas do Iverson foram guardados (aba Iverson).'; setTimeout(() => { $('bodyNote').hidden = true; }, 8000);
+    if (document.body.dataset.t === 'iverson') ivClipsShow();
+  } catch (e) { console.error(e); } finally { clipBusy = false; }
+}
+async function ivClipsShow() {
+  const el = $('ivClips'); if (!el) return; const C = (await clipAll()).sort((a, b) => (b.made - a.made) || (a.date < b.date ? 1 : -1)); IV_CLIPS = C;
+  if (!C.length) { el.innerHTML = '<p class="note">Depois de analisar um vídeo, o app guarda aqui os seus melhores lances de cada jogada dele (3 segundos cada), para você assistir e comparar.</p>'; return; }
+  const by = {}; for (const c of C) (by[c.k] = by[c.k] || []).push(c);
+  el.innerHTML = `<div class="lk" style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:6px"><button id="clAll" class="primary" style="min-height:44px">▶ Assistir todos (${C.length})</button><button id="clSave" style="min-height:44px">💾 Salvar vídeo dos melhores na galeria</button></div>
+    <canvas id="clCv" style="width:100%;border-radius:10px;background:#000;display:none"></canvas>
+    ${IV.filter(m => by[m.k]).map(m => `<div style="margin:6px 0"><small><b>${esc(m.n)}</b></small><div style="display:flex;gap:6px;overflow-x:auto;padding:4px 0">${by[m.k].slice(0, 6).map(c => `<button data-cl="${esc(c.id)}" style="flex:0 0 auto;padding:0;border:2px solid ${c.made ? '#2e9e5b' : '#6b1f2a'};border-radius:8px;background:#000;position:relative"><img data-th="${esc(c.id)}" style="width:110px;display:block;border-radius:6px"><span style="position:absolute;left:4px;bottom:2px;font-size:11px;text-shadow:0 0 3px #000">${c.made ? '✓' : '✗'} ${esc(new Date(c.date).toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' }))}</span></button>`).join('')}</div></div>`).join('')}`;
+  for (const im of el.querySelectorAll('img[data-th]')) { const c = C.find(x => x.id === im.dataset.th); const f = c && c.fr[Math.min(c.fr.length - 1, 20)]; if (f) { const u = URL.createObjectURL(f); im.src = u; im.onload = () => URL.revokeObjectURL(u); } }
+  for (const b of el.querySelectorAll('button[data-cl]')) b.onclick = () => clipPlay([C.find(x => x.id === b.dataset.cl)]);
+  $('clAll').onclick = () => clipPlay(C); $('clSave').onclick = () => clipExport(C).catch(e => msg('Não consegui montar o vídeo: ' + e.message));
+}
+let clipTok = 0;
+async function clipDraw(cv, cx, c, img, label) { cx.drawImage(img, 0, 0, cv.width, cv.height); cx.fillStyle = 'rgba(0,0,0,.55)'; cx.fillRect(0, cv.height - 30, cv.width, 30); cx.fillStyle = '#fff'; cx.font = '700 16px Barlow,sans-serif'; cx.fillText(label, 8, cv.height - 10); }
+async function clipFrames(c) { const out = []; for (const b of c.fr) { try { out.push(await createImageBitmap(b)); } catch (e) {} } return out; }
+async function clipPlay(L, cvIn) {
+  const tk = ++clipTok, cv = cvIn || $('clCv'); if (!cv) return; cv.style.display = 'block'; const c0 = L[0]; cv.width = c0.w; cv.height = c0.h; const cx = cv.getContext('2d'); cv.scrollIntoView({ block: 'center', behavior: 'smooth' });
+  for (const c of L) { const F = await clipFrames(c), m = IV.find(x => x.k === c.k), lab = `${m ? m.n.split(' (')[0] : ''} · ${c.made ? 'cesta ✓' : 'erro'} · ${new Date(c.date).toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' })}`;
+    for (let rep = 0; rep < (L.length === 1 ? 2 : 1); rep++) for (let i = 0; i < F.length; i++) { if (tk !== clipTok) return; await clipDraw(cv, cx, c, F[i], lab); await sleep(i >= F.length - 14 && i <= F.length - 6 ? 200 : 100); } // câmera lenta perto da soltura
+    F.forEach(b => b.close && b.close()); }
+}
+async function clipExport(L) { // monta um vídeo com os melhores lances e salva na galeria
+  if (!('MediaRecorder' in window)) throw new Error('este navegador não grava vídeo');
+  const B = L.filter(c => c.made).slice(0, 20); if (!B.length) throw new Error('ainda não há cestas guardadas');
+  const sb0 = $('clSave'); if (sb0) { sb0.textContent = '⏳ Montando o vídeo (' + B.length + ' lances)…'; sb0.onclick = null; }
+  const cv = document.createElement('canvas'); cv.width = 640; cv.height = Math.round(640 * B[0].h / B[0].w); const cx = cv.getContext('2d');
+  const mime = ['video/mp4;codecs=avc1', 'video/mp4', 'video/webm;codecs=vp9', 'video/webm'].find(m => { try { return MediaRecorder.isTypeSupported(m); } catch (e) { return false; } });
+  const st = cv.captureStream(30), r = new MediaRecorder(st, { mimeType: mime, videoBitsPerSecond: 3e6 }), ch = []; r.ondataavailable = e => e.data.size && ch.push(e.data); r.start(1000);
+  cx.fillStyle = '#c8102e'; cx.fillRect(0, 0, cv.width, cv.height); cx.fillStyle = '#fff'; cx.font = '800 42px "Barlow Condensed",sans-serif'; cx.fillText('MEUS LANCES ESTILO IVERSON', 24, cv.height / 2); await sleep(1500);
+  for (const c of B) { const F = await clipFrames(c), m = IV.find(x => x.k === c.k), lab = `${m ? m.n.split(' (')[0] : ''} · ${new Date(c.date).toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' })}`; for (const f of F) { await clipDraw(cv, cx, c, f, lab); await sleep(100); } F.forEach(b => b.close && b.close()); }
+  await new Promise(res => { r.onstop = res; r.stop(); });
+  const p2 = n => String(n).padStart(2, '0'), d = new Date(); recParts = [{ blob: new Blob(ch, { type: mime.split(';')[0] }), t: d, ext: /mp4/.test(mime) ? 'mp4' : 'webm', nm: 'lances-iverson' }];
+  const sb = $('clSave'); if (sb) { sb.textContent = '✅ Vídeo pronto: toque para salvar na galeria'; sb.classList.add('primary'); sb.onclick = () => recSave().catch(e => msg('Não consegui salvar o vídeo: ' + e.message)); }
+}
+window.__iv = { run: () => ivClipsRun() };
 let PROG = null;
 const pgSay = (t, now) => { if ($('pgVoice').checked) say(t, now); };
 const stName = st => (st.sd == null ? '' : SIDE_UI[st.sd] + ', ') + (st.d ? DIST[st.d][2] : 'qualquer lugar');
@@ -4353,10 +4498,14 @@ function progShot(sh) {
   if ($('pgPos').checked && w && P.p.mode !== 'time') { const dOk = !st.d || (st.d === 'll' ? isFT(sh) : (w.d >= DIST[st.d][0] - 0.4 && w.d <= DIST[st.d][1] + 0.4)), sOk = st.sd == null || w.side === st.sd; ok = dOk && sOk; }
   if (!ok) { R.out++; P.out++; pgSay(`Fora do lugar: você estava ${w.side != null ? SIDE_AT[w.side] : ''}, a ${w.d.toFixed(1).replace('.', ',')} metros.${st.sd != null && w.side !== st.sd ? ' Vá ' + SIDE_TO[st.sd] + '.' : ''}${st.d && (w.d < DIST[st.d][0] || w.d > DIST[st.d][1]) ? (w.d < DIST[st.d][0] ? ' Mais longe da cesta.' : ' Mais perto da cesta.') : ''}`, false); progHud(); return; }
   if (st.need && $('pgPos').checked && sh.mv && (sh.mv.fl || []).some(f => f === 'pull' || f === 'sem') && !sh.mv.fl.includes(st.need)) { R.out++; P.out++; pgSay(st.need === 'pull' ? 'Não contou: faltou o drible antes.' : 'Não contou: este é sem drible.', false); progHud(); return; }
+  let ivN = null; if (st.iv && sh.mv) { const m = IV.find(x => x.k === st.iv); // jogada do Iverson: só conta se o app reconhecer a jogada
+    if (m && (sh.mv.pose || m.bo)) { let ok = false; try { ok = m.m(sh); } catch (e) {}
+      if (!ok && $('pgPos').checked) { R.out++; P.out++; const miss = m.ck.find(([, f]) => { try { return !f(sh); } catch (e) { return true; } }); pgSay('Não contou: faltou ' + (miss ? miss[0].replace(/ \(.*\)$/, '').toLowerCase() : 'a jogada') + '.', false); progHud(); return; }
+      if (ok) ivN = m.n.split(' (')[0]; } }
   R.a++; R.c += sh.made ? 1 : 0; P.a++; P.c += sh.made ? 1 : 0;
   if (P.p.mode === 'time') { pgSay(sh.made ? String(P.c) : '', false); progHud(); return; }
   const next = P.p.mode === 'make' ? (sh.made || R.a >= st.n) : R.a >= st.n;
-  if (!next) { pgSay(P.p.mode === 'make' ? 'Errou. De novo.' : `${sh.made ? 'Cesta' : 'Errou'}. ${R.c} de ${R.a}.`, false); progHud(); return; }
+  if (!next) { pgSay(P.p.mode === 'make' ? 'Errou. De novo.' : `${ivN ? ivN + '! ' : ''}${sh.made ? 'Cesta' : 'Errou'}. ${R.c} de ${R.a}.`, false); progHud(); return; }
   if (P.i + 1 < P.p.st.length) {
     P.i++; const ns = P.p.st[P.i];
     pgSay(`${P.p.mode === 'make' ? (sh.made ? 'Cesta!' : 'Passou.') : `Posição concluída: ${R.c} de ${R.a}.`} Próxima: ${stName(ns)}.${ns.cue ? ' ' + ns.cue : ''}`, false);
@@ -4658,7 +4807,7 @@ async function bgBody(file, info, cfg) {
   try { nb = await bodyPass(file, info, cfg, tok, (s, d) => { if (tok !== bodyTok) return; note(`Analisando os movimentos em segundo plano: ${d} de ${total}…`); if (d % 8 === 0) { try { applyGeo(); classifyAll(); render(); } catch (e) {} } }); } catch (e) { console.error(e); }
   if (tok !== bodyTok) return;
   for (const fn of [setFeet, learnFloor, applyGeo, classifyAll, renderFloor, render, saveCur]) { try { fn(); } catch (e) { console.error(e); } }
-  keepAwake(false);
+  keepAwake(false); setTimeout(() => ivClipsRun(), 2500);
   if (nb <= 0) { const el = $('bodyNote'); el.hidden = false; el.innerHTML = (nb < 0 ? 'Não consegui carregar o reconhecimento do corpo (precisa de internet).' : 'Não consegui ver o seu corpo direito neste vídeo (grave com você inteiro na imagem).') + ' O placar está certo. <button id="bodyRetry" style="min-height:36px;margin-left:6px">Tentar de novo</button>'; $('bodyRetry').onclick = () => { if (BODY_ARGS) bgBody(...BODY_ARGS); }; return; }
   note(nb < 0 ? 'Não consegui carregar o reconhecimento do corpo (precisa de internet). O placar está certo; os movimentos ficaram só pela bola.' : nb === 0 ? 'Não consegui ver o seu corpo direito neste vídeo: grave com você inteiro na imagem. O placar está certo.' : `Movimentos prontos (${nb} arremessos, em ${Math.round((performance.now() - t0) / 1000)} s).`);
   setTimeout(() => { if (tok === bodyTok) note(''); }, 10000);
@@ -4895,7 +5044,7 @@ async function fastAnalyze(file) {
   if (failed) msg(skipped > 0.5 ? `Um trecho de ${Math.round(skipped)} s do vídeo estava com defeito e foi pulado; o resto foi analisado até o fim.` : 'Parte do vídeo não pôde ser lida; os arremessos até ali foram contados.');
   for (const fn of [render, saveCur, () => { if (!stopped) commitLearning(); }, showDoubt, showDiag]) { try { fn(); } catch (e) { console.error(e); } }
   try { if (A.hoop && A.shots.length && !/class="bad"/.test($('diag').innerHTML)) { previewShot(0); status('Vídeo analisado: ' + (A.shots.length + (cur.prev || []).length) + ' arremessos' + ((cur.prev || []).length ? ` (${cur.prev.length} do trecho anterior)` : '') + '. Confira cada um logo abaixo do vídeo', 'on'); } } catch (e) {}
-  $('narrBar').hidden = true; keepAwake(false); if (!stopped) setTimeout(() => autoBackup(), 4000);
+  $('narrBar').hidden = true; keepAwake(false); if (!stopped) setTimeout(() => autoBackup(), 4000); if (!stopped && store('arremessos-corpo') === '0') setTimeout(() => ivClipsRun(), 3000);
   if (!stopped) setTimeout(() => { try { checkAch(true); } catch (e) {} }, 800);
   if (!stopped && $('corpoOn').checked && A.shots.length) bgBody(file, info, cfg);
   return true;
