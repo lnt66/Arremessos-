@@ -1909,7 +1909,7 @@ async function histInit() { // junta o que estiver guardado (IndexedDB, versão 
   if (!a.ok) { IDB.ok = false; fixHandsOnce(); return; }
   const fromDb = a.v || [], old = Array.isArray(b.v) ? b.v : [], ls = lsLoad(), byId = {};
   for (const h of fromDb.concat(old, ls, hist)) if (h && h.id) byId[h.id] = h;
-  hist = Object.values(byId).sort((x, y) => x.date < y.date ? -1 : 1); localHist = hist.slice();
+  hist = Object.values(byId).sort((x, y) => x.date < y.date ? -1 : 1); saneHist(); localHist = hist.slice();
   IDB.saved = new Map(fromDb.map(h => [h.id, byId[h.id] === h ? h : null]));
   await idbFlush();
   if (IDB.ok && IDB.saved.size === hist.length) { if (old.length) await idbReq('kv', 'readwrite', st => st.delete('historico')); try { localStorage.removeItem(LS); } catch (e) {} }
@@ -1945,6 +1945,23 @@ function delSess(id) {
   renderHist(); court();
 }
 let per = 0, openDet = null, mapMode = 'cur', mapView = store('arremessos-mapa-vista') || 'pts';
+// ---------- valores fisicamente impossíveis são anulados (não entram em recordes, médias, conquistas nem mapa) ----------
+function plaus() { const H = MYH(); return { rMin: 1.2, rMax: Math.min(3.6, H * 1.33 + 0.95), jMax: 95, dMax: 11 }; } // soltura: no máximo o alcance em pé + o maior salto possível
+function saneBody(b) {
+  if (!b || typeof b !== 'object') return b; const L = plaus(), H = MYH(); let o = b; const set = (k, v) => { if (o === b) o = { ...b }; o[k] = v; };
+  const bad = (v, lo, hi) => v != null && !(isFinite(v) && v >= lo && v <= hi);
+  if (bad(b.r, L.rMin, L.rMax)) { set('r', null); set('rr', null); } else if (b.rr != null && bad(b.rr * H, L.rMin, L.rMax)) set('rr', null);
+  if (bad(b.j, 0, L.jMax)) { set('j', null); set('jr', null); } else if (bad(b.jr, 0, L.jMax / 100 / H * 1.2)) set('jr', null);
+  if (bad(b.tp, 0.08, 2.5)) set('tp', null); if (bad(b.e, 40, 185)) set('e', null); if (bad(b.k, 20, 185)) set('k', null); if (bad(b.fd, 0, 3)) set('fd', null);
+  return o;
+}
+function saneShot(x) { // arremesso guardado no histórico (lista compacta)
+  if (!Array.isArray(x)) return x; let o = x; const cp = () => { if (o === x) o = x.slice(); };
+  if (x[1] != null && !(isFinite(x[1]) && x[1] >= 0 && x[1] <= plaus().dMax)) { cp(); o[1] = o[2] = o[3] = null; if (o.length > 12) o[12] = null; }
+  if (x[11]) { const b = saneBody(x[11]); if (b !== x[11]) { cp(); o[11] = b; } }
+  return o;
+}
+function saneHist() { let ch = 0; hist = hist.map(h => { if (!h || !Array.isArray(h.shots)) return h; let d = 0; const S = h.shots.map(x => { const y = saneShot(x); if (y !== x) d++; return y; }); if (!d) return h; ch += d; return { ...h, shots: S }; }); return ch; }
 const unpack = x => ({ made: !!x[0], geo: x[1] == null ? null : Object.assign({ dist: x[1], dx: x[2], dz: x[3] }, x[12] ? { cx: x[12][0], cy: x[12][1] } : {}), t: x[4] || 0, fixed: !!x[5], manual: !!x[6], fv: x[7] || null, p: x[8], rev: !!x[9], doubt: !!x[10], body: x[11] || null, arc: x[13] || null, mv: x[14] ? { ty: x[14][0] || null, fl: x[14][1] ? x[14][1].split(',') : [], nd: x[14][2] < 0 ? null : x[14][2], po: x[14][3] < 0 ? null : x[14][3], u: !!x[14][4], pose: x[14][5], mk: x[14][6] || null } : null });
 const pc = (c, a) => a ? Math.round(100 * c / a) + '%' : '–';
 function zonesHTML(list) {
@@ -2472,7 +2489,7 @@ $('bForget').onclick = () => {
   $('bForget').dataset.arm = ''; $('bForget').textContent = 'Esquecer a quadra (mudei a câmera)';
   profile = JSON.parse(JSON.stringify(MY_COURT)); saveProfile(); A.relearn(); msg('Voltei para a quadra de referência. Se a câmera mudou de lugar, use "Marcar o aro" depois do próximo vídeo.');
 };
-hist = lsLoad(); renderHist(); histInit(); try { renderMarks(); } catch (e) {}
+hist = lsLoad(); saneHist(); renderHist(); histInit(); try { renderMarks(); } catch (e) {}
 (async () => {
   if (!window.claude || !claude.use) { $('hNote').textContent = 'Histórico guardado neste aparelho.'; return; }
   try {
@@ -2497,7 +2514,7 @@ hist = lsLoad(); renderHist(); histInit(); try { renderMarks(); } catch (e) {}
       const curLocal = cur && hist.find(h => h.id === cur.id);
       hist = merged; if (curLocal && !hist.some(h => h.id === curLocal.id)) hist.push(curLocal);
       if (first && snap.metadata.fromCache) for (const h of (IDB.ok ? localHist : lsLoad())) if (!hist.some(c => c.id === h.id)) hist.push(h);
-      lsSave(); renderHist();
+      saneHist(); lsSave(); renderHist();
     }, () => { clearTimeout(timer); $('hNote').textContent = 'Histórico guardado neste aparelho.'; col = null; });
   } catch (e) { $('hNote').textContent = 'Histórico guardado neste aparelho.'; }
 })();
@@ -3112,7 +3129,7 @@ function floorGeo0(ft) {
   const dx = X - Xh, dz = Dh - Z, d = Math.hypot(dx, dz);
   return d < 20 ? { dx, dz, dist: d } : null;
 }
-function applyGeo() { for (const s of A.shots) { const g = shotGeo(s); if (g) s.geo = g; } }
+function applyGeo() { const dm = plaus().dMax; for (const s of A.shots) { const g = shotGeo(s); if (g && g.dist <= dm) s.geo = g; else if (s.geo && !(s.geo.dist <= dm)) s.geo = null; } } // distância impossível para a quadra: anulada
 // lugar do arremesso: pelos pés; se a cabeça (nariz ou topo do corpo) discordar muito, vale a cabeça, que não some no reflexo nem sai da imagem
 function shotGeo(s) {
   const b = s.body || {}, fo = (b.f && b.f[1] < 0.995) ? b.f : (!b.f ? s.foot : null); // pé "fora da imagem" (perna cortada) não vale
@@ -4230,7 +4247,7 @@ function bodyMetrics(F, t0) {
   const hipX = f => (P(f, 23).x + P(f, 24).x) / 2, fd = Wf.length ? Math.abs(hipX(R) - hipX(Wf[di])) / body : null;
   const xs = FIG.map(i => P(R, i).x), ys = FIG.map(i => P(R, i).y), x0 = Math.min(...xs), y0 = Math.min(...ys), sc = Math.max(Math.max(...xs) - x0, Math.max(...ys) - y0) || 1;
   const phh = proc.height || 270;
-  return { tp: tp == null ? null : +tp.toFixed(2), pz: +pz.toFixed(2), fd: fd == null ? null : +fd.toFixed(3), rr: +(relH / HM).toFixed(3), jr: +(lift / hpx).toFixed(3), f: fp[0] != null ? [+(fp[0] / 480).toFixed(4), +(fp[1] / phh).toFixed(4)] : null, nz: nz ? [+(nz[0] / 480).toFixed(4), +(nz[1] / phh).toFixed(4)] : null, tq: tor2 > 5 ? +(tor2 / 480).toFixed(4) : null, sh: 1, ft2: fL[0] != null && fR[0] != null ? [+(fL[0] / 480).toFixed(4), +(fL[1] / phh).toFixed(4), +(fR[0] / 480).toFixed(4), +(fR[1] / phh).toFixed(4)] : null, o: fp[0] != null && hStand ? [+(fp[0] / 480).toFixed(4), +(fp[1] / phh).toFixed(4), +(hStand / phh).toFixed(4)] : null, h, e: e == null ? null : Math.round(e), k: isFinite(k) ? Math.round(k) : null, j: jcm > 95 ? null : Math.round(jcm), r: +relH.toFixed(2), lm: FIG.map(i => [+((P(R, i).x - x0) / sc).toFixed(2), +((P(R, i).y - y0) / sc).toFixed(2)]) };
+  return saneBody({ tp: tp == null ? null : +tp.toFixed(2), pz: +pz.toFixed(2), fd: fd == null ? null : +fd.toFixed(3), rr: +(relH / HM).toFixed(3), jr: +(lift / hpx).toFixed(3), f: fp[0] != null ? [+(fp[0] / 480).toFixed(4), +(fp[1] / phh).toFixed(4)] : null, nz: nz ? [+(nz[0] / 480).toFixed(4), +(nz[1] / phh).toFixed(4)] : null, tq: tor2 > 5 ? +(tor2 / 480).toFixed(4) : null, sh: 1, ft2: fL[0] != null && fR[0] != null ? [+(fL[0] / 480).toFixed(4), +(fL[1] / phh).toFixed(4), +(fR[0] / 480).toFixed(4), +(fR[1] / phh).toFixed(4)] : null, o: fp[0] != null && hStand ? [+(fp[0] / 480).toFixed(4), +(fp[1] / phh).toFixed(4), +(hStand / phh).toFixed(4)] : null, h, e: e == null ? null : Math.round(e), k: isFinite(k) ? Math.round(k) : null, j: jcm > 95 ? null : Math.round(jcm), r: +relH.toFixed(2), lm: FIG.map(i => [+((P(R, i).x - x0) / sc).toFixed(2), +((P(R, i).y - y0) / sc).toFixed(2)]) });
 }
 function showBody(s) {
   const b = s && s.body, box = $('fxBody');
