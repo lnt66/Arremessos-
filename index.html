@@ -4825,30 +4825,50 @@ function renderIverson() {
       <tr><td>Acerto geral</td><td>${pv(ov)}</td><td>${pv(pov)} <small>(de 2 e 3)</small></td></tr>
       <tr><td>Lance livre</td><td>${M.ft != null ? pv(M.ft) : '–'}</td><td>${pv(P[16])}</td></tr></tbody></table></div><small>${big} Números dele: médias da carreira 1997–2010 (Basketball-Reference). Como a sua quadra não chega a 7,2 m, os seus arremessos de 6 m ou mais contam como bola de 3.</small>`; } } catch (e) { console.error(e); }
   const bar = (p, c) => `<div class="ivbar"><i style="width:${Math.round(p * 100)}%;${c ? 'background:' + c : ''}"></i></div>`;
-  $('ivBox').innerHTML = `<div class="ivh"><div class="big">${idx}%</div><div><b>Seu índice Iverson</b>${bar(idx / 100)}<small>Sobe quando você faz as jogadas dele (pelo menos 10 de cada) com os mesmos detalhes.</small></div></div>
-    <p class="note" style="margin-top:0">${IV_FACTS.join(' · ')}.</p>
-    <div class="ivm"><b class="t">🔥 Desafio da semana: ${esc(C.m.n)}</b><small>${C.goalA} tentativas e ${C.goalP}% de acerto até domingo. ${C.done ? '<b style="color:#7be0a4">✓ Completo!</b>' : `Você: ${C.a} tentativas · ${C.p}%`}</small>${bar(Math.min(1, C.a / C.goalA))}<div class="lk"><button data-iv="${C.m.k}">Treinar agora</button></div></div>
-    <div class="ivm"><b class="t">🎮 Jogo do Iverson</b><small>Ao vivo: o app sorteia uma jogada dele por vez (ex.: "hesitação + pull-up"). Cesta vale 2, de 6 m ou mais vale 3. Meta: 30 pontos com o menor número de jogadas.${(() => { try { const b = JSON.parse(store('arremessos-iv-jogo') || 'null'); return b ? ` <b>Seu recorde: ${b.won ? `30 pontos em ${b.pl} jogadas` : `${b.pts} pontos`}.</b>` : ''; } catch (e) { return ''; } })()}</small><div class="lk"><button id="ivGameGo">▶ Jogar agora</button></div></div>
-    ${ivRhythm(L)}
-    ${ivMonth(L)}
-    <h3>Evolução do seu índice</h3>${evo.length >= 2 ? `<div class="evo">${evo.map(e => `<div title="${e.v}%"><span>${e.v}%</span><i style="height:${Math.max(2, e.v)}%"></i></div>`).join('')}</div><small class="note">Semana a semana, com tudo o que você fez até ela.</small>` : '<p class="note">Aparece a partir da segunda semana com treinos.</p>'}
-    <h3>De onde arremessar para ficar como ele</h3>
-    <svg id="ivCourt" viewBox="0 0 100 56" style="width:100%;display:block;border-radius:12px"></svg><div id="ivMapTxt"></div>
-    <h3>Você × Iverson em números</h3>${stat}
-    <h3>Seus melhores lances</h3><div id="ivClips"><p class="note">Carregando…</p></div>
-    <h3>Conquistas Iverson</h3><div class="ivck" style="display:grid;gap:6px">${B.map(b => `<div style="display:grid;grid-template-columns:34px 1fr;gap:8px;align-items:center;opacity:${b.p >= 1 ? 1 : 0.75}"><span style="font-size:26px">${b.p >= 1 ? b.ic : '🔒'}</span><div><b>${esc(b.n)}</b> <small>${esc(b.d)}</small>${bar(b.p, b.p >= 1 ? '#2e9e5b' : '')}</div></div>`).join('')}</div>
-    <h3>As jogadas dele</h3>
-    ${R.map(({ m, M, sim, rate, chk, weak }) => `<div class="ivm"><b class="t">${esc(m.n)}</b><small>${esc(m.o)}</small>
+  // ---- organização: 5 partes (Início, Jogadas, Números, Lances, Conquistas)
+  const sub = store('arremessos-iv-sub') || 'ini', gameRec = (() => { try { const b = JSON.parse(store('arremessos-iv-jogo') || 'null'); return b ? (b.won ? `Recorde: 30 pontos em ${b.pl} jogadas` : `Recorde: ${b.pts} pontos`) : 'Ainda sem recorde'; } catch (e) { return ''; } })();
+  const done = B.filter(b => b.p >= 1).length;
+  // foco: os 3 detalhes que mais te afastam dele (entre as jogadas que você já faz)
+  const foco = R.filter(r => r.weak).map(r => ({ m: r.m, w: r.weak, n: r.M.length })).sort((a, b) => a.w.r - b.w.r || b.n - a.n).filter((f, i, A2) => A2.findIndex(g => (IV_TIP[g.w.n] || g.w.n) === (IV_TIP[f.w.n] || f.w.n)) === i).slice(0, 3); // sem repetir a mesma dica
+  const nunca = R.filter(r => !r.M.length).map(r => r.m);
+  const BIG = 'display:flex;align-items:center;gap:10px;width:100%;min-height:56px;padding:8px 12px;border-radius:12px;border:1px solid var(--line);background:#1a1511;color:inherit;font-weight:800;font-size:16px;text-align:left';
+  const tabs = [['ini', '🏠 Início'], ['jog', '🏀 Jogadas'], ['num', '📊 Números'], ['lan', '🎬 Lances'], ['con', `🏆 ${done}/${B.length}`]];
+  const S = {};
+  S.ini = `<div class="ivh"><div class="big">${idx}%</div><div><b>Seu índice Iverson</b>${bar(idx / 100)}<small>Quanto o seu jogo já se parece com o dele.</small></div></div>
+    <div style="display:grid;gap:8px">
+      <button id="ivGameGo" style="${BIG};background:#c8102e;border-color:#c8102e;color:#fff"><span style="font-size:26px">🎮</span><span>Jogo do Iverson<br><small style="font-weight:600;opacity:.9">30 pontos com as jogadas dele · ${esc(gameRec)}</small></span></button>
+      <button data-iv="${C.m.k}" style="${BIG}"><span style="font-size:26px">🔥</span><span>Desafio da semana: ${esc(C.m.n.split(' (')[0])}<br><small style="font-weight:600;opacity:.85">${C.done ? '✓ Completo!' : `${C.a} de ${C.goalA} tentativas · ${C.p}% (meta ${C.goalP}%)`}</small>${bar(Math.min(1, C.a / C.goalA))}</span></button>
+    </div>
+    <h3>👉 Seu foco agora</h3>${foco.length ? foco.map(f => `<div class="ivm" style="padding:8px 10px"><small><b>${esc(f.m.n.split(' (')[0])}:</b> ${esc(IV_TIP[f.w.n] || f.w.n)} <i>(hoje em ${Math.round(f.w.r * 100)}% das vezes)</i></small><div class="lk"><button data-iv="${f.m.k}">Treinar</button></div></div>`).join('')
+      : `<p class="note">${L.length ? 'Faça pelo menos 3 de cada jogada para o app mostrar o que ajustar.' : 'Analise um treino (vídeo ou ao vivo) para começar.'}</p>`}
+    ${nunca.length ? `<h3>🆕 Ainda não fez</h3><div class="ivck">${nunca.map(m => `<span data-go="${m.k}" style="cursor:pointer">${esc(m.n.split(' (')[0])}</span>`).join('')}</div>` : ''}
+    <p class="note">${IV_FACTS.join(' · ')}.</p>`;
+  S.jog = `<p class="note" style="margin-top:0">Toque numa jogada para ver como fazer, os detalhes para ficar igual, vídeos e treinar.</p>` + R.map(({ m, M, sim, rate, chk, weak }) => `<details class="ivm" data-k="${m.k}" style="padding:0"><summary style="display:flex;align-items:center;gap:8px;padding:10px 12px;cursor:pointer;list-style:none">
+      <span style="flex:1"><b>${esc(m.n.split(' (')[0])}</b><br><small>${M.length ? `${M.length} feitas · ${rate}% de acerto` : 'ainda não fez'}</small></span>
+      <span style="text-align:right"><b style="font-size:20px;color:${sim >= 70 ? '#4cd57a' : sim >= 40 ? '#ffd23f' : '#ff8a98'}">${M.length ? sim + '%' : '–'}</b><br><small>parecido</small></span></summary>
+      <div style="padding:0 12px 12px;display:grid;gap:8px"><small>${esc(m.o)}</small>
       <ol style="margin:0;padding-left:20px">${m.how.map(h => `<li>${esc(h)}</li>`).join('')}</ol>
       <div><small>Para ficar igual:</small><div class="ivck">${chk.map(c => `<span class="${c.ok ? 'ok' : ''}">${c.ok ? '✓' : '○'} ${esc(c.n)}</span>`).join('')}</div></div>
-      ${weak ? `<div style="background:#2a0f14;border-radius:8px;padding:6px 8px"><small>👉 <b>O que falta:</b> ${esc(IV_TIP[weak.n] || weak.n)} <i>(você faz em ${Math.round(weak.r * 100)}% das vezes)</i></small></div>` : ''}
-      <small>${M.length ? `Você fez <b>${M.length}</b> · acertou <b>${rate}%</b> · parecido com ele <b>${sim}%</b>` : 'Você ainda não fez esta jogada num vídeo.'} · 🏋️ ${esc(m.dr)}</small>
-      <div class="lk"><a href="${ytUrl(m.q[0])}" target="_blank" rel="noopener">▶ Como fazer</a><a href="${ytUrl(m.q[1])}" target="_blank" rel="noopener">▶ Análise da jogada</a><a href="${ytUrl(m.q[2])}" target="_blank" rel="noopener">▶ Ele fazendo</a><a href="${ytUrl(m.pt)}" target="_blank" rel="noopener">▶ Em português</a><button data-iv="${m.k}">Treinar ao vivo</button></div></div>`).join('')}`;
-  for (const b of $('ivBox').querySelectorAll('button[data-iv]')) b.onclick = () => { const m = IV.find(x => x.k === b.dataset.iv), p = mvProg({ k: 'iv-' + m.k, n: 'Iverson: ' + m.n, how: m.how, dr: m.dr, d: m.d, need: m.need }); for (const x of p.st) x.iv = m.k; progStart(p); };
+      ${weak ? `<div style="background:#2a0f14;border-radius:8px;padding:6px 8px"><small>👉 ${esc(IV_TIP[weak.n] || weak.n)}</small></div>` : ''}
+      <small>🏋️ ${esc(m.dr)}</small>
+      <button data-iv="${m.k}" style="${BIG};min-height:48px;background:#c8102e;border-color:#c8102e;color:#fff;justify-content:center">▶ Treinar ao vivo</button>
+      <div class="lk"><a href="${ytUrl(m.q[0])}" target="_blank" rel="noopener">Como fazer</a><a href="${ytUrl(m.q[2])}" target="_blank" rel="noopener">Ele fazendo</a><a href="${ytUrl(m.q[1])}" target="_blank" rel="noopener">Análise</a><a href="${ytUrl(m.pt)}" target="_blank" rel="noopener">Em português</a></div></div></details>`).join('');
+  S.num = `${ivMonth(L) || ''}
+    <h3>Evolução do índice</h3>${evo.length >= 2 ? `<div class="evo">${evo.map(e => `<div title="${e.v}%"><span>${e.v}%</span><i style="height:${Math.max(2, e.v)}%"></i></div>`).join('')}</div>` : '<p class="note">Aparece a partir da segunda semana com treinos.</p>'}
+    ${ivRhythm(L)}
+    <h3>De onde arremessar para ficar como ele</h3><svg id="ivCourt" viewBox="0 0 100 56" style="width:100%;display:block;border-radius:12px"></svg><div id="ivMapTxt"></div>
+    <h3>Você × Iverson em números</h3>${stat}`;
+  S.lan = `<div id="ivClips"><p class="note">Carregando…</p></div>`;
+  S.con = `<div style="display:grid;gap:8px">${B.map(b => `<div style="display:grid;grid-template-columns:34px 1fr;gap:8px;align-items:center;opacity:${b.p >= 1 ? 1 : 0.8}"><span style="font-size:26px">${b.p >= 1 ? b.ic : '🔒'}</span><div><b>${esc(b.n)}</b> <small>${esc(b.d)}</small>${bar(b.p, b.p >= 1 ? '#2e9e5b' : '')}</div></div>`).join('')}</div>`;
+  $('ivBox').innerHTML = `<div class="chips" id="ivSub" style="flex-wrap:nowrap;overflow-x:auto;margin-bottom:10px">${tabs.map(([k, n]) => `<button data-s="${k}" class="${k === sub ? 'on' : ''}" style="flex:0 0 auto">${n}</button>`).join('')}</div>${tabs.map(([k]) => `<div data-ivs="${k}" ${k === sub ? '' : 'hidden'}>${S[k]}</div>`).join('')}`;
+  for (const b of $('ivSub').children) b.onclick = () => { store('arremessos-iv-sub', b.dataset.s); for (const x of $('ivSub').children) x.classList.toggle('on', x === b); for (const d of $('ivBox').querySelectorAll('[data-ivs]')) d.hidden = d.dataset.ivs !== b.dataset.s; if (b.dataset.s === 'num') { try { ivMap(); } catch (e) {} } };
+  for (const b of $('ivBox').querySelectorAll('button[data-iv]')) b.onclick = e => { e.preventDefault(); const m = IV.find(x => x.k === b.dataset.iv), p = mvProg({ k: 'iv-' + m.k, n: 'Iverson: ' + m.n, how: m.how, dr: m.dr, d: m.d, need: m.need }); for (const x of p.st) x.iv = m.k; progStart(p); };
+  for (const sp of $('ivBox').querySelectorAll('[data-go]')) sp.onclick = () => { $('ivSub').querySelector('[data-s="jog"]').click(); const d = $('ivBox').querySelector(`details[data-k="${sp.dataset.go}"]`); if (d) { d.open = true; d.scrollIntoView({ block: 'start', behavior: 'smooth' }); } };
   try { ivMap(); } catch (e) { console.error(e); }
   $('ivGameGo').onclick = () => ivGame();
   ivClipsShow().catch(e => { console.error(e); $('ivClips').innerHTML = '<p class="note">Não consegui abrir os lances guardados.</p>'; });
 }
+
 // ---------- seus melhores lances das jogadas do Iverson: trechos curtos (3 s, 10 quadros/s) guardados no aparelho ----------
 let CLIPDB = null;
 function clipDb() { return CLIPDB || (CLIPDB = new Promise(res => { try { const r = indexedDB.open('arremessos-lances', 1); r.onupgradeneeded = () => r.result.createObjectStore('c', { keyPath: 'id' }); r.onsuccess = () => res(r.result); r.onerror = () => res(null); } catch (e) { res(null); } })); }
