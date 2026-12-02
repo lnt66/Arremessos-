@@ -4797,6 +4797,28 @@ function ivGameEnd(P, won) {
   const rec = won && (!best || !best.won || pl < best.pl); if (rec || (!best && pts) || (best && !best.won && pts > best.pts)) store('arremessos-iv-jogo', JSON.stringify({ pts, pl, won: !!won, date: new Date().toISOString() }));
   pgSay(won ? `${pts} pontos! Jogo do Iverson completo em ${pl} jogadas.${rec ? ' Novo recorde!' : ''}` : `Fim do jogo: ${pts} pontos em ${pl} jogadas.`, true); progEnd(false);
 }
+// ---------- desafio Finais de 2001, Jogo 1 (76ers 107 x 101 Lakers, prorrogação): os 48 pontos do Iverson, cesta por cesta ----------
+// cestas de quadra na ordem do jogo (play-by-play do Basketball-Reference): quarto, relógio, distância em pés (0 = no aro), 3 = bola de três
+const AI01 = [[1, '10:01', 0], [1, '4:40', 19], [1, '3:12', 16], [1, '1:44', 19], [1, '1:12', 21], [1, '0:14', 0], [2, '11:50', 20], [2, '3:48', 19], [2, '2:54', 12], [2, '1:31', 0], [2, '0:32', 25, 3],
+  [3, '9:53', 21], [3, '9:11', 0], [3, '7:55', 0], [3, '7:07', 18], [4, '9:41', 27, 3], [5, '1:19', 26, 3], [5, '0:48', 16]];
+// o jogo de 2001 não guarda de que lado foi cada arremesso: como a sua quadra tem pouco espaço à direita, os lados são esquerda e frente
+const AI01_SD = [null, 0, 1, 0, 1, null, 1, 0, 1, null, 1, 0, null, null, 1, 1, 1, 0];
+function ai01Steps() {
+  const Q = q => q === 5 ? 'prorrogação' : q + 'º quarto', st = [], f2 = v => v.toFixed(1).replace('.', ',');
+  AI01.forEach(([q, clk, ft, three], i) => {
+    const rim = !ft, dm = rim ? null : Math.min(6.6, ft * 0.3048 * 6 / 7.24); // a linha de 3 da NBA (7,24 m) vira a sua de 6 m
+    const sd = AI01_SD[i], x = SK(rim ? null : sd, rim ? 'b' : null, 1, '');
+    x.dm = dm; x.pts = three ? 3 : 2; x.q = Q(q) + ' ' + clk;
+    x.gname = rim ? 'bandeja' : `${three ? 'bola de três, ' : ''}${f2(dm)} metros ${SIDE_AT[sd]}`;
+    x.cue = (i === AI01.length - 1 ? 'O step back famoso sobre o Tyronn Lue! ' : i === AI01.length - 2 ? 'Bola de três na prorrogação! ' : '') + `Cesta ${i + 1} de ${AI01.length}, ${x.q}: ${x.gname}.`;
+    st.push(x);
+    if (i === 9) for (let k = 0; k < 7; k++) { const y = SK(null, 'll', 1, ''); y.pts = 1; y.q = Q(2); y.gname = `lance livre ${k + 1} de 7 do 2º quarto`; y.cue = k ? 'Próximo lance livre.' : 'Lances livres do 2º quarto: são 7, ele acertou todos.'; st.push(y); }
+  });
+  for (let k = 0; k < 2; k++) { const y = SK(null, 'll', 1, ''); y.pts = 1; y.q = 'prorrogação'; y.gname = `lance livre ${k + 1} de 2 da prorrogação`; y.cue = k ? 'Último lance livre!' : 'Lances livres da prorrogação.'; st.push(y); }
+  return st;
+}
+function ai01Go() { progStart({ sk: 1, id: 'iv-2001', name: 'Finais de 2001', desc: 'Os 48 pontos do Iverson no Jogo 1, cesta por cesta. Você só passa para a próxima quando acerta.', mode: 'make', fin: 1, goal: 48, st: ai01Steps() }); }
+function ai01Rec() { try { return JSON.parse(store('arremessos-iv-2001') || 'null'); } catch (e) { return null; } }
 let IV_CLIPS = [];
 function renderIverson() {
   const L = ivShots(), R = ivEval(L), idx = ivIndex(R), mi = x => { try { return x.made; } catch (e) { return 0; } };
@@ -4837,6 +4859,7 @@ function renderIverson() {
   S.ini = `<div class="ivh"><div class="big">${idx}%</div><div><b>Seu índice Iverson</b>${bar(idx / 100)}<small>Quanto o seu jogo já se parece com o dele.</small></div></div>
     <div style="display:grid;gap:8px">
       <button id="ivGameGo" style="${BIG};background:#c8102e;border-color:#c8102e;color:#fff"><span style="font-size:26px">🎮</span><span>Jogo do Iverson<br><small style="font-weight:600;opacity:.9">30 pontos com as jogadas dele · ${esc(gameRec)}</small></span></button>
+      <button id="ivFinGo" style="${BIG};background:#1d428a;border-color:#1d428a;color:#fff"><span style="font-size:26px">🏆</span><span>Finais de 2001: os 48 pontos<br><small style="font-weight:600;opacity:.9">As 18 cestas e 9 lances livres dele, na ordem do jogo · ${(() => { const r = ai01Rec(); return r ? `seu recorde: ${r.a} arremessos (ele: 50)` : 'ele precisou de 50 arremessos'; })()}</small></span></button>
       <button data-iv="${C.m.k}" style="${BIG}"><span style="font-size:26px">🔥</span><span>Desafio da semana: ${esc(C.m.n.split(' (')[0])}<br><small style="font-weight:600;opacity:.85">${C.done ? '✓ Completo!' : `${C.a} de ${C.goalA} tentativas · ${C.p}% (meta ${C.goalP}%)`}</small>${bar(Math.min(1, C.a / C.goalA))}</span></button>
     </div>
     <h3>👉 Seu foco agora</h3>${foco.length ? foco.map(f => `<div class="ivm" style="padding:8px 10px"><small><b>${esc(f.m.n.split(' (')[0])}:</b> ${esc(IV_TIP[f.w.n] || f.w.n)} <i>(hoje em ${Math.round(f.w.r * 100)}% das vezes)</i></small><div class="lk"><button data-iv="${f.m.k}">Treinar</button></div></div>`).join('')
@@ -4865,7 +4888,7 @@ function renderIverson() {
   for (const b of $('ivBox').querySelectorAll('button[data-iv]')) b.onclick = e => { e.preventDefault(); const m = IV.find(x => x.k === b.dataset.iv), p = mvProg({ k: 'iv-' + m.k, n: 'Iverson: ' + m.n, how: m.how, dr: m.dr, d: m.d, need: m.need }); for (const x of p.st) x.iv = m.k; progStart(p); };
   for (const sp of $('ivBox').querySelectorAll('[data-go]')) sp.onclick = () => { $('ivSub').querySelector('[data-s="jog"]').click(); const d = $('ivBox').querySelector(`details[data-k="${sp.dataset.go}"]`); if (d) { d.open = true; d.scrollIntoView({ block: 'start', behavior: 'smooth' }); } };
   try { ivMap(); } catch (e) { console.error(e); }
-  $('ivGameGo').onclick = () => ivGame();
+  $('ivGameGo').onclick = () => ivGame(); $('ivFinGo').onclick = () => ai01Go();
   ivClipsShow().catch(e => { console.error(e); $('ivClips').innerHTML = '<p class="note">Não consegui abrir os lances guardados.</p>'; });
 }
 
@@ -4966,7 +4989,7 @@ function progStart(p) {
 function progBegin() { // chamado quando o aro está pronto
   if (!PROG || PROG.started) return; PROG.started = true; PROG.t0 = performance.now(); liveSaid = A.shots.map(x => x.t); // o que veio antes não conta no treino
   const st = PROG.p.st[0];
-  if (PROG.p.game) pgSay(`Jogo do Iverson. Faça ${PROG.p.goal} pontos. Cesta vale 2, de 6 metros vale 3. Primeira jogada: ${st.gname}.`, true); else pgSay(PROG.p.mode === 'time' ? `${PROG.p.name}. Valendo! Você tem ${PROG.p.sec} segundos.` : `${PROG.p.name}. ${st.d === 'b' ? '' : 'Primeira posição: ' + stName(st) + '. '}${st.cue ? st.cue + ' ' : ''}${PROG.p.mode === 'make' ? 'Acerte para avançar.' : st.n + ' arremessos.'}`, true);
+  if (PROG.p.fin) pgSay(`Finais de 2001, Jogo 1. Refaça os 48 pontos do Iverson, cesta por cesta. Só passa acertando. ${st.cue}`, true); else if (PROG.p.game) pgSay(`Jogo do Iverson. Faça ${PROG.p.goal} pontos. Cesta vale 2, de 6 metros vale 3. Primeira jogada: ${st.gname}.`, true); else pgSay(PROG.p.mode === 'time' ? `${PROG.p.name}. Valendo! Você tem ${PROG.p.sec} segundos.` : `${PROG.p.name}. ${st.d === 'b' ? '' : 'Primeira posição: ' + stName(st) + '. '}${st.cue ? st.cue + ' ' : ''}${PROG.p.mode === 'make' ? 'Acerte para avançar.' : st.n + ' arremessos.'}`, true);
   progHud();
 }
 function progWhere(sh) { const g = sh.geo; if (!g) return null; const c = toCourt(g); return { side: sideIdx(c), d: g.dist }; }
@@ -4974,14 +4997,19 @@ function progShot(sh) {
   if (!PROG || !PROG.started || PROG.done) return;
   const P = PROG, st = P.p.st[P.i], R = P.res[P.i], w = progWhere(sh);
   let ok = true;
-  if ($('pgPos').checked && w && P.p.mode !== 'time') { const dOk = !st.d || (st.d === 'll' ? isFT(sh) : (w.d >= DIST[st.d][0] - 0.4 && w.d <= DIST[st.d][1] + 0.4)), sOk = st.sd == null || w.side === st.sd; ok = dOk && sOk; }
-  if (!ok) { R.out++; P.out++; pgSay(`Fora do lugar: você estava ${w.side != null ? SIDE_AT[w.side] : ''}, a ${w.d.toFixed(1).replace('.', ',')} metros.${st.sd != null && w.side !== st.sd ? ' Vá ' + SIDE_TO[st.sd] + '.' : ''}${st.d && (w.d < DIST[st.d][0] || w.d > DIST[st.d][1]) ? (w.d < DIST[st.d][0] ? ' Mais longe da cesta.' : ' Mais perto da cesta.') : ''}`, false); progHud(); return; }
+  if ($('pgPos').checked && w && P.p.mode !== 'time') { const dOk = st.dm != null ? Math.abs(w.d - st.dm) <= 0.8 : !st.d || (st.d === 'll' ? isFT(sh) : (w.d >= DIST[st.d][0] - 0.4 && w.d <= DIST[st.d][1] + 0.4)), sOk = st.sd == null || w.side === st.sd; ok = dOk && sOk; }
+  if (!ok) { R.out++; P.out++; pgSay(`Fora do lugar: você estava ${w.side != null ? SIDE_AT[w.side] : ''}, a ${w.d.toFixed(1).replace('.', ',')} metros.${st.sd != null && w.side !== st.sd ? ' Vá ' + SIDE_TO[st.sd] + '.' : ''}${st.dm != null ? ` O ponto é a ${st.dm.toFixed(1).replace('.', ',')} metros${st.sd != null ? ' ' + SIDE_AT[st.sd] : ''}.` : ''}${st.d && (w.d < DIST[st.d][0] || w.d > DIST[st.d][1]) ? (w.d < DIST[st.d][0] ? ' Mais longe da cesta.' : ' Mais perto da cesta.') : ''}`, false); progHud(); return; }
   if (st.need && $('pgPos').checked && sh.mv && (sh.mv.fl || []).some(f => f === 'pull' || f === 'sem') && !sh.mv.fl.includes(st.need)) { R.out++; P.out++; pgSay(st.need === 'pull' ? 'Não contou: faltou o drible antes.' : 'Não contou: este é sem drible.', false); progHud(); return; }
   let ivN = null; if (st.iv && sh.mv) { const m = IV.find(x => x.k === st.iv); // jogada do Iverson: só conta se o app reconhecer a jogada
     if (m && (sh.mv.pose || m.bo)) { let ok = false; try { ok = m.m(sh); } catch (e) {}
       if (!ok && $('pgPos').checked) { R.out++; P.out++; const miss = m.ck.find(([, f]) => { try { return !f(sh); } catch (e) { return true; } }); pgSay('Não contou: faltou ' + (miss ? miss[0].replace(/ \(.*\)$/, '').toLowerCase() : 'a jogada') + '.', false); progHud(); return; }
       if (ok) ivN = m.n.split(' (')[0]; } }
   R.a++; R.c += sh.made ? 1 : 0; P.a++; P.c += sh.made ? 1 : 0;
+  if (P.p.fin) { if (!sh.made) { pgSay(`Errou. De novo: ${st.gname}.`, false); progHud(); return; }
+    P.pts = (P.pts || 0) + (st.pts || 2);
+    if (P.i + 1 >= P.p.st.length) { const rec = ai01Rec(), best = !rec || P.a < rec.a; store('arremessos-iv-2001', JSON.stringify(best ? { a: P.a, date: new Date().toISOString() } : rec));
+      pgSay(`48 pontos! Você refez o jogo do Iverson em ${P.a} arremessos. Ele precisou de 50.${best ? ' Novo recorde!' : ` Seu recorde é ${rec.a}.`}`, true); progEnd(false); return; }
+    P.i++; const ns = P.p.st[P.i]; pgSay(`Cesta! ${P.pts} de 48. ${ns.cue}`, false); progHud(); return; }
   if (P.p.game) { const d = (sh.geo && sh.geo.dist) || (w && w.d) || 0, g = sh.made ? (d >= 6 ? 3 : 2) : 0; P.pts = (P.pts || 0) + g; P.pl = (P.pl || 0) + 1; // jogo do Iverson
     if (P.pts >= P.p.goal) { ivGameEnd(P, true); return; }
     if (P.i + 1 < P.p.st.length) { P.i++; const ns = P.p.st[P.i]; pgSay(`${sh.made ? (g === 3 ? 'Três pontos!' : 'Cesta!') : 'Errou.'} ${P.pts} pontos. Próxima: ${ns.gname}.`, false); progHud(); return; }
@@ -5008,6 +5036,7 @@ function progHud() {
   if (!P.started) { el.innerHTML = `${esc(P.p.name)}<small>Esperando achar o aro…</small>`; return; }
   if (P.p.mode === 'time') { const left = Math.max(0, Math.ceil(P.p.sec - (performance.now() - P.t0) / 1000)); el.innerHTML = `${esc(P.p.name)}<br><span class="big2">${left} s</span> · ${P.c} cestas<small>${P.a} arremessos</small>`; return; }
   const st = P.p.st[P.i], R = P.res[P.i];
+  if (P.p.fin) { el.innerHTML = `🏆 Finais 2001 · ${esc(st.q || '')}<br><span class="big2">${P.pts || 0} / 48 pontos</span><small>${esc(st.gname)} · ${P.a} arremessos até agora</small>`; return; }
   if (P.p.game) { el.innerHTML = `🎮 Jogo do Iverson<br><span class="big2">${P.pts || 0} / ${P.p.goal} pontos</span><small>Jogada ${(P.pl || 0) + 1}: <b>${esc(st.gname)}</b></small>`; return; }
   el.innerHTML = `Posição ${P.i + 1} de ${P.p.st.length}: ${esc(stName(st))}${st.cue ? '<small>' + esc(st.cue) + '</small>' : ''}<br><span class="big2">${P.p.mode === 'make' ? R.a + ' tentativa' + (R.a === 1 ? '' : 's') : R.a + ' / ' + st.n}</span> · ${R.c} ${R.c === 1 ? 'cesta' : 'cestas'}<small>Total: ${P.c} de ${P.a}${P.out ? ` · ${P.out} fora do lugar` : ''}</small>`;
 }
