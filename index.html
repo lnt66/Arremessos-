@@ -1717,11 +1717,12 @@ function showMv(s) {
   const el = $('fxMv'); if (!s || s.manual) { el.innerHTML = ''; return; }
   const mv = s.mv || { ty: null, fl: [] }, rest = mvTxt({ ...mv, ty: null });
   const pl = playOf(mv), ED = ['pound', 'cross', 'dcross', 'btl', 'btb', 'ins', 'hes', 'sham', 'snatch', 'esc', 'spin', 'rip', 'jab', 'pf', 'pgo', 'dream', 'piv', 'hop', 's12', 'dbl', 'dside', 'fade', 'oneh', 'one', 'lean', 'euro', 'rev', 'fraca', 'scoop', 'froll', 'clutch', 'quina', 'rot'];
-  el.innerHTML = `Tipo: <select id="fxTy" aria-label="Tipo de arremesso"><option value="">${mv.pose ? '–' : 'não sei (sem o corpo)'}</option>${Object.entries(MVT).map(([k, v]) => `<option value="${k}" ${mv.ty === k ? 'selected' : ''}>${v}</option>`).join('')}</select>${mv.u || mv.uf ? ' <span class="fx">corrigido</span>' : ''}${pl ? `<div style="margin-top:6px">🎯 <b>${pl.n || 'Jogada'}</b><br><small>${pl.seq}</small></div>` : (rest ? ' · ' + rest : '')}
+  el.innerHTML = `Tipo: <select id="fxTy" aria-label="Tipo de arremesso"><option value="">${mv.pose ? '–' : 'não sei (sem o corpo)'}</option>${Object.entries(MVT).map(([k, v]) => `<option value="${k}" ${mv.ty === k ? 'selected' : ''}>${v}</option>`).join('')}</select>${mv.u || mv.uf ? ' <span class="fx">corrigido</span>' : mv.cf === 'baixa' || mv.cf === 'novo' ? ' <span class="fx" style="background:#7a5a00">❓ confira</span>' : mv.cf === 'alta' ? ' <span class="fx" style="background:#1f5e38">✓ certeza alta</span>' : ''}${mv.ty && !mv.u ? ' <button id="fxMvOk" style="min-height:34px;margin-left:4px">✓ Está certo</button>' : ''}${pl ? `<div style="margin-top:6px">🎯 <b>${pl.n || 'Jogada'}</b><br><small>${pl.seq}</small></div>` : (rest ? ' · ' + rest : '')}
     <details style="margin-top:6px"><summary>Corrigir os movimentos</summary><div class="chips" id="fxFl" style="flex-wrap:wrap;margin-top:6px">${ED.map(f => `<button data-f="${f}" class="${(mv.fl || []).includes(f) ? 'on' : ''}">${MVF[f].replace(/ \(.*\)$/, '')}</button>`).join('')}</div></details>`;
-  $('fxTy').onchange = e => { s.mv = Object.assign({ fl: [] }, s.mv || {}, { ty: e.target.value || null, u: 1 }); render(); saveCur(); };
+  $('fxTy').onchange = e => { s.mv = Object.assign({ fl: [] }, s.mv || {}, { ty: e.target.value || null, u: 1 }); mvdbAdd(s.mv); render(); saveCur(); }; // corrigiu: o app aprende
+  const okB = $('fxMvOk'); if (okB) okB.onclick = () => { s.mv = Object.assign({}, s.mv, { u: 1, uf: 1 }); mvdbAdd(s.mv); okB.textContent = '✓ Aprendido'; okB.disabled = true; saveCur(); };
   for (const b of $('fxFl').children) b.onclick = () => { const f = b.dataset.f, fl = (s.mv && s.mv.fl || []).slice(), i = fl.indexOf(f); if (i >= 0) fl.splice(i, 1); else fl.push(f);
-    s.mv = Object.assign({ ty: null }, s.mv || {}, { fl, uf: 1 }); if (s.mv.ty === 'jumper' && fl.includes('pull')) s.mv.ty = 'pullup'; render(); saveCur(); setTimeout(() => { const d = $('fxMv').querySelector('details'); if (d) d.open = true; }, 0); };
+    s.mv = Object.assign({ ty: null }, s.mv || {}, { fl, uf: 1 }); if (s.mv.ty === 'jumper' && fl.includes('pull')) s.mv.ty = 'pullup'; clearTimeout(window.__mvT); window.__mvT = setTimeout(() => mvdbAdd(s.mv), 2500); render(); saveCur(); setTimeout(() => { const d = $('fxMv').querySelector('details'); if (d) d.open = true; }, 0); };
 }
 function goShot(i, play) { const S = A.shots; if (!S.length) return; sel = Math.max(0, Math.min(S.length - 1, i)); delArm2 = null; if (analyzing()) { selPin = sel < S.length - 1; render(); return; } render(); if (play) { playClip(S[sel]); status('Arremesso ' + S[sel].n + ': está certo? Toque em Cesta ou Erro', 'on'); } }
 function setRes(made) { // marca e já passa para o próximo
@@ -2003,7 +2004,7 @@ function snapshotCur() {
   const PV = cur.prev || [], pe = PV.length ? Math.max(...PV.map(x => +x[4] || 0)) + 1.2 : -1, S = A.shots.filter(s => s.t > pe); // na emenda, o mesmo arremesso não conta duas vezes
   return { id: cur.id, date: cur.date, src: cur.src, dur: Math.round(cur.dur || (cur.src === 'Ao vivo' && cur.t0 ? (Date.now() - cur.t0) / 1000 : 0)), a: S.length + PV.length, c: S.filter(s => s.made).length + PV.filter(x => x[0]).length, fix: S.filter(s => s.fixed).length, cam: +$('cam').value || 7,
     fname: cur.fname, fsize: cur.fsize, part: cur.part ? 1 : 0, vt: cur.part ? +(anaVt || 0).toFixed(1) : undefined,
-    shots: PV.concat(S.map(s => [s.made ? 1 : 0, s.geo ? +s.geo.dist.toFixed(2) : null, s.geo ? +s.geo.dx.toFixed(2) : null, s.geo ? +s.geo.dz.toFixed(2) : null, +(+s.t || 0).toFixed(1), s.fixed ? 1 : 0, s.manual ? 1 : 0, s.f ? [s.f.cross, s.f.xin, s.f.emerge, s.f.slow, s.f.net, s.f.size, s.f.rebound, s.f.dwell, s.f.vx || 0].map(v => +(+v || 0).toFixed(3)) : null, s.p == null ? null : +s.p.toFixed(3), s.rev ? 1 : 0, s.doubt ? 1 : 0, s.body || null, s.geo && s.geo.cx != null ? [+s.geo.cx.toFixed(2), +s.geo.cy.toFixed(2)] : null, s.arc || null, s.mv ? [s.mv.ty || '', (s.mv.fl || []).join(','), s.mv.nd == null ? -1 : s.mv.nd, s.mv.po == null ? -1 : s.mv.po, s.mv.u ? 1 : 0, s.mv.pose || 0, s.mv.mk || null, s.mv.uf ? 1 : 0, s.mv.xt != null ? s.mv.xt : null] : null])) };
+    shots: PV.concat(S.map(s => [s.made ? 1 : 0, s.geo ? +s.geo.dist.toFixed(2) : null, s.geo ? +s.geo.dx.toFixed(2) : null, s.geo ? +s.geo.dz.toFixed(2) : null, +(+s.t || 0).toFixed(1), s.fixed ? 1 : 0, s.manual ? 1 : 0, s.f ? [s.f.cross, s.f.xin, s.f.emerge, s.f.slow, s.f.net, s.f.size, s.f.rebound, s.f.dwell, s.f.vx || 0].map(v => +(+v || 0).toFixed(3)) : null, s.p == null ? null : +s.p.toFixed(3), s.rev ? 1 : 0, s.doubt ? 1 : 0, s.body || null, s.geo && s.geo.cx != null ? [+s.geo.cx.toFixed(2), +s.geo.cy.toFixed(2)] : null, s.arc || null, s.mv ? [s.mv.ty || '', (s.mv.fl || []).join(','), s.mv.nd == null ? -1 : s.mv.nd, s.mv.po == null ? -1 : s.mv.po, s.mv.u ? 1 : 0, s.mv.pose || 0, s.mv.mk || null, s.mv.uf ? 1 : 0, s.mv.xt != null ? s.mv.xt : null, s.mv.fv || null, s.mv.cf || null] : null])) };
 }
 function saveCur() {
   if (!cur || demo || !A.shots.length) return;
@@ -2037,7 +2038,7 @@ function saneShot(x) { // arremesso guardado no histórico (lista compacta)
   return o;
 }
 function saneHist() { let ch = 0; hist = hist.map(h => { if (!h || !Array.isArray(h.shots)) return h; let d = 0; const S = h.shots.map(x => { const y = saneShot(x); if (y !== x) d++; return y; }); if (!d) return h; ch += d; return { ...h, shots: S }; }); return ch; }
-const unpack = x => ({ made: !!x[0], geo: x[1] == null ? null : Object.assign({ dist: x[1], dx: x[2], dz: x[3] }, x[12] ? { cx: x[12][0], cy: x[12][1] } : {}), t: x[4] || 0, fixed: !!x[5], manual: !!x[6], fv: x[7] || null, p: x[8], rev: !!x[9], doubt: !!x[10], body: x[11] || null, arc: x[13] || null, mv: x[14] ? { ty: x[14][0] || null, fl: x[14][1] ? x[14][1].split(',') : [], nd: x[14][2] < 0 ? null : x[14][2], po: x[14][3] < 0 ? null : x[14][3], u: !!x[14][4], pose: x[14][5], mk: x[14][6] || null, uf: x[14][7] ? 1 : 0, xt: x[14][8] != null ? x[14][8] : null } : null });
+const unpack = x => ({ made: !!x[0], geo: x[1] == null ? null : Object.assign({ dist: x[1], dx: x[2], dz: x[3] }, x[12] ? { cx: x[12][0], cy: x[12][1] } : {}), t: x[4] || 0, fixed: !!x[5], manual: !!x[6], fv: x[7] || null, p: x[8], rev: !!x[9], doubt: !!x[10], body: x[11] || null, arc: x[13] || null, mv: x[14] ? { ty: x[14][0] || null, fl: x[14][1] ? x[14][1].split(',') : [], nd: x[14][2] < 0 ? null : x[14][2], po: x[14][3] < 0 ? null : x[14][3], u: !!x[14][4], pose: x[14][5], mk: x[14][6] || null, uf: x[14][7] ? 1 : 0, xt: x[14][8] != null ? x[14][8] : null, fv: x[14][9] || null, cf: x[14][10] || null } : null });
 const pc = (c, a) => a ? Math.round(100 * c / a) + '%' : '–';
 function zonesHTML(list) {
   const Z = ZN.map(n => ({ n, a: 0, c: 0 }));
@@ -3351,8 +3352,22 @@ function ballMoves(s, K, from) {
   return r;
 }
 // esqueleto: trilha curta de pés, quadril, ombros e punhos em volta do arremesso
+// limpeza do esqueleto antes de medir os movimentos:
+// 1) o modelo às vezes troca esquerda/direita de um quadro para o outro (comum de costas para a câmera): destroca pelo que fica mais perto do quadro anterior;
+// 2) suaviza cada ponto com a mediana de 3 quadros (tira tremidas sem atrasar o movimento)
+const LR_PAIRS = [[11, 12], [13, 14], [15, 16], [23, 24], [25, 26], [27, 28], [29, 30], [31, 32]];
+function poseClean(F) {
+  const G = F.filter(f => f.lm).map(f => ({ t: f.t, lm: f.lm.map(q => ({ ...q })) })); if (G.length < 3) return F;
+  for (let i = 1; i < G.length; i++) { const a = G[i - 1].lm, b = G[i].lm; let keep = 0, swap = 0;
+    for (const [l, r] of [[25, 26], [27, 28], [29, 30], [31, 32]]) { keep += Math.hypot(b[l].x - a[l].x, b[l].y - a[l].y) + Math.hypot(b[r].x - a[r].x, b[r].y - a[r].y); swap += Math.hypot(b[r].x - a[l].x, b[r].y - a[l].y) + Math.hypot(b[l].x - a[r].x, b[l].y - a[r].y); }
+    if (swap < keep * 0.6) for (const [l, r] of [[25, 26], [27, 28], [29, 30], [31, 32]]) { const t = b[l]; b[l] = b[r]; b[r] = t; } } // pernas trocadas neste quadro
+  const out = G.map(f => ({ t: f.t, lm: f.lm.map(q => ({ ...q })) }));
+  for (let i = 1; i < G.length - 1; i++) for (let j = 0; j < 33; j++) { const A = G[i - 1].lm[j], B = G[i].lm[j], C = G[i + 1].lm[j]; if (!A || !B || !C) continue;
+    const md = (x, y, z) => Math.max(Math.min(x, y), Math.min(Math.max(x, y), z)); out[i].lm[j].x = md(A.x, B.x, C.x); out[i].lm[j].y = md(A.y, B.y, C.y); }
+  return out;
+}
 function poseTrk(F) {
-  const out = [];
+  F = poseClean(F); const out = [];
   for (const f of F) {
     if (!f.lm) continue; const P = i => f.lm[i], ok = i => f.lm[i] && f.lm[i].v > 0.3;
     const foot = ids => { const U = ids.filter(ok), V = U.length ? U : [ids[0]]; return [V.reduce((t, i) => t + P(i).x, 0) / V.length, Math.max(...V.map(i => P(i).y))]; };
@@ -3457,6 +3472,29 @@ function dribbleHands(s, T, ts) {
     last = hd; }
   return out.L + out.R ? out : null;
 }
+// ---------- banco de movimentos SEU: cada vez que você corrige (ou confirma) um movimento, o app guarda o "jeito" daquele arremesso.
+// Nos próximos, compara com os seus exemplos (vizinhos mais parecidos) e corrige o palpite — fica cada vez mais certo para o seu corpo e o seu jeito.
+const MVF_K = ['back', 'lat', 'drift', 'jumped', 'tf', 'turn', 'hook', 'leg', 'hop', 's12', 'piv', 'spin', 'lean', 'pf', 'jab', 'dbl', 'dside', 'oneh'];
+function mvFeat(p, b, dist, s) { // números que descrevem o movimento (iguais para o mesmo movimento, diferentes entre movimentos)
+  if (!p && !b) return null; const n = v => v == null || !isFinite(+v) ? 0 : +v, B = v => v ? 1 : 0;
+  const v = [n(p && p.back), n(p && p.lat), n(p && p.drift), B(p && p.jumped), n(p && p.tf) / 2, B(p && p.turn), B(p && p.hook), B(p && p.leg), B(p && p.hop), B(p && p.s12), B(p && p.piv), B(p && p.spin), n(p && p.lean) / 30, B((p && p.pf) || (b && b.pf)), B(p && p.jab), B(p && p.dbl), B(p && p.dside), B(p && p.oneh),
+    Math.min(5, n(b && b.nd)) / 5, Math.min(2, n(b && b.cross)), B(b && b.hes), B(b && b.btl), B(b && b.btb), B(b && b.catch), Math.min(1.5, n(b && b.last)), dist == null ? 0.4 : Math.min(7, dist) / 7, s && s.arc && s.arc.a ? Math.min(3, s.arc.a) / 3 : 0];
+  return v.map(x => +(+x).toFixed(3));
+}
+const MVDB_W = [3, 3, 2, 1, 1, 2, 2, 2, 1, 1, 1, 2, 1, 1.5, 1.5, 1.5, 1.5, 1, 1, 2, 1.5, 1.5, 1.5, 1.5, 1, 1.5, 1]; // o que mais pesa: passos para trás/lado, giro e dribles
+const mvdbLoad = () => { try { return JSON.parse(store('arremessos-mvdb') || '[]'); } catch (e) { return []; } };
+function mvdbAdd(mv) { if (!mv || !mv.fv || !mv.ty) return; const D = mvdbLoad(); D.push({ f: mv.fv, ty: mv.ty, fl: (mv.fl || []).filter(f => f !== 'pull' && f !== 'sem'), at: Date.now() }); while (D.length > 600) D.shift(); store('arremessos-mvdb', JSON.stringify(D)); }
+const mvDist = (a, b) => { let d = 0; for (let i = 0; i < Math.min(a.length, b.length); i++) d += MVDB_W[i] * (a[i] - b[i]) ** 2; return Math.sqrt(d); };
+function mvLearn(mv) { // compara com os seus exemplos e decide (com o grau de certeza)
+  const D = mvdbLoad(); mv.cf = null; if (!mv.fv || D.length < 6) return mv;
+  const N = D.map(e => ({ e, d: mvDist(mv.fv, e.f) })).sort((a, b) => a.d - b.d).slice(0, 7), near = N.filter(x => x.d < 0.8); if (near.length < 3 || near[0].d > 0.5) { mv.cf = 'novo'; return mv; } // só exemplos bem parecidos
+  const vote = {}; for (const x of near) vote[x.e.ty] = (vote[x.e.ty] || 0) + 1 / (0.2 + x.d); const best = Object.entries(vote).sort((a, b) => b[1] - a[1])[0], tot = Object.values(vote).reduce((a, b) => a + b, 0), share = best[1] / tot;
+  if (share >= 0.6 && best[0] !== mv.ty) { mv.ty0 = mv.ty; mv.ty = best[0]; mv.db = 1; } // os seus exemplos dizem outra coisa: vale o seu banco
+  // detalhes (crossover, finta, step back duplo…): marca o que a maioria dos vizinhos parecidos tem
+  const cnt = {}; for (const x of near) for (const f of x.e.fl) cnt[f] = (cnt[f] || 0) + 1;
+  for (const [f, c] of Object.entries(cnt)) if (c / near.length >= 0.7 && !mv.fl.includes(f)) mv.fl.push(f);
+  mv.cf = share >= 0.8 && best[0] === mv.ty ? 'alta' : share >= 0.6 ? 'média' : 'baixa'; return mv;
+}
 function classifyShot(s, K, from) {
   const dist = s.geo ? s.geo.dist : null, b = K ? ballMoves(s, K, from) : null, p = poseMoves(s, s.trk);
   let ty = null; const fl = [], back = p && p.back != null ? p.back : 0, drift = p && p.drift != null ? p.drift : 0;
@@ -3495,7 +3533,8 @@ function classifyShot(s, K, from) {
     if (r != null && r < MYH() * 1.1) fl.push('scoop'); else if (r != null && r >= MYH() * 1.3 && p && p.oneh) fl.push('froll');
     if (s.geo && s.geo.cx != null && Math.abs(s.geo.cx) >= 0.3) fl.push(s.geo.cx > 0 ? 'ldir' : 'lesq'); }
   const mk = p && p.mk ? { ...p.mk } : null; if (mk && hd) { mk.hl = hd.L; mk.hr = hd.R; } if (mk && p.lean != null) mk.ln = p.lean;
-  return { ty, fl, nd: b && b.seen >= 4 ? b.nd : null, po: b && b.nd ? b.last : null, pose: p ? 1 : 0, mk, xt: b && b.xt != null && b.xt < 3 ? b.xt : null };
+  const fv = mvFeat(p, b, dist, s); let out = { ty, fl, nd: b && b.seen >= 4 ? b.nd : null, po: b && b.nd ? b.last : null, pose: p ? 1 : 0, mk, xt: b && b.xt != null && b.xt < 3 ? b.xt : null, fv };
+  try { out = mvLearn(out); } catch (e) {} return out;
 }
 function classifyAll() {
   const K = geoK(); let from = -1e9;
