@@ -2003,7 +2003,7 @@ function snapshotCur() {
   const PV = cur.prev || [], pe = PV.length ? Math.max(...PV.map(x => +x[4] || 0)) + 1.2 : -1, S = A.shots.filter(s => s.t > pe); // na emenda, o mesmo arremesso não conta duas vezes
   return { id: cur.id, date: cur.date, src: cur.src, dur: Math.round(cur.dur || (cur.src === 'Ao vivo' && cur.t0 ? (Date.now() - cur.t0) / 1000 : 0)), a: S.length + PV.length, c: S.filter(s => s.made).length + PV.filter(x => x[0]).length, fix: S.filter(s => s.fixed).length, cam: +$('cam').value || 7,
     fname: cur.fname, fsize: cur.fsize, part: cur.part ? 1 : 0, vt: cur.part ? +(anaVt || 0).toFixed(1) : undefined,
-    shots: PV.concat(S.map(s => [s.made ? 1 : 0, s.geo ? +s.geo.dist.toFixed(2) : null, s.geo ? +s.geo.dx.toFixed(2) : null, s.geo ? +s.geo.dz.toFixed(2) : null, +(+s.t || 0).toFixed(1), s.fixed ? 1 : 0, s.manual ? 1 : 0, s.f ? [s.f.cross, s.f.xin, s.f.emerge, s.f.slow, s.f.net, s.f.size, s.f.rebound, s.f.dwell, s.f.vx || 0].map(v => +(+v || 0).toFixed(3)) : null, s.p == null ? null : +s.p.toFixed(3), s.rev ? 1 : 0, s.doubt ? 1 : 0, s.body || null, s.geo && s.geo.cx != null ? [+s.geo.cx.toFixed(2), +s.geo.cy.toFixed(2)] : null, s.arc || null, s.mv ? [s.mv.ty || '', (s.mv.fl || []).join(','), s.mv.nd == null ? -1 : s.mv.nd, s.mv.po == null ? -1 : s.mv.po, s.mv.u ? 1 : 0, s.mv.pose || 0, s.mv.mk || null, s.mv.uf ? 1 : 0] : null])) };
+    shots: PV.concat(S.map(s => [s.made ? 1 : 0, s.geo ? +s.geo.dist.toFixed(2) : null, s.geo ? +s.geo.dx.toFixed(2) : null, s.geo ? +s.geo.dz.toFixed(2) : null, +(+s.t || 0).toFixed(1), s.fixed ? 1 : 0, s.manual ? 1 : 0, s.f ? [s.f.cross, s.f.xin, s.f.emerge, s.f.slow, s.f.net, s.f.size, s.f.rebound, s.f.dwell, s.f.vx || 0].map(v => +(+v || 0).toFixed(3)) : null, s.p == null ? null : +s.p.toFixed(3), s.rev ? 1 : 0, s.doubt ? 1 : 0, s.body || null, s.geo && s.geo.cx != null ? [+s.geo.cx.toFixed(2), +s.geo.cy.toFixed(2)] : null, s.arc || null, s.mv ? [s.mv.ty || '', (s.mv.fl || []).join(','), s.mv.nd == null ? -1 : s.mv.nd, s.mv.po == null ? -1 : s.mv.po, s.mv.u ? 1 : 0, s.mv.pose || 0, s.mv.mk || null, s.mv.uf ? 1 : 0, s.mv.xt != null ? s.mv.xt : null] : null])) };
 }
 function saveCur() {
   if (!cur || demo || !A.shots.length) return;
@@ -2037,7 +2037,7 @@ function saneShot(x) { // arremesso guardado no histórico (lista compacta)
   return o;
 }
 function saneHist() { let ch = 0; hist = hist.map(h => { if (!h || !Array.isArray(h.shots)) return h; let d = 0; const S = h.shots.map(x => { const y = saneShot(x); if (y !== x) d++; return y; }); if (!d) return h; ch += d; return { ...h, shots: S }; }); return ch; }
-const unpack = x => ({ made: !!x[0], geo: x[1] == null ? null : Object.assign({ dist: x[1], dx: x[2], dz: x[3] }, x[12] ? { cx: x[12][0], cy: x[12][1] } : {}), t: x[4] || 0, fixed: !!x[5], manual: !!x[6], fv: x[7] || null, p: x[8], rev: !!x[9], doubt: !!x[10], body: x[11] || null, arc: x[13] || null, mv: x[14] ? { ty: x[14][0] || null, fl: x[14][1] ? x[14][1].split(',') : [], nd: x[14][2] < 0 ? null : x[14][2], po: x[14][3] < 0 ? null : x[14][3], u: !!x[14][4], pose: x[14][5], mk: x[14][6] || null, uf: x[14][7] ? 1 : 0 } : null });
+const unpack = x => ({ made: !!x[0], geo: x[1] == null ? null : Object.assign({ dist: x[1], dx: x[2], dz: x[3] }, x[12] ? { cx: x[12][0], cy: x[12][1] } : {}), t: x[4] || 0, fixed: !!x[5], manual: !!x[6], fv: x[7] || null, p: x[8], rev: !!x[9], doubt: !!x[10], body: x[11] || null, arc: x[13] || null, mv: x[14] ? { ty: x[14][0] || null, fl: x[14][1] ? x[14][1].split(',') : [], nd: x[14][2] < 0 ? null : x[14][2], po: x[14][3] < 0 ? null : x[14][3], u: !!x[14][4], pose: x[14][5], mk: x[14][6] || null, uf: x[14][7] ? 1 : 0, xt: x[14][8] != null ? x[14][8] : null } : null });
 const pc = (c, a) => a ? Math.round(100 * c / a) + '%' : '–';
 function zonesHTML(list) {
   const Z = ZN.map(n => ({ n, a: 0, c: 0 }));
@@ -3335,7 +3335,7 @@ function ballMoves(s, K, from) {
   let k = B.length - 1; while (k >= 0 && B[k].t > s.t + 0.15) k--;
   const C = []; if (k >= 0 && B[k].t >= s.t - 1.6) { C.unshift(B[k]); for (let j = k - 1; j >= 0 && C[0].t - B[j].t <= 1.2; j--) C.unshift(B[j]); }
   const r = { nd: C.length, last: C.length ? +(s.t - C[C.length - 1].t).toFixed(2) : null, cross: 0, hid: 0, hes: 0, pf: 0, seen: H.filter(o => o.t >= s.t - 1.6).length, ts: C.map(c => c.t) };
-  for (let j = 2; j < C.length; j++) { const a = C[j - 1].X - C[j - 2].X, b = C[j].X - C[j - 1].X; if (Math.abs(a) >= 0.35 && Math.abs(b) >= 0.35 && Math.sign(a) !== Math.sign(b)) r.cross++; }
+  for (let j = 2; j < C.length; j++) { const a = C[j - 1].X - C[j - 2].X, b = C[j].X - C[j - 1].X; if (Math.abs(a) >= 0.35 && Math.abs(b) >= 0.35 && Math.sign(a) !== Math.sign(b)) { r.cross++; r.xt = +(s.t - C[j - 1].t).toFixed(2); } } // xt: do crossover até soltar
   try { // recebeu: a bola chega voando de longe (mais de 1,5 m em menos de 0,8 s) sem quicar e logo vai para o arremesso
     const Q = H.filter(o => o.t >= s.t - 1.8 && o.t <= s.t - 0.25); for (let i = 0; i < Q.length && !r.catch; i++) for (let k = i + 1; k < Q.length && Q[k].t - Q[i].t <= 0.8; k++) if (Math.hypot(Q[k].X - Q[i].X, Q[k].Z - Q[i].Z) >= 1.5 && Q[k].h > 0.5 && Q[i].h > 0.5) { r.catch = 1; break; }
     // shammgod: a bola sai bem para a frente do corpo (perto da câmera), baixa, e volta em menos de 0,7 s
@@ -3495,7 +3495,7 @@ function classifyShot(s, K, from) {
     if (r != null && r < MYH() * 1.1) fl.push('scoop'); else if (r != null && r >= MYH() * 1.3 && p && p.oneh) fl.push('froll');
     if (s.geo && s.geo.cx != null && Math.abs(s.geo.cx) >= 0.3) fl.push(s.geo.cx > 0 ? 'ldir' : 'lesq'); }
   const mk = p && p.mk ? { ...p.mk } : null; if (mk && hd) { mk.hl = hd.L; mk.hr = hd.R; } if (mk && p.lean != null) mk.ln = p.lean;
-  return { ty, fl, nd: b && b.seen >= 4 ? b.nd : null, po: b && b.nd ? b.last : null, pose: p ? 1 : 0, mk };
+  return { ty, fl, nd: b && b.seen >= 4 ? b.nd : null, po: b && b.nd ? b.last : null, pose: p ? 1 : 0, mk, xt: b && b.xt != null && b.xt < 3 ? b.xt : null };
 }
 function classifyAll() {
   const K = geoK(); let from = -1e9;
@@ -4709,6 +4709,29 @@ const IV_TIP = { 'Crossover': 'faça o crossover baixo e forte antes de atacar',
   'Caindo ou inclinado': 'incline o corpo ou caia para trás para ganhar espaço', 'Jab step': 'comece com o jab step: pisada curta e rápida', 'De longe (≥ 5,5 m)': 'termine o step back a 5,5 m ou mais',
   'Equilibrado (sem cair para trás)': 'caia no mesmo lugar: step back de longe sem fadeaway', 'Troca de mão no ar': 'troque a bola de mão no ar (marque em "Corrigir os movimentos" quando fizer)', 'Termina com a esquerda': 'termine com a mão esquerda' };
 const IV_FACTS = ['1,83 m — a sua altura', 'MVP da NBA em 2001', '4 vezes cestinha da NBA', '11 vezes All-Star', '26,7 pontos por jogo na carreira'];
+function ivRhythm(L) { // do crossover até a bola sair da mão
+  const X = L.filter(x => x.mv && x.mv.xt != null && (x.mv.fl.includes('cross') || x.mv.fl.includes('dcross')));
+  if (X.length < 3) return `<div class="ivm"><b class="t">⚡ Ritmo do crossover</b><small>Mede o tempo do crossover até a bola sair da mão. Aparece depois de 3 crossovers seguidos de arremesso.</small></div>`;
+  const md = a => { const b = a.slice().sort((p, q) => p - q); return b[b.length >> 1]; }, all = md(X.map(x => x.mv.xt)), best = Math.min(...X.map(x => x.mv.xt));
+  const wk = [...new Set(X.map(x => wkKey(x.date)))].sort().slice(-6).map(w => ({ w, v: md(X.filter(x => wkKey(x.date) === w).map(x => x.mv.xt)) }));
+  const mk = X.filter(x => x.made), rm = mk.length >= 3 ? md(mk.map(x => x.mv.xt)) : null, f = v => v.toFixed(2).replace('.', ',') + ' s';
+  return `<div class="ivm"><b class="t">⚡ Ritmo do crossover</b><small>Do crossover até soltar a bola. Quanto menor, mais rápido você ataca, como ele. Meta sugerida: abaixo de 0,80 s (referência aproximada, não é número oficial dele).</small>
+    <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:6px;text-align:center"><div><b style="font-size:22px">${f(all)}</b><br><small>seu normal</small></div><div><b style="font-size:22px">${f(best)}</b><br><small>mais rápido</small></div><div><b style="font-size:22px">${rm != null ? f(rm) : '–'}</b><br><small>nas cestas</small></div></div>
+    ${wk.length >= 2 ? `<small>Por semana: ${wk.map(x => f(x.v)).join(' → ')}</small>` : ''}<small>${all <= 0.8 ? '✓ Ritmo de Iverson!' : `Faltam ${f(all - 0.8)} para a meta.`} (${X.length} crossovers)</small></div>`;
+}
+function ivMonth(L) { // relatório do mês: este mês × o anterior
+  const mk = d => { const x = new Date(d); return x.getFullYear() + '-' + String(x.getMonth() + 1).padStart(2, '0'); }, now = new Date(), m0 = mk(now), p = new Date(now.getFullYear(), now.getMonth() - 1, 15), m1 = mk(p);
+  const A0 = L.filter(x => mk(x.date) === m0), A1 = L.filter(x => mk(x.date) === m1); if (!A0.length) return '';
+  const R0 = ivEval(A0), R1 = ivEval(A1), i0 = ivIndex(R0), i1 = A1.length ? ivIndex(R1) : null;
+  const up = R0.map((r, k) => ({ n: r.m.n, d: r.M.length >= 3 && R1[k].M.length >= 3 ? r.sim - R1[k].sim : null })).filter(x => x.d != null).sort((a, b) => b.d - a.d)[0];
+  const forg = R0.filter((r, k) => !r.M.length && R1[k].M.length).map(r => r.m.n), most = R0.slice().sort((a, b) => b.M.length - a.M.length)[0];
+  const mes = now.toLocaleDateString('pt-BR', { month: 'long' });
+  return `<div class="ivm"><b class="t">📅 Relatório de ${mes}</b>
+    <small>Índice Iverson: <b>${i0}%</b>${i1 != null ? ` (mês passado: ${i1}% · ${i0 >= i1 ? '▲ ' + (i0 - i1) : '▼ ' + (i1 - i0)} pontos)` : ''}</small>
+    <small>Arremessos com jogadas dele no mês: <b>${A0.filter(x => IV.some(m => { try { return m.m(x); } catch (e) { return false; } })).length}</b> · a mais usada: <b>${esc(most && most.M.length ? most.m.n : '–')}</b></small>
+    ${up && up.d > 0 ? `<small>📈 Mais melhorou: <b>${esc(up.n)}</b> (+${up.d} pontos de semelhança)</small>` : ''}
+    ${forg.length ? `<small>💤 Esquecidas este mês: ${forg.map(esc).join(', ')}</small>` : ''}</div>`;
+}
 function ivEval(L) { // para cada jogada: quantas você fez, acerto, semelhança e o detalhe que mais falta
   return IV.map(m => { const M = L.filter(x => { try { return m.m(x); } catch (e) { return false; } });
     const okF = (f, x) => { try { return !!f(x); } catch (e) { return false; } };
@@ -4762,6 +4785,18 @@ function ivMap() { // plano simples: quantos dos próximos 30 arremessos fazer d
   $('ivPlanGo').onclick = () => { const dk = ['b', 'p', 'm', 'l', 'l'], st = []; for (const i of order) { const d = dk[i]; const ex = st.find(x => x.d === d); if (ex) ex.n += plan[i]; else st.push(SK(null, d, plan[i], i === 4 ? 'De 6 metros ou mais, como a bola de 3 dele.' : '')); }
     progStart({ sk: 1, id: 'iv-plano', name: 'Plano Iverson', desc: 'Arremessos das distâncias em que você mais precisa para ficar como ele.', mode: 'count', st }); };
 }
+// ---------- jogo do Iverson: o app sorteia as jogadas dele; cesta vale 2 (3 de 6 m ou mais); meta: 30 pontos ----------
+function ivGame() {
+  const pool = IV.filter(m => m.bo || ['pull', 'float', 'step', 'fade', 'scoop'].includes(m.k)), st = []; let last = null;
+  for (let i = 0; i < 30; i++) { let m; do { m = pool[Math.floor(Math.random() * pool.length)]; } while (m === last && pool.length > 1); last = m;
+    const x = SK(null, null, 1, '', m.need); x.iv = m.k; x.gname = m.n.split(' (')[0]; st.push(x); }
+  progStart({ sk: 1, id: 'iv-jogo', name: 'Jogo do Iverson', desc: 'Faça 30 pontos com as jogadas dele: o app sorteia a próxima.', mode: 'count', game: 1, goal: 30, st });
+}
+function ivGameEnd(P, won) {
+  const pts = P.pts || 0, pl = P.pl || 0; let best = null; try { best = JSON.parse(store('arremessos-iv-jogo') || 'null'); } catch (e) {}
+  const rec = won && (!best || !best.won || pl < best.pl); if (rec || (!best && pts) || (best && !best.won && pts > best.pts)) store('arremessos-iv-jogo', JSON.stringify({ pts, pl, won: !!won, date: new Date().toISOString() }));
+  pgSay(won ? `${pts} pontos! Jogo do Iverson completo em ${pl} jogadas.${rec ? ' Novo recorde!' : ''}` : `Fim do jogo: ${pts} pontos em ${pl} jogadas.`, true); progEnd(false);
+}
 let IV_CLIPS = [];
 function renderIverson() {
   const L = ivShots(), R = ivEval(L), idx = ivIndex(R), mi = x => { try { return x.made; } catch (e) { return 0; } };
@@ -4793,6 +4828,9 @@ function renderIverson() {
   $('ivBox').innerHTML = `<div class="ivh"><div class="big">${idx}%</div><div><b>Seu índice Iverson</b>${bar(idx / 100)}<small>Sobe quando você faz as jogadas dele (pelo menos 10 de cada) com os mesmos detalhes.</small></div></div>
     <p class="note" style="margin-top:0">${IV_FACTS.join(' · ')}.</p>
     <div class="ivm"><b class="t">🔥 Desafio da semana: ${esc(C.m.n)}</b><small>${C.goalA} tentativas e ${C.goalP}% de acerto até domingo. ${C.done ? '<b style="color:#7be0a4">✓ Completo!</b>' : `Você: ${C.a} tentativas · ${C.p}%`}</small>${bar(Math.min(1, C.a / C.goalA))}<div class="lk"><button data-iv="${C.m.k}">Treinar agora</button></div></div>
+    <div class="ivm"><b class="t">🎮 Jogo do Iverson</b><small>Ao vivo: o app sorteia uma jogada dele por vez (ex.: "hesitação + pull-up"). Cesta vale 2, de 6 m ou mais vale 3. Meta: 30 pontos com o menor número de jogadas.${(() => { try { const b = JSON.parse(store('arremessos-iv-jogo') || 'null'); return b ? ` <b>Seu recorde: ${b.won ? `30 pontos em ${b.pl} jogadas` : `${b.pts} pontos`}.</b>` : ''; } catch (e) { return ''; } })()}</small><div class="lk"><button id="ivGameGo">▶ Jogar agora</button></div></div>
+    ${ivRhythm(L)}
+    ${ivMonth(L)}
     <h3>Evolução do seu índice</h3>${evo.length >= 2 ? `<div class="evo">${evo.map(e => `<div title="${e.v}%"><span>${e.v}%</span><i style="height:${Math.max(2, e.v)}%"></i></div>`).join('')}</div><small class="note">Semana a semana, com tudo o que você fez até ela.</small>` : '<p class="note">Aparece a partir da segunda semana com treinos.</p>'}
     <h3>De onde arremessar para ficar como ele</h3>
     <svg id="ivCourt" viewBox="0 0 100 56" style="width:100%;display:block;border-radius:12px"></svg><div id="ivMapTxt"></div>
@@ -4808,6 +4846,7 @@ function renderIverson() {
       <div class="lk"><a href="${ytUrl(m.q[0])}" target="_blank" rel="noopener">▶ Como fazer</a><a href="${ytUrl(m.q[1])}" target="_blank" rel="noopener">▶ Análise da jogada</a><a href="${ytUrl(m.q[2])}" target="_blank" rel="noopener">▶ Ele fazendo</a><a href="${ytUrl(m.pt)}" target="_blank" rel="noopener">▶ Em português</a><button data-iv="${m.k}">Treinar ao vivo</button></div></div>`).join('')}`;
   for (const b of $('ivBox').querySelectorAll('button[data-iv]')) b.onclick = () => { const m = IV.find(x => x.k === b.dataset.iv), p = mvProg({ k: 'iv-' + m.k, n: 'Iverson: ' + m.n, how: m.how, dr: m.dr, d: m.d, need: m.need }); for (const x of p.st) x.iv = m.k; progStart(p); };
   try { ivMap(); } catch (e) { console.error(e); }
+  $('ivGameGo').onclick = () => ivGame();
   ivClipsShow().catch(e => { console.error(e); $('ivClips').innerHTML = '<p class="note">Não consegui abrir os lances guardados.</p>'; });
 }
 // ---------- seus melhores lances das jogadas do Iverson: trechos curtos (3 s, 10 quadros/s) guardados no aparelho ----------
@@ -4846,10 +4885,10 @@ async function ivClipsShow() {
   if (!C.length) { el.innerHTML = '<p class="note">Depois de analisar um vídeo, o app guarda aqui os seus melhores lances de cada jogada dele (3 segundos cada), para você assistir e comparar.</p>'; return; }
   const by = {}; for (const c of C) (by[c.k] = by[c.k] || []).push(c);
   el.innerHTML = `<div class="lk" style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:6px"><button id="clAll" class="primary" style="min-height:44px">▶ Assistir todos (${C.length})</button><button id="clSave" style="min-height:44px">💾 Salvar vídeo dos melhores na galeria</button></div>
-    <canvas id="clCv" style="width:100%;border-radius:10px;background:#000;display:none"></canvas>
+    <canvas id="clCv" style="width:100%;border-radius:10px;background:#000;display:none"></canvas><a id="clHim" hidden target="_blank" rel="noopener" style="display:block;margin:6px 0;padding:10px;border-radius:10px;background:#c8102e;color:#fff;text-align:center;font-weight:800;text-decoration:none"></a>
     ${IV.filter(m => by[m.k]).map(m => `<div style="margin:6px 0"><small><b>${esc(m.n)}</b></small><div style="display:flex;gap:6px;overflow-x:auto;padding:4px 0">${by[m.k].slice(0, 6).map(c => `<button data-cl="${esc(c.id)}" style="flex:0 0 auto;padding:0;border:2px solid ${c.made ? '#2e9e5b' : '#6b1f2a'};border-radius:8px;background:#000;position:relative"><img data-th="${esc(c.id)}" style="width:110px;display:block;border-radius:6px"><span style="position:absolute;left:4px;bottom:2px;font-size:11px;text-shadow:0 0 3px #000">${c.made ? '✓' : '✗'} ${esc(new Date(c.date).toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' }))}</span></button>`).join('')}</div></div>`).join('')}`;
   for (const im of el.querySelectorAll('img[data-th]')) { const c = C.find(x => x.id === im.dataset.th); const f = c && c.fr[Math.min(c.fr.length - 1, 20)]; if (f) { const u = URL.createObjectURL(f); im.src = u; im.onload = () => URL.revokeObjectURL(u); } }
-  for (const b of el.querySelectorAll('button[data-cl]')) b.onclick = () => clipPlay([C.find(x => x.id === b.dataset.cl)]);
+  for (const b of el.querySelectorAll('button[data-cl]')) b.onclick = () => { const c = C.find(x => x.id === b.dataset.cl), m = IV.find(x => x.k === c.k); clipPlay([c]); const lk = $('clHim'); if (lk && m) { lk.href = ytUrl(m.q[2]); lk.textContent = '▶ Ver o Iverson fazendo: ' + m.n.split(' (')[0]; lk.hidden = false; } };
   $('clAll').onclick = () => clipPlay(C); $('clSave').onclick = () => clipExport(C).catch(e => msg('Não consegui montar o vídeo: ' + e.message));
 }
 let clipTok = 0;
@@ -4907,7 +4946,7 @@ function progStart(p) {
 function progBegin() { // chamado quando o aro está pronto
   if (!PROG || PROG.started) return; PROG.started = true; PROG.t0 = performance.now(); liveSaid = A.shots.map(x => x.t); // o que veio antes não conta no treino
   const st = PROG.p.st[0];
-  pgSay(PROG.p.mode === 'time' ? `${PROG.p.name}. Valendo! Você tem ${PROG.p.sec} segundos.` : `${PROG.p.name}. ${st.d === 'b' ? '' : 'Primeira posição: ' + stName(st) + '. '}${st.cue ? st.cue + ' ' : ''}${PROG.p.mode === 'make' ? 'Acerte para avançar.' : st.n + ' arremessos.'}`, true);
+  if (PROG.p.game) pgSay(`Jogo do Iverson. Faça ${PROG.p.goal} pontos. Cesta vale 2, de 6 metros vale 3. Primeira jogada: ${st.gname}.`, true); else pgSay(PROG.p.mode === 'time' ? `${PROG.p.name}. Valendo! Você tem ${PROG.p.sec} segundos.` : `${PROG.p.name}. ${st.d === 'b' ? '' : 'Primeira posição: ' + stName(st) + '. '}${st.cue ? st.cue + ' ' : ''}${PROG.p.mode === 'make' ? 'Acerte para avançar.' : st.n + ' arremessos.'}`, true);
   progHud();
 }
 function progWhere(sh) { const g = sh.geo; if (!g) return null; const c = toCourt(g); return { side: sideIdx(c), d: g.dist }; }
@@ -4923,6 +4962,10 @@ function progShot(sh) {
       if (!ok && $('pgPos').checked) { R.out++; P.out++; const miss = m.ck.find(([, f]) => { try { return !f(sh); } catch (e) { return true; } }); pgSay('Não contou: faltou ' + (miss ? miss[0].replace(/ \(.*\)$/, '').toLowerCase() : 'a jogada') + '.', false); progHud(); return; }
       if (ok) ivN = m.n.split(' (')[0]; } }
   R.a++; R.c += sh.made ? 1 : 0; P.a++; P.c += sh.made ? 1 : 0;
+  if (P.p.game) { const d = (sh.geo && sh.geo.dist) || (w && w.d) || 0, g = sh.made ? (d >= 6 ? 3 : 2) : 0; P.pts = (P.pts || 0) + g; P.pl = (P.pl || 0) + 1; // jogo do Iverson
+    if (P.pts >= P.p.goal) { ivGameEnd(P, true); return; }
+    if (P.i + 1 < P.p.st.length) { P.i++; const ns = P.p.st[P.i]; pgSay(`${sh.made ? (g === 3 ? 'Três pontos!' : 'Cesta!') : 'Errou.'} ${P.pts} pontos. Próxima: ${ns.gname}.`, false); progHud(); return; }
+    ivGameEnd(P, false); return; }
   if (P.p.mode === 'time') { pgSay(sh.made ? String(P.c) : '', false); progHud(); return; }
   const next = P.p.mode === 'make' ? (sh.made || R.a >= st.n) : R.a >= st.n;
   if (!next) { pgSay(P.p.mode === 'make' ? 'Errou. De novo.' : `${ivN ? ivN + '! ' : ''}${sh.made ? 'Cesta' : 'Errou'}. ${R.c} de ${R.a}.`, false); progHud(); return; }
@@ -4945,6 +4988,7 @@ function progHud() {
   if (!P.started) { el.innerHTML = `${esc(P.p.name)}<small>Esperando achar o aro…</small>`; return; }
   if (P.p.mode === 'time') { const left = Math.max(0, Math.ceil(P.p.sec - (performance.now() - P.t0) / 1000)); el.innerHTML = `${esc(P.p.name)}<br><span class="big2">${left} s</span> · ${P.c} cestas<small>${P.a} arremessos</small>`; return; }
   const st = P.p.st[P.i], R = P.res[P.i];
+  if (P.p.game) { el.innerHTML = `🎮 Jogo do Iverson<br><span class="big2">${P.pts || 0} / ${P.p.goal} pontos</span><small>Jogada ${(P.pl || 0) + 1}: <b>${esc(st.gname)}</b></small>`; return; }
   el.innerHTML = `Posição ${P.i + 1} de ${P.p.st.length}: ${esc(stName(st))}${st.cue ? '<small>' + esc(st.cue) + '</small>' : ''}<br><span class="big2">${P.p.mode === 'make' ? R.a + ' tentativa' + (R.a === 1 ? '' : 's') : R.a + ' / ' + st.n}</span> · ${R.c} ${R.c === 1 ? 'cesta' : 'cestas'}<small>Total: ${P.c} de ${P.a}${P.out ? ` · ${P.out} fora do lugar` : ''}</small>`;
 }
 function progEnd(aborted) {
