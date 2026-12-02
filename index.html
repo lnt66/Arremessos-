@@ -126,7 +126,7 @@ tr.cur td{background:#2b2012}
 .hb{display:flex;gap:6px;align-items:center;margin-top:6px;font-size:13px;color:var(--mute)}.hb button{min-height:34px;padding:0 10px;font-size:14px}.hb button.sel{background:var(--cyan);color:#041417;border-color:var(--cyan)}
 .tabs{position:sticky;top:0;z-index:20;display:flex;gap:4px;overflow-x:auto;background:var(--bg);padding:6px 0 8px;margin:0 0 10px;scrollbar-width:none}.tabs::-webkit-scrollbar{display:none}
 .tabs button{flex:0 0 auto;min-height:44px;padding:0 6px;font:700 13.5px Barlow,sans-serif;border-radius:22px;white-space:nowrap}.tabs button.on{background:var(--ball);border-color:var(--ball);color:#1a0c03}
-[data-tab]{display:none}body[data-t="treino"] [data-tab~="treino"],body[data-t="stats"] [data-tab~="stats"],body[data-t="hist"] [data-tab~="hist"],body[data-t="quadra"] [data-tab~="quadra"],body[data-t="ajustes"] [data-tab~="ajustes"],body[data-t="comp"] [data-tab~="comp"],body[data-t="trein"] [data-tab~="trein"],body[data-t="tec"] [data-tab~="tec"],body[data-t="conq"] [data-tab~="conq"],body[data-t="perfil"] [data-tab~="perfil"],body[data-t="iverson"] [data-tab~="iverson"],body[data-t="jordan"] [data-tab~="jordan"],body[data-t="cassell"] [data-tab~="cassell"],body[data-t="aovivo"] [data-tab~="aovivo"]{display:block}
+[data-tab]{display:none}body[data-t="treino"] [data-tab~="treino"],body[data-t="stats"] [data-tab~="stats"],body[data-t="hist"] [data-tab~="hist"],body[data-t="quadra"] [data-tab~="quadra"],body[data-t="ajustes"] [data-tab~="ajustes"],body[data-t="comp"] [data-tab~="comp"],body[data-t="trein"] [data-tab~="trein"],body[data-t="lesoes"] [data-tab~="lesoes"],body[data-t="tec"] [data-tab~="tec"],body[data-t="conq"] [data-tab~="conq"],body[data-t="perfil"] [data-tab~="perfil"],body[data-t="iverson"] [data-tab~="iverson"],body[data-t="jordan"] [data-tab~="jordan"],body[data-t="cassell"] [data-tab~="cassell"],body[data-t="aovivo"] [data-tab~="aovivo"]{display:block}
 .side{display:grid;gap:16px;align-content:start}body:not([data-t="treino"]) .grid{grid-template-columns:minmax(0,1fr)}
 .big.live{flex:1 1 100%;justify-content:center;min-height:52px;font-size:18px;color:#ff6b6b;border-color:#ff6b6b}.big.live.on{background:#ff4d4d;color:#fff;border-color:#ff4d4d}
 #calC{width:100%;height:auto;border-radius:10px;border:1px solid var(--line);touch-action:manipulation;background:#000}.calstep{font:700 16px/1.35 Barlow,sans-serif;color:var(--cyan);margin:8px 0}
@@ -195,7 +195,7 @@ tr.cur td{background:#2b2012}
 <body data-t="treino">
 <div class="wrap">
   <h1>Contador de <span>Arremessos</span></h1>
-  <nav class="tabs" id="tabs" aria-label="Seções"><button data-t="treino" class="on">Treino</button><button data-t="aovivo">Ao vivo</button><button data-t="perfil">Perfil</button><button data-t="stats">Estatísticas</button><button data-t="hist">Histórico</button><button data-t="trein">Treinos</button><button data-t="iverson">Iverson</button><button data-t="jordan">Jordan</button><button data-t="cassell">Cassell</button><button data-t="tec">Técnica</button><button data-t="conq">Conquistas</button><button data-t="comp">NBA</button><button data-t="quadra">Quadra</button><button data-t="ajustes">Ajustes</button></nav>
+  <nav class="tabs" id="tabs" aria-label="Seções"><button data-t="treino" class="on">Treino</button><button data-t="aovivo">Ao vivo</button><button data-t="perfil">Perfil</button><button data-t="stats">Estatísticas</button><button data-t="hist">Histórico</button><button data-t="trein">Treinos</button><button data-t="lesoes">Lesões</button><button data-t="iverson">Iverson</button><button data-t="jordan">Jordan</button><button data-t="cassell">Cassell</button><button data-t="tec">Técnica</button><button data-t="conq">Conquistas</button><button data-t="comp">NBA</button><button data-t="quadra">Quadra</button><button data-t="ajustes">Ajustes</button></nav>
   <div class="grid">
     <section data-tab="treino">
       <div class="stage" id="stage">
@@ -483,6 +483,11 @@ tr.cur td{background:#2b2012}
       <div class="card" data-tab="comp">
         <h2>Mecânica do arremesso</h2>
         <div id="comp"><p class="note">Aparece depois de alguns arremessos analisados com o reconhecimento do corpo ligado.</p></div>
+      </div>
+      <div class="card" data-tab="lesoes">
+        <h2>🩺 Como você está hoje?</h2>
+        <p class="note" style="margin-top:0">Marque o que está sentindo e o app monta o melhor treino para hoje: o que evitar, quantos arremessos e um treino ao vivo já pronto. O registro e as estatísticas de lesões continuam nas abas Treino, Histórico e Estatísticas.</p>
+        <div id="hjBox"></div>
       </div>
       <div class="card" data-tab="stats">
         <h2>🩹 Lesões e dores</h2>
@@ -2105,7 +2110,7 @@ function renderHistNow() {
     return `<div class="sess"><div class="d">${esc(fmtD(h.date))}${cur && (h.ids || [h.id]).includes(cur.id) ? ' · atual' : ''}<small>${esc(h.src || '')} · ${+h.c || 0} de ${+h.a || 0}${h.fix ? ' · ' + (+h.fix) + ' corrigido' + (h.fix > 1 ? 's' : '') : ''}${(() => { const LL = lsLoadAll().filter(x => x.d === ymd(h.date)); return LL.length ? ' · <b style="color:#ff8a98">🩹 ' + LL.map(x => esc(lsNome(x)) + ' ' + x.i + '/10').join(', ') + '</b>' : ''; })()}${h.part && h.vt ? ' · <b style="color:#ffc531">parou em ' + fmtT(h.vt) + ' (mande o vídeo de novo para continuar)</b>' : ''}</small></div><div class="p">${p}</div><button data-o="${id}">${open ? 'Fechar' : 'Detalhes'}</button><button data-ls="${ymd(h.date)}">🩹 Lesão</button><button data-v="${id}">Mapa</button><button data-x="${id}">${delArm === h.id ? 'Confirmar apagar' : h.vids > 1 ? 'Apagar os ' + h.vids + ' vídeos' : 'Apagar treino'}</button>${open ? `<label class="row" style="flex:1 1 100%">Dia do treino <input type="date" data-dt="${esc(h.id)}" value="${ymd(h.date)}" style="font:16px Barlow,sans-serif;background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:8px;min-height:40px;padding:0 8px"></label>` : ''}${open && h.vids > 1 ? `<div class="vids" style="flex:1 1 100%"><h3 style="margin:8px 0 4px">Vídeos deste treino</h3>${h.ids.map(k => { const v = hist.find(x => x.id === k); if (!v) return ''; return `<div class="lr lr2"><span>${esc(new Date(v.date).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }))} · ${esc(v.src || 'vídeo')} · ${+v.c || 0} de ${+v.a || 0} <input type="date" data-dt="${esc(k)}" value="${ymd(v.date)}" title="mudar o dia só deste vídeo" style="font:14px Barlow,sans-serif;background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:8px;min-height:34px;padding:0 6px"></span><button data-x="${esc(k)}" class="danger" style="min-height:36px">${delArm === k ? 'Confirmar apagar' : 'Apagar este vídeo'}</button></div>`; }).join('')}</div>` : ''}${open ? sessDetail(h) : ''}</div>`; }).join('')
     : '<p class="note">Nenhum treino ' + (per ? 'neste período.' : 'salvo ainda.') + '</p>';
   const T = (t, f) => { if (tab === t) try { f(); } catch (e) { console.error(e); } }; T('iverson', () => { usePly('iv'); renderIverson(); }); T('jordan', () => { usePly('mj'); renderIverson(); }); T('cassell', () => { usePly('sc'); renderIverson(); });
-  T('stats', () => renderEvo(H)); T('stats', renderFT); T('stats', renderLsStats); T('stats', () => renderRecs(histDays(hist))); T('stats', renderMvStats); T('tec', renderMvStats); T('stats', renderSeason); T('stats', renderGoals); T('comp', renderNBA); bkCheck(); T('tec', renderTec); try { if (document.body.dataset.t === 'conq') renderConq(); if (document.body.dataset.t === 'perfil') renderPerfil(); } catch (e) { console.error(e); }
+  T('stats', () => renderEvo(H)); T('stats', renderFT); T('stats', renderLsStats); T('lesoes', renderHoje); T('stats', () => renderRecs(histDays(hist))); T('stats', renderMvStats); T('tec', renderMvStats); T('stats', renderSeason); T('stats', renderGoals); T('comp', renderNBA); bkCheck(); T('tec', renderTec); try { if (document.body.dataset.t === 'conq') renderConq(); if (document.body.dataset.t === 'perfil') renderPerfil(); } catch (e) { console.error(e); }
   T('quadra', renderLearn);
 }
 // ---------- metas da semana ----------
@@ -2161,6 +2166,101 @@ $('lsSave').onclick = () => {
   const L = lsLoadAll(); L.push({ id: Date.now().toString(36), d: $('lsDia').value || ymd(new Date()), p: LSF.p, l: LSF.l, q: LSF.q, t: LSF.t, i: +$('lsInt').value, o: $('lsObs').value.trim().slice(0, 200), parou: $('lsParou').checked ? 1 : 0 });
   lsSaveAll(L); $('lsObs').value = ''; $('lsParou').checked = false; LSF.p = null; lsForm(); msg('Registrado. Cuide-se! 🩹'); try { renderLsStats(); } catch (e) {}
 };
+// ---------- aba Lesões: check-in do dia → melhor treino para hoje
+const HJ_LOW = ['tornozelo', 'pe', 'panturrilha', 'joelho', 'coxa', 'virilha'], HJ_BACK = ['lombar', 'pescoco'], HJ_ARM = ['ombro', 'cotovelo', 'punho', 'dedos'];
+const HJ_TIPO = { dor: 'Dor', rigidez: 'Rigidez / travado', cansaco: 'Cansaço / sobrecarga', inchaco: 'Inchaço', torcao: 'Torção recente', pancada: 'Pancada' };
+const HJ_W = { saltar: 'Ao saltar / cair', correr: 'Ao correr / mudar de direção', arremessar: 'Ao arremessar (braço)', girar: 'Ao girar o tronco', driblar: 'Ao driblar / segurar a bola', repouso: 'Parado / em repouso' };
+let HJ = null; const hjLoad = () => { if (HJ && HJ.d === ymd(new Date())) return; try { const o = JSON.parse(store('arremessos-checkin') || 'null'); if (o && o.d === ymd(new Date())) { HJ = o; return; } } catch (e) {} HJ = { d: ymd(new Date()), p: [], l: '', i: 3, t: 'dor', w: [], ok: 0, cans: 0 }; };
+const hjSave = () => { HJ.d = ymd(new Date()); store('arremessos-checkin', JSON.stringify(HJ)); };
+function hjPlan() {
+  const dom = ($('domH') && $('domH').value) || 'D', P = HJ.p, i = HJ.ok ? 0 : +HJ.i, W = HJ.w, has = A => P.some(p => A.includes(p));
+  const low = has(HJ_LOW), back = has(HJ_BACK), armAny = has(HJ_ARM), armShoot = armAny && (HJ.l === '' || HJ.l === dom), head = P.includes('cabeca');
+  const H = histDays(hist).slice(-10), base = Math.max(30, Math.min(150, H.length ? Math.round(H.reduce((t, h) => t + (+h.a || 0), 0) / H.length) : 60));
+  const dd = d => new Date(d + 'T12:00'), now = new Date(), L = lsLoadAll(), rec = L.filter(x => (now - dd(x.d)) / 864e5 <= 21);
+  const rep = P.filter(p => rec.filter(x => x.p === p).length >= 2), D7 = histDays(hist).filter(h => (now - new Date(h.date)) / 864e5 <= 7).reduce((t, h) => t + (+h.a || 0), 0);
+  const wk = (() => { const a = histDays(hist).slice(-30); return a.length >= 4 ? a.reduce((t, h) => t + (+h.a || 0), 0) / Math.max(1, (now - new Date(a[0].date)) / 864e5 / 7) : null; })();
+  const out = { lvl: '', cor: '#1f5e38', why: [], evita: [], faz: [], semBola: [], n: base, prog: null, alerta: [] };
+  // sinais de alerta: hoje é dia de parar
+  if (P.length && (i >= 7 || HJ.t === 'inchaco' || (HJ.t === 'torcao' && i >= 4) || (W.includes('repouso') && i >= 5) || (head && (HJ.t === 'pancada' || i >= 4)))) {
+    out.lvl = 'Descanso hoje'; out.cor = '#7a1f2a'; out.n = 0;
+    out.why.push(i >= 7 ? `dor forte (${i}/10)` : HJ.t === 'inchaco' ? 'tem inchaço' : HJ.t === 'torcao' ? 'torção recente com dor' : head ? 'pancada / dor na cabeça' : 'dói até parado');
+    out.faz = ['Gelo 15–20 min, 2 a 3 vezes no dia, e elevar a região (se for perna ou braço)', 'Movimentos leves sem dor, só para não travar', 'Refaça o check-in amanhã'];
+    out.alerta.push('Se não melhorar em 48–72 h, piorar, ou houver deformidade, não conseguir apoiar o peso, dormência ou fraqueza: procure avaliação médica.');
+    if (head) out.alerta.push('Depois de pancada na cabeça, nada de treino até estar sem nenhum sintoma (dor de cabeça, tontura, enjoo, visão turva).');
+    return out; }
+  if (rep.length && i >= 3) out.alerta.push(`${rep.map(p => (LS_PARTES.find(q => q[0] === p) || [, p])[1]).join(', ')}: já é o ${rec.filter(x => rep.includes(x.p)).length + 1}º registro em 3 semanas. Vale reduzir mais e, se continuar, avaliar.`);
+  const f = !P.length && !HJ.cans ? 1 : i <= 2 ? 0.8 : i <= 4 ? 0.55 : 0.3; out.n = Math.max(10, Math.round(base * f / 5) * 5);
+  if (wk && D7 > wk * 1.3) { out.n = Math.round(out.n * 0.8 / 5) * 5; out.why.push(`semana pesada: ${D7} arremessos nos últimos 7 dias (normal ~${Math.round(wk)})`); }
+  if (!P.length && !HJ.cans) { out.lvl = 'Livre: treino completo'; out.faz = ['Aquecimento de 5 min antes de arremessar', 'Qualquer treino: Volta ao mundo, Jogo do Iverson/Jordan/Cassell, desafio histórico'];
+    out.prog = PROGS.find(p => p.id === 'volta'); return out; }
+  out.lvl = i <= 2 ? 'Normal, com cuidado' : i <= 4 ? 'Treino leve' : 'Treino muito leve'; out.cor = i <= 2 ? '#2d5e1f' : i <= 4 ? '#7a5a00' : '#8a3a10';
+  if (P.length) out.why.push(`${P.map(p => (LS_PARTES.find(q => q[0] === p) || [, p])[1]).join(', ')}${HJ.l ? (HJ.l === 'E' ? ' esquerdo' : ' direito') : ''}: ${(HJ_TIPO[HJ.t] || HJ.t).toLowerCase()} ${i}/10`);
+  if (HJ.cans) out.why.push('cansado');
+  const st = [], add = (sd, d, n, cue) => { if (n > 0) st.push(SK(sd, d, n, cue)); }, N = out.n;
+  if (low) { // pernas: tirar salto, corrida e mudança de direção
+    out.evita.push('Saltos altos, bandejas, step back, side step, giro, pull-up depois de drible rápido', 'Bolas de 6 m (pedem mais impulso das pernas)');
+    if (W.includes('saltar') || i >= 4) out.evita.push('Saltar: arremesse com os pés quase no chão');
+    out.faz.push('Arremesso parado, de perto e médio, com salto baixo', 'Lances livres (pés no chão)');
+    add(1, 'p', Math.round(N * 0.3), 'De perto, quase sem saltar: só os joelhos e o braço.'); add(1, 'll', Math.round(N * 0.3), 'Lance livre com os pés no chão.');
+    if (i <= 4) { add(0, 'm', Math.round(N * 0.2), 'A 4 metros pela esquerda, salto baixo, sem driblar.'); add(1, 'm', Math.round(N * 0.2), 'A 4 metros de frente, salto baixo, sem driblar.'); }
+    out.semBola.push('Fortalecer sem dor: ponte de glúteo, elevação de panturrilha leve, equilíbrio num pé só (se não doer)'); }
+  if (back) { out.evita.push('Fadeaway, turnaround, giro, crossover baixo e bolas longas (pedem torção e força do tronco)');
+    out.faz.push('Arremesso de forma, de frente para a cesta, tronco estável');
+    if (!st.length) { add(1, 'p', Math.round(N * 0.4), 'De perto, de frente, sem girar o tronco.'); add(1, 'll', Math.round(N * 0.35), 'Lance livre, tronco reto.'); add(1, 'm', Math.round(N * 0.25), 'A 4 metros de frente, sem drible.'); }
+    out.semBola.push('Alongamento leve de lombar e quadril, prancha curta se não doer'); }
+  if (armAny) {
+    if (armShoot && (W.includes('arremessar') || i >= 4)) { out.evita.push('Arremessar com a mão ' + (dom === 'D' ? 'direita' : 'esquerda') + ' hoje', 'Bolas de média e longa distância');
+      out.faz.push('Bandejas e controle de bola com a outra mão', 'Trabalho de pés sem arremessar');
+      st.length = 0; add(null, 'b', Math.round(N * 0.5), 'Bandeja com a mão ' + (dom === 'D' ? 'esquerda' : 'direita') + ', devagar, sem forçar o braço que dói.');
+      out.semBola.push('Drible com a mão boa: 3 × 1 min', 'Footwork do arremesso sem bola: parada em 2 tempos e jab step, 3 × 10'); }
+    else if (armShoot) { out.evita.push('Bolas longas (6 m) e muitos arremessos seguidos', 'Passes fortes e dribles com força');
+      out.faz.push('Arremesso de forma, perto, devagar, movimento limpo');
+      if (!st.length) { add(1, 'p', Math.round(N * 0.5), 'Arremesso de forma a 1 ou 2 metros, devagar, cotovelo alinhado.'); add(1, 'll', Math.round(N * 0.3), 'Lance livre, sem forçar.'); } }
+    else { out.evita.push('Bandejas e dribles com a mão ' + (HJ.l === 'E' ? 'esquerda' : 'direita') + ' (a que dói)'); out.faz.push('Arremesso normal com a sua mão de arremesso');
+      if (!st.length) { add(1, 'm', Math.round(N * 0.4), 'A 4 metros de frente.'); add(0, 'm', Math.round(N * 0.3), 'A 4 metros pela esquerda.'); add(1, 'll', Math.round(N * 0.3), 'Lance livre.'); } } }
+  if (!st.length) { out.faz.push('Lances livres e arremesso de forma, volume reduzido'); add(1, 'll', Math.round(N * 0.5), 'Lance livre, com calma.'); add(1, 'p', Math.round(N * 0.3), 'De perto, de frente.'); add(1, 'm', Math.round(N * 0.2), 'A 4 metros de frente.'); }
+  if (HJ.t === 'cansaco' || HJ.cans) out.faz.push('Pausas de 1 min a cada 15 arremessos e hidratação');
+  out.faz.push('Pare se a dor passar de ' + Math.min(10, i + 2) + '/10 durante o treino');
+  out.n = st.reduce((t, x) => t + x.n, 0);
+  out.prog = { sk: 1, id: 'hoje-' + (low ? 'pernas' : back ? 'costas' : armAny ? 'braco' : 'leve'), name: 'Treino de hoje (' + out.lvl.toLowerCase() + ')', desc: 'Montado pelo seu check-in: ' + out.why.join('; ') + '.', mode: 'count', st };
+  return out;
+}
+function renderHoje() {
+  const el = $('hjBox'); if (!el) return; hjLoad(); const P = HJ.p, two = P.some(p => (LS_PARTES.find(q => q[0] === p) || [])[2]);
+  const chip = (attr, k, n, on) => `<button ${attr}="${k}" class="${on ? 'on' : ''}">${n}</button>`;
+  const r = hjPlan();
+  el.innerHTML = `<div class="chips" style="flex-wrap:wrap">${chip('data-ok', '1', '✅ Estou bem, sem dor', HJ.ok && !P.length)}${chip('data-cans', '1', '😮‍💨 Só cansado', HJ.cans)}</div>
+    <h3>Onde sente?</h3><div class="chips" id="hjP" style="flex-wrap:wrap">${LS_PARTES.map(([k, n]) => chip('data-p', k, n, P.includes(k))).join('')}</div>
+    ${P.length ? `${two ? `<div class="chips" style="margin-top:6px">${[['E', 'Esquerdo'], ['D', 'Direito'], ['', 'Os dois / centro']].map(([k, n]) => chip('data-l', k, n, HJ.l === k)).join('')}</div>` : ''}
+    <h3>O que sente?</h3><div class="chips" style="flex-wrap:wrap">${Object.entries(HJ_TIPO).map(([k, n]) => chip('data-t', k, n, HJ.t === k)).join('')}</div>
+    <label class="row" style="margin-top:6px">Intensidade <input type="range" id="hjI" min="1" max="10" value="${HJ.i}" style="flex:1"> <b id="hjIV">${HJ.i}</b>/10</label>
+    <h3>Quando piora?</h3><div class="chips" style="flex-wrap:wrap">${Object.entries(HJ_W).map(([k, n]) => chip('data-w', k, n, HJ.w.includes(k))).join('')}</div>` : ''}
+    <div style="margin-top:12px;border-radius:12px;padding:12px;background:${r.cor}33;border:1px solid ${r.cor}">
+      <div style="font-size:20px;font-weight:700">${esc(r.lvl)}</div>
+      ${r.why.length ? `<small>${esc(r.why.join(' · '))}</small>` : ''}
+      ${r.n ? `<div style="margin-top:6px">🏀 <b>${r.n} arremessos</b> hoje</div>` : ''}
+      ${r.alerta.map(a => `<p class="note" style="color:#ffb4a8;margin:6px 0">⚠️ ${esc(a)}</p>`).join('')}
+      ${r.evita.length ? `<h3 style="margin:8px 0 2px">Evite hoje</h3><ul style="margin:0;padding-left:18px">${r.evita.map(x => `<li>${esc(x)}</li>`).join('')}</ul>` : ''}
+      ${r.faz.length ? `<h3 style="margin:8px 0 2px">${r.n ? 'Faça' : 'O que fazer'}</h3><ul style="margin:0;padding-left:18px">${r.faz.map(x => `<li>${esc(x)}</li>`).join('')}</ul>` : ''}
+      ${r.prog && r.prog.st ? `<h3 style="margin:8px 0 2px">Treino ao vivo de hoje</h3><ol style="margin:0;padding-left:18px">${r.prog.st.map(x => `<li>${x.n} × ${esc(x.d === 'b' ? 'bandeja' : DIST[x.d] ? DIST[x.d][3] : '')}${x.sd != null && x.d !== 'll' ? ' · ' + SIDE_UI[x.sd] : ''}${x.cue ? ` <small>— ${esc(x.cue)}</small>` : ''}</li>`).join('')}</ol>
+        <div class="btns"><button class="main" id="hjGo" style="min-height:48px">▶ Treinar ao vivo</button></div>` : ''}
+      ${r.semBola.length ? `<h3 style="margin:8px 0 2px">Sem bola (opcional)</h3><ul style="margin:0;padding-left:18px">${r.semBola.map(x => `<li>${esc(x)}</li>`).join('')}</ul>` : ''}
+    </div>
+    ${P.length ? `<div class="btns"><button id="hjReg" style="min-height:44px">🩹 Guardar no registro de lesões</button></div>` : ''}
+    <p class="note">É uma orientação para o treino, não um diagnóstico.</p>`;
+  const upd = () => { hjSave(); renderHoje(); };
+  for (const b of el.querySelectorAll('[data-ok]')) b.onclick = () => { HJ.ok = 1; HJ.cans = 0; HJ.p = []; HJ.w = []; upd(); };
+  for (const b of el.querySelectorAll('[data-cans]')) b.onclick = () => { HJ.cans = HJ.cans ? 0 : 1; HJ.ok = 0; upd(); };
+  for (const b of el.querySelectorAll('[data-p]')) b.onclick = () => { const k = b.dataset.p; HJ.ok = 0; HJ.p = HJ.p.includes(k) ? HJ.p.filter(x => x !== k) : [...HJ.p, k]; upd(); };
+  for (const b of el.querySelectorAll('[data-l]')) b.onclick = () => { HJ.l = b.dataset.l; upd(); };
+  for (const b of el.querySelectorAll('[data-t]')) b.onclick = () => { HJ.t = b.dataset.t; upd(); };
+  for (const b of el.querySelectorAll('[data-w]')) b.onclick = () => { const k = b.dataset.w; HJ.w = HJ.w.includes(k) ? HJ.w.filter(x => x !== k) : [...HJ.w, k]; upd(); };
+  const I = $('hjI'); if (I) { I.oninput = () => { $('hjIV').textContent = I.value; }; I.onchange = () => { HJ.i = +I.value; upd(); }; }
+  const g = $('hjGo'); if (g) g.onclick = () => progStart(r.prog);
+  const rg = $('hjReg'); if (rg) rg.onclick = () => { const L = lsLoadAll(), tp = { dor: 'dor', torcao: 'torcao', pancada: 'pancada', cansaco: 'cansaco' }[HJ.t] || 'outro';
+    for (const p of HJ.p) { const two = (LS_PARTES.find(q => q[0] === p) || [])[2]; L.push({ id: (Date.now() + Math.random()).toString(36), d: ymd(new Date()), p, l: two ? HJ.l : '', q: 'antes', t: tp, i: +HJ.i, o: ('Check-in do dia' + (tp === 'outro' ? ': ' + (HJ_TIPO[HJ.t] || '').toLowerCase() : '') + (HJ.w.length ? ' · piora ' + HJ.w.map(w => HJ_W[w].toLowerCase()).join(', ') : '')).slice(0, 200), parou: 0 }); }
+    lsSaveAll(L); msg('Guardado no registro de lesões de hoje. 🩹'); rg.disabled = true; rg.textContent = '✓ Guardado'; };
+}
 function renderLsStats() {
   const el = $('lsStats'); if (!el) return; const L = lsLoadAll().sort((a, b) => a.d < b.d ? -1 : 1);
   const days = histDays(hist).map(h => ({ d: ymd(h.date), a: +h.a || 0, c: +h.c || 0, h })).sort((a, b) => a.d < b.d ? -1 : 1);
