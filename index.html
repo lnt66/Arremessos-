@@ -3175,7 +3175,7 @@ function lineQuick(fr) {
     if (MARKS && MARKS.builtin) box.querySelector('#lqAuto').click(); // tenta encaixar sozinho logo ao abrir
   });
 }
-function lineMarker(file) { // abre a tela de marcação; resolve true quando você confirma
+function lineMarker(file, opt = {}) { // abre a tela de marcação; resolve true quando você confirma (opt.hoop: aro já marcado, pula esse passo)
   return new Promise(async done => {
     status('Abrindo a imagem do vídeo para marcar as linhas…', 'warn'); msg('Abrindo a imagem do vídeo para marcar as linhas…');
     const fr = file instanceof HTMLCanvasElement ? file : file ? await lmFrame(file) : null;
@@ -3191,7 +3191,8 @@ function lineMarker(file) { // abre a tela de marcação; resolve true quando vo
       { k: 'ft', txt: 'Linha branca do lance livre: toque em 2 ou mais pontos em cima dela.', min: 2, col: '#ffffff', snap: 'wh', opt: true },
       { k: 'a2', r: R[2], txt: `Arco de ${f2(R[2])} m (opcional): toque em quantos pontos quiser (mínimo 3), ou em "Pular".`, min: 3, col: '#ff6bd6', snap: 'dk', opt: true }
     ];
-    const pts = Object.fromEntries(S.map(s => [s.k, []])); let si = 0, fit = null, hoopN = null;
+    if (opt.hoop) { S.splice(S.findIndex(s => s.k === 'h'), 1); for (const s2 of S) if (s2.k === 'a2' || s2.k === 'ft') { s2.opt = false; s2.txt = s2.txt.replace(' (opcional)', '').replace(', ou em "Pular"', ''); } } // ao vivo: todas as linhas obrigatórias
+    const pts = Object.fromEntries(S.map(s => [s.k, []])); let si = 0, fit = null, hoopN = opt.hoop || null;
     const box = document.createElement('div'); box.id = 'lmBox';
     box.innerHTML = `<div class="lmTop"><b id="lmTxt"></b><span id="lmN"></span></div><div class="lmView" id="lmView"><canvas id="lmC"></canvas><div class="lmZoom"><button id="lmZi">＋</button><button id="lmZo">－</button><button id="lmZ0">Tudo</button></div></div><div class="lmBtns"><button id="lmUndo">Desfazer</button><button id="lmSkip">Pular</button><button class="main" id="lmNext">Próximo</button><button id="lmX">Cancelar</button></div>`;
     document.body.appendChild(box); LMK = { pts, S, box };
@@ -3221,6 +3222,7 @@ function lineMarker(file) { // abre a tela de marcação; resolve true quando vo
       const nb = box.querySelector('#lmNext'); nb.textContent = fit ? (fit.ok ? 'Confirmar' : 'Confirmar mesmo assim') : 'Próximo'; nb.disabled = !fit && pts[st.k].length < st.min;
     };
     const onRs = () => { try { apply(); draw(); } catch (e) {} }; addEventListener('resize', onRs);
+    try { new ResizeObserver(() => onRs()).observe(V); } catch (e) {} // a barra de cima muda de altura com o texto de cada passo: a imagem tem que caber inteira
     const P = new Map(); let moved = false, pinch = null;
     V.addEventListener('pointerdown', e => { if (e.target.closest('.lmZoom')) return; V.setPointerCapture(e.pointerId); P.set(e.pointerId, { x: e.clientX, y: e.clientY, x0: e.clientX, y0: e.clientY }); if (P.size === 1) moved = false; if (P.size === 2) { const [a, b] = [...P.values()]; pinch = { d: Math.hypot(a.x - b.x, a.y - b.y), z }; moved = true; } e.preventDefault(); });
     V.addEventListener('pointermove', e => { const q = P.get(e.pointerId); if (!q) return; const dx = e.clientX - q.x, dy = e.clientY - q.y; q.x = e.clientX; q.y = e.clientY;
@@ -3672,8 +3674,11 @@ function mkConfirm() {
   const [a, b] = mk.pts, pw = proc.width, ph = proc.height, x0 = Math.min(a[0], b[0]), x1 = Math.max(a[0], b[0]), w = Math.max(3, x1 - x0), y = (a[1] + b[1]) / 2;
   const Hn = { cx: (x0 + x1) / 2 / pw, y: y / ph, w: w / pw, x0: x0 / pw, x1: x1 / pw, top: (y - w * 0.12) / ph, bot: (y + w * 0.12) / ph };
   ancSave(ancMake(Hn)); setHoop(Hn); // a âncora vem da imagem congelada, antes de qualquer esbarrão
-  mkEnd(); calDone('Aro marcado ✓ Pode começar');
-  setTimeout(() => { try { if (ancCheck('Aro conferido ✓ (corrigi o celular que mexeu)') && $('spk').checked) say('Aro conferido.', true); } catch (e) { console.error(e); } }, 2500);
+  const fz = document.createElement('canvas'); fz.width = vid.videoWidth; fz.height = vid.videoHeight; fz.getContext('2d').drawImage(vid, 0, 0); // a mesma imagem parada, para marcar as linhas
+  $('zoomC').hidden = true; $('hudOk').hidden = true; $('hudRedo').hidden = true;
+  if ($('spk').checked) say('Agora marque as linhas.', true);
+  lineMarker(fz, { hoop: Hn }).catch(e => { console.error(e); return false; }).then(ok => { mkEnd(); calDone(ok ? 'Aro e linhas marcados ✓ Pode começar' : 'Aro marcado ✓ Pode começar');
+    setTimeout(() => { try { if (ancCheck('Aro e linhas conferidos ✓ (corrigi o celular que mexeu)') && $('spk').checked) say('Conferido. Pode começar.', true); } catch (e) { console.error(e); } }, 2500); });
 }
 function setHoop(H) {
   if (live && facing === 'user') { store('arremessos-aro-frontal', JSON.stringify(H)); A.setProfile(liveProfile()); A.relearn(); return; }
@@ -3682,7 +3687,7 @@ $('hudMark').onclick = e => { e.stopPropagation(); if (mk) mkEnd(); else mkStart
 // ao vivo: marcar as linhas do chão à mão em cima da imagem de agora (a contagem pausa enquanto isso)
 $('hudLines').onclick = async e => { e.stopPropagation(); if (!live || !vid.videoWidth || mk) return;
   const c = document.createElement('canvas'); c.width = vid.videoWidth; c.height = vid.videoHeight; c.getContext('2d').drawImage(vid, 0, 0);
-  running = false; try { const ok = await lineQuick(c); if (ok) setTimeout(() => { try { ancCheck('Linhas e aro conferidos ✓'); } catch (e) {} }, 2500); } catch (err) { console.error(err); }
+  running = false; try { const ok = await lineMarker(c, { hoop: hoopNorm() || (MARKS && MARKS.hoop) }); if (ok) setTimeout(() => { try { ancCheck('Linhas e aro conferidos ✓'); } catch (e) {} }, 2500); } catch (err) { console.error(err); }
   if (!live) return; running = true; loop(); try { setFeet(); applyGeo(); render(); renderCamSt(); } catch (err) {} try { goFull(); } catch (err) {} };
 $('hudRedo').onclick = e => { e.stopPropagation(); if (mk) { mk.pts = []; mk.step = 0; mk.z = null; $('zoomC').hidden = true; $('hudOk').hidden = true; $('hudRedo').hidden = true; mkMsg('Toque perto do aro'); } };
 $('hudOk').onclick = e => { e.stopPropagation(); if (mk && mk.pts.length === 2) mkConfirm(); };
@@ -3726,8 +3731,9 @@ function calPersist() {
 }
 let calOk = false;
 async function liveMarks(gap = 450) { // ao vivo: junta alguns quadros (você se mexendo some na mediana) e procura as marcas
+  if (MARKS && MARKS.manual && MARKS.date && Date.now() - Date.parse(MARKS.date) < 6 * 3600e3) return; // linhas marcadas à mão hoje: valem elas, sem encaixe automático por cima
   const L = []; for (let i = 0; i < 7 && live && vid.videoWidth; i++) { try { L.push(hiGrab(vid, vid.videoWidth, vid.videoHeight, 0)); } catch (e) {} await sleep(gap); }
-  if (!live || L.length < 5) return; const r = marksFromImgs(L); setMarks(r, A.hoop); if (MARKS) { try { applyGeo(); render(); } catch (e) {} }
+  if (!live || L.length < 5 || (MARKS && MARKS.manual && MARKS.date && Date.now() - Date.parse(MARKS.date) < 6 * 3600e3)) return; const r = marksFromImgs(L); setMarks(r, A.hoop); // (de novo: você pode ter marcado à mão enquanto eu juntava os quadros) if (MARKS) { try { applyGeo(); render(); } catch (e) {} }
   try { const ok = mkLastRefine && mkLastRefine.ok; if (!mk) { const el = document.createElement('div'); el.className = 'lnOk'; el.textContent = ok ? '📏 Linhas da quadra encontradas ✓' : '📏 Não achei as linhas sozinho: toque em 📏 Linhas'; el.style.cssText = 'position:absolute;left:50%;top:12px;transform:translateX(-50%);z-index:6;padding:8px 14px;border-radius:20px;font-weight:700;background:' + (ok ? 'rgba(46,158,91,.9)' : 'rgba(200,120,0,.92)'); $('hud').appendChild(el); setTimeout(() => el.remove(), 5000); if ($('spk').checked) say(ok ? 'Linhas encontradas.' : 'Não achei as linhas.', false); } } catch (e) {}
 }
 function calDone(text, kept) { // aro confirmado no mesmo lugar: os arremessos da calibração também contam
