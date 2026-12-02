@@ -270,6 +270,9 @@ tr.cur td{background:#2b2012}
         <label class="row">Velocidade da voz <input type="range" id="avRate" min="0.7" max="1.5" step="0.05" style="flex:1"> <b id="avRateV"></b></label>
         <label class="row">Voz <select id="avVoz" style="max-width:220px"></select></label>
         <button id="avTestV">🔊 Testar voz</button>
+        <h3>🦴 Esqueleto ao vivo</h3>
+        <label class="row"><input type="checkbox" id="avEsq"> Reconhecer o corpo depois de cada arremesso (pés na saída do chão, distância pelos pés, salto, soltura, mão e movimento)</label>
+        <small class="note" id="avEsqTxt">Precisa de internet na primeira vez (baixa o modelo, uns 10 MB). O placar não espera: o esqueleto completa cada arremesso cerca de 1 s depois.</small>
         <h3>🌙 Câmera e noite</h3>
         <label class="row">Modo noite <select id="avNoite"><option value="auto">Automático (clareia quando escurece)</option><option value="on">Sempre ligado</option><option value="off">Desligado</option></select></label>
         <label class="row"><input type="checkbox" id="avLuz"> Acender a lanterna do celular (se o celular deixar)</label>
@@ -3663,6 +3666,32 @@ function snapBest() { // a mais recente que foi tirada antes do toque e com o ce
 document.addEventListener('pointerdown', () => { if (live && !mk) SNAP.touchAt = performance.now(); }, true);
 function snapShow(c) { let v = $('snapC'); if (!v) { v = document.createElement('canvas'); v.id = 'snapC'; v.style.cssText = 'pointer-events:none;z-index:2'; vid.parentNode.appendChild(v); }
   if (!c) { v.hidden = true; return; } v.width = c.width; v.height = c.height; v.getContext('2d').drawImage(c, 0, 0); v.hidden = false; }
+// ---------- esqueleto ao vivo: guarda recortes em volta de você (12 por segundo) e, depois de cada arremesso,
+// roda o reconhecimento do corpo neles — pés na saída do chão, salto, soltura, mão e movimento, como nos vídeos enviados
+const LP = { buf: [], busy: false, q: [], on: false, ok: 0, fail: 0 };
+function lpGrab() {
+  if (!live || !LP.on || mk || !running || !vid.videoWidth) return; const now = (performance.now() - startT) / 1000;
+  const box = A.plBox(now - 0.35, now + 0.01); if (!box) return;
+  const bw = box[2] - box[0], bh = box[3] - box[1], cxm = (box[0] + box[2]) / 2, cym = (box[1] + box[3]) / 2, hh = Math.max(bh * 1.5, bw * 1.2, 60), ww = Math.max(bw * 1.6, hh * 0.8), ph = proc.height || 270;
+  const crop = [Math.max(0, cxm - ww / 2), Math.max(0, cym - hh / 2), 0, 0]; crop[2] = Math.min(480 - crop[0], ww); crop[3] = Math.min(ph - crop[1], hh);
+  const k = vid.videoWidth / 480, sc = Math.min(1, 320 / Math.max(crop[2] * k, crop[3] * k)), c = document.createElement('canvas'); c.width = Math.max(16, Math.round(crop[2] * k * sc)); c.height = Math.max(16, Math.round(crop[3] * k * sc));
+  const g = c.getContext('2d'); g.drawImage(vid, crop[0] * k, crop[1] * k, crop[2] * k, crop[3] * k, 0, 0, c.width, c.height);
+  if (NIGHT.g > 1.05) nightAdd(g, c, c.width, c.height); // à noite, clareia o recorte também
+  LP.buf.push({ t: now, crop, c }); while (LP.buf.length && LP.buf[0].t < now - 4.5) LP.buf.shift();
+}
+async function lpShot(sh) { // roda o esqueleto nos recortes do arremesso
+  if (!LP.on) return false; const P = await loadPose().catch(() => null); if (!P) { LP.fail++; return false; }
+  const Fr = LP.buf.filter(f => f.t >= sh.t - 1.8 && f.t <= sh.t + 0.65); if (Fr.length < 8) return false;
+  const F = []; for (const f of Fr) { try { poseTs += 40; const r = P.detectForVideo(f.c, poseTs), lm = r && r.landmarks && r.landmarks[0];
+      F.push({ t: f.t, lm: lm ? lm.map(q => ({ x: f.crop[0] + q.x * f.crop[2], y: f.crop[1] + q.y * f.crop[3], v: q.visibility == null ? 1 : q.visibility })) : null }); } catch (e) {} await sleep(0); }
+  const m = bodyMetrics(F, sh.t); try { sh.trk = poseTrk(F); } catch (e) {}
+  if (!m) return false; if (sh.body && sh.body.hf) m.h = sh.body.h, m.hf = 1; else { m.hv = m.h; m.h = handRule(m.h, sh.geo && sh.geo.dist); } sh.body = m; LP.ok++;
+  try { setFeet(); applyGeo(); classifyAll(); } catch (e) {} return true;
+}
+function lpQueue(sh, then) { // fila: um arremesso por vez, sem travar a câmera
+  LP.q.push({ sh, then }); if (LP.busy) return; LP.busy = true;
+  (async () => { while (LP.q.length) { const it = LP.q.shift(); await sleep(700); let ok = false; try { ok = await lpShot(it.sh); } catch (e) { console.error(e); } try { it.then && it.then(ok); } catch (e) {} try { render(); saveCur(); hudUpdate(); } catch (e) {} } LP.busy = false; })();
+}
 function mkStart() {
   if (!live || !proc.width) return;
   const sn = snapBest(); // foto de antes do toque
@@ -3881,7 +3910,7 @@ function recBar() { const b = $('bRecSave'); if (!b) return; const n = recParts.
 $('bip').checked = store('arremessos-bipe') !== '0'; $('bip').onchange = e => store('arremessos-bipe', e.target.checked ? '1' : '0');
 let AC = null;
 // ---------- aba Ao vivo: bipes, voz (o que falar), noite e marcação ----------
-const AV_DEF = { b2: true, bErr: false, tom: 1000, vol: 0.35, cada: 5, rate: 1.05, voz: '', noite: 'auto', luz: false, aro: 'man', lin: 'man',
+const AV_DEF = { esq: true, b2: true, bErr: false, tom: 1000, vol: 0.35, cada: 5, rate: 1.05, voz: '', noite: 'auto', luz: false, aro: 'man', lin: 'man',
   say: { cont: true, pct: false, media: true, dist: false, ce: false, seq: false, mov: false, tempo: false, melhor: false, zona: false, mao: false, salto: false, solt: false, rec: true, falta: false, ult10: false, zonas: false, msalto: false, msolt: false, ritmo: false, mseq: false, comp: false, inc: false, dica: false, fim: true, curta: false } };
 let AV = (() => { try { const o = JSON.parse(store('arremessos-aovivo') || 'null'); return o ? { ...AV_DEF, ...o, say: { ...AV_DEF.say, ...(o.say || {}) } } : JSON.parse(JSON.stringify(AV_DEF)); } catch (e) { return JSON.parse(JSON.stringify(AV_DEF)); } })();
 const avSave = () => store('arremessos-aovivo', JSON.stringify(AV));
@@ -3896,12 +3925,12 @@ const AV_SAY = [
   ['inc', 'Frases de incentivo (depois de sequências e de vários erros)'], ['dica', 'Dicas quando o arremesso piora (salto baixo, soltura lenta, muitos erros de longe)'], ['fim', 'Resumo completo ao parar o treino'], ['curta', 'Falar de forma curta (só os números)'] ];
 function avForm() {
   $('avBip2').checked = AV.b2; $('avBipErr').checked = AV.bErr; $('avTom').value = String(AV.tom); $('avVol').value = AV.vol; $('avCada').value = String(AV.cada); $('avRate').value = AV.rate; $('avRateV').textContent = AV.rate.toFixed(2).replace('.', ',') + '×';
-  $('avNoite').value = AV.noite; $('avLuz').checked = AV.luz; $('avAro').value = AV.aro; $('avLin').value = AV.lin;
+  $('avEsq').checked = AV.esq !== false; $('avNoite').value = AV.noite; $('avLuz').checked = AV.luz; $('avAro').value = AV.aro; $('avLin').value = AV.lin;
   $('avSay').innerHTML = AV_SAY.map(([k, n]) => k === '#' ? `<b style="margin-top:8px;opacity:.85">${n}</b>` : `<label class="row"><input type="checkbox" data-sk="${k}" ${AV.say[k] ? 'checked' : ''}> ${n}</label>`).join('');
   for (const c of $('avSay').querySelectorAll('input[data-sk]')) c.onchange = () => { AV.say[c.dataset.sk] = c.checked; avSave(); };
   try { const V = speechSynthesis.getVoices().filter(v => /^pt/i.test(v.lang)); $('avVoz').innerHTML = '<option value="">Automática</option>' + V.map(v => `<option value="${esc(v.name)}" ${AV.voz === v.name ? 'selected' : ''}>${esc(v.name)}</option>`).join(''); } catch (e) {}
 }
-for (const [id, k, f] of [['avBip2', 'b2', e => e.checked], ['avBipErr', 'bErr', e => e.checked], ['avTom', 'tom', e => +e.value], ['avVol', 'vol', e => +e.value], ['avCada', 'cada', e => +e.value], ['avNoite', 'noite', e => e.value], ['avLuz', 'luz', e => e.checked], ['avAro', 'aro', e => e.value], ['avLin', 'lin', e => e.value], ['avVoz', 'voz', e => e.value]])
+for (const [id, k, f] of [['avBip2', 'b2', e => e.checked], ['avBipErr', 'bErr', e => e.checked], ['avTom', 'tom', e => +e.value], ['avVol', 'vol', e => +e.value], ['avCada', 'cada', e => +e.value], ['avNoite', 'noite', e => e.value], ['avLuz', 'luz', e => e.checked], ['avAro', 'aro', e => e.value], ['avLin', 'lin', e => e.value], ['avVoz', 'voz', e => e.value], ['avEsq', 'esq', e => e.checked]])
   $(id).addEventListener('change', () => { AV[k] = f($(id)); avSave(); if ((k === 'luz' || k === 'noite') && live) camLight(); if (k === 'voz') pickVoice(); });
 $('avRate').oninput = () => { AV.rate = +$('avRate').value; $('avRateV').textContent = AV.rate.toFixed(2).replace('.', ',') + '×'; avSave(); };
 $('avTestB').onclick = () => { beep(true); setTimeout(() => beep(false), 700); };
@@ -3991,6 +4020,7 @@ async function liveStart() {
   vid.srcObject = stream; vid.removeAttribute('src'); live = true;
   await vid.play().catch(() => {}); recParts = []; recBar(); recStart(stream);
   try { wakeL = await navigator.wakeLock.request('screen'); } catch (e) { wakeL = null; }
+  LP.buf = []; LP.q = []; LP.busy = false; LP.ok = 0; LP.fail = 0; LP.on = AV.esq !== false; if (LP.on) loadPose().catch(() => {}); const lpT = setInterval(() => { if (!live) { clearInterval(lpT); LP.buf = []; return; } try { lpGrab(); } catch (e) {} }, 83);
   SNAP.buf = []; SNAP.touchAt = 0; const snapT = setInterval(() => { if (!live) return clearInterval(snapT); try { snapGrab(); } catch (e) {} }, 400);
   GATE = { aro: false, lin: false, ask: false, bad: 0 }; try { gateHide(); } catch (e) {} talkMem = { recD: null, recS: null, lastInc: 0, lastDica: 0 }; NIGHT.g = 1; const nightT = setInterval(() => { if (!live) { clearInterval(nightT); vid.style.filter = ''; return; } try { nightTick(); vid.style.filter = nightFilter() === 'none' ? '' : nightFilter(); } catch (e) {} }, 2000); setTimeout(camLight, 3500);
   window.__ancOk = 0; A.setProfile(liveProfile()); prep(); cur.src = 'Ao vivo'; liveSaid = []; liveEnding = false; calStart(); vid.playbackRate = 1;
@@ -4026,9 +4056,11 @@ async function liveStart() {
       if (liveSaid.some(t => Math.abs(t - sh.t) < 1)) continue;
       if (!gateOpen()) { const ix = A.shots.indexOf(sh); if (ix >= 0) A.remove(ix); continue; } // sem aro e linhas confirmados, não conta
       liveSaid.push(sh.t); flash(sh.made); if ($('bip').checked) beep(sh.made);
-      if (PROG) { try { setFeet(); applyGeo(); classifyAll(); } catch (e) {} progShot(A.shots.find(x => x.t === sh.t) || sh); continue; }
+      if (PROG) { try { setFeet(); applyGeo(); classifyAll(); } catch (e) {} const shP = A.shots.find(x => x.t === sh.t) || sh; if (LP.on && PROG.p && PROG.p.st[PROG.i] && PROG.p.st[PROG.i].iv) lpQueue(shP, () => progShot(shP)); else { if (LP.on) lpQueue(shP); progShot(shP); } continue; }
       const c = S.filter(x => x.made && x.t <= sh.t).length, a = S.filter(x => x.t <= sh.t).length;
-      if ($('spk').checked) liveTalk(sh, S); // o que falar: aba Ao vivo
+      const needBody = AV.say.mov || AV.say.mao || AV.say.salto || AV.say.solt || AV.say.msalto || AV.say.msolt || AV.say.dica;
+      if (LP.on) lpQueue(sh, () => { if ($('spk').checked && needBody) liveTalk(sh, A.shots); }); // esqueleto do arremesso
+      if ($('spk').checked && !(LP.on && needBody)) liveTalk(sh, S); // o que falar: aba Ao vivo
     }
     render(); saveCur(); hudUpdate();
     if (!PROG && GOAL && liveSaid.length >= GOAL && !liveEnding) { liveEnding = true; $('hudL').innerHTML = '<span style="color:var(--cyan)">Série completa!</span>'; setTimeout(liveStop, 2500); }
