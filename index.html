@@ -131,7 +131,7 @@ tr.cur td{background:#2b2012}
 .big.live{flex:1 1 100%;justify-content:center;min-height:52px;font-size:18px;color:#ff6b6b;border-color:#ff6b6b}.big.live.on{background:#ff4d4d;color:#fff;border-color:#ff4d4d}
 #calC{width:100%;height:auto;border-radius:10px;border:1px solid var(--line);touch-action:manipulation;background:#000}.calstep{font:700 16px/1.35 Barlow,sans-serif;color:var(--cyan);margin:8px 0}
 .calin{display:grid;gap:8px;margin:8px 0}.calin input{width:6em;font:16px Barlow,sans-serif;background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:8px;min-height:40px;padding:0 8px}
-.hud{position:absolute;inset:0;pointer-events:none;display:flex;flex-direction:column;justify-content:space-between;padding:10px}
+.hud{position:absolute;inset:0;z-index:4;pointer-events:none;display:flex;flex-direction:column;justify-content:space-between;padding:10px}
 .hudtop{display:flex;gap:6px;justify-content:center}.hudtop div{background:rgba(0,0,0,.62);border-radius:12px;padding:4px 12px;text-align:center;min-width:64px}.hudtop small{display:block;font-size:12px;color:#ddd}.hudtop b{font:800 clamp(26px,5.5vw,54px)/1 "Barlow Condensed",sans-serif;color:#ffb347}.hudtop .pc b{color:var(--cyan)}
 /* placar no canto esquerdo, pequeno: o meio de cima fica livre para o aro e a bola */
 .hudtop{flex-direction:column;align-items:flex-start;justify-content:flex-start;gap:4px;align-self:flex-start}.hudtop div{padding:2px 8px;min-width:56px;border-radius:9px}.hudtop small{font-size:10px}.hudtop b{font-size:clamp(18px,3.6vw,30px)!important}.hud.mk .hudtop{display:none}
@@ -140,7 +140,7 @@ tr.cur td{background:#2b2012}
 .stage canvas.zoom{position:absolute;z-index:5;inset:auto;left:8px;bottom:8px;top:auto;transform:none;height:68%;aspect-ratio:1;width:auto;object-fit:fill;border:3px solid var(--cyan);border-radius:12px;background:#000;touch-action:manipulation;cursor:crosshair}
 .hudbot{display:flex;justify-content:space-between;align-items:flex-end;gap:8px}
 /* marcando o aro: tudo embaixo, à direita da lupa; o alto da imagem (onde fica o aro) fica livre para tocar */
-.hud.mk{justify-content:flex-end}.hud.mk .hudbot{flex-direction:column;align-items:flex-end;padding-left:42%}.hud.mk .hudlast{align-self:flex-end;font-size:15px}.hud.mk .hudbtns{flex-wrap:wrap;justify-content:flex-end}.hudstop{pointer-events:auto;margin-left:auto;min-height:52px;padding:0 22px;font:800 20px Barlow,sans-serif;background:#ff4d4d;color:#fff;border:0;border-radius:26px}
+.hud.mk{justify-content:flex-end}.hud.mk #hudLines,.hud.mk #hudFlip,.hud.mk .lnOk{display:none!important}.hud.mk #hudOk{background:#2e9e5b;border-color:#2e9e5b;color:#fff;font-size:18px;min-height:56px;padding:0 22px}.hud.mk #hudMark{background:#333;color:#fff}.hud.mk .hudbot{flex-direction:column;align-items:flex-end;padding-left:42%}.hud.mk .hudlast{align-self:flex-end;font-size:15px}.hud.mk .hudbtns{flex-wrap:wrap;justify-content:flex-end}.hudstop{pointer-events:auto;margin-left:auto;min-height:52px;padding:0 22px;font:800 20px Barlow,sans-serif;background:#ff4d4d;color:#fff;border:0;border-radius:26px}
 .stage:fullscreen{border-radius:0;border:0;aspect-ratio:auto;width:100vw;height:100vh}.stage:fullscreen .chip{display:none}
 .stage.livefs{position:fixed;inset:0;z-index:100;border-radius:0;aspect-ratio:auto;width:100vw;height:100vh;border:0}
 .liveopt{flex:1 1 100%;display:grid;gap:6px;background:#1b1510;border:1px solid var(--line);border-radius:12px;padding:8px 10px}.liveopt>span{font:600 14px Barlow,sans-serif;color:var(--mute)}.liveopt .chips{margin:0}.liveopt .chips button{flex:1}
@@ -3722,10 +3722,10 @@ function mkStart() {
   const sn = snapBest(); // foto de antes do toque
   mk = { step: 0, pts: [], src: sn || vid }; vid.pause(); running = false; $('hud').classList.add('mk'); // congela a imagem e tira o placar da frente do aro
   if (sn) { snapShow(sn); analyzeDraw(sn, sn.width, sn.height, 0); } // a tela e a análise usam a foto de antes do toque
-  $('hudMark').classList.add('on'); $('hudOk').hidden = true; $('hudRedo').hidden = true;
+  $('hudMark').classList.add('on'); $('hudMark').textContent = '✕ Cancelar'; $('hudOk').hidden = true; $('hudRedo').hidden = true; for (const el of document.querySelectorAll('.lnOk')) el.remove();
   mkMsg('Imagem parada. Toque perto do aro');
 }
-function mkEnd() { snapShow(null); mk = null; $('hud').classList.remove('mk'); $('zoomC').hidden = true; $('hudMark').classList.remove('on'); $('hudOk').hidden = true; $('hudRedo').hidden = true; vid.play().catch(() => {}); running = true; loop(); }
+function mkEnd() { snapShow(null); mk = null; $('hudMark').textContent = '◎ Marcar aro'; $('hud').classList.remove('mk'); $('zoomC').hidden = true; $('hudMark').classList.remove('on'); $('hudOk').hidden = true; $('hudRedo').hidden = true; vid.play().catch(() => {}); running = true; loop(); }
 function mkTap(x, y) { if (mk.step !== 0) return; mk.c = [x, y]; mk.step = 1;
   let H = null; const A0 = A.hoop;
   try { const W = proc.width, Hh = proc.height, r = A.hoopFromTap(pctx.getImageData(0, 0, W, Hh).data, W, Hh, Math.round(x), Math.round(y)); if (r && r.found && r.hoop && Math.hypot(r.hoop.cx * W - x, r.hoop.y * Hh - y) < Math.max(18, r.hoop.w * W * 1.2)) H = { x0: r.hoop.x0 * W, x1: r.hoop.x1 * W, y: r.hoop.y * Hh }; } catch (e) {} // aro achado onde você tocou
