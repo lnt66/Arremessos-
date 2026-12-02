@@ -3165,8 +3165,8 @@ function lineQuick(fr) {
     let hp = WP.map(w => hApply(Hc, w[0], w[1])), sel = -1, auto = '';
     const box = document.createElement('div'); box.id = 'lmBox';
     box.innerHTML = `<div class="lmTop"><b id="lqTxt"></b></div><div class="lmView" id="lqView"><canvas id="lqC" style="position:absolute;touch-action:none"></canvas><canvas id="lqL" width="240" height="240" style="position:absolute;right:8px;top:8px;width:120px;height:120px;border:2px solid #ffd23f;border-radius:10px;display:none"></canvas></div><div class="lmBtns"><button id="lqAuto">🪄 Encaixar sozinho</button><button id="lqFull">Marcação completa</button><button id="lqX">Cancelar</button><button class="main" id="lqOk">✓ Está certo</button></div>`;
-    document.body.appendChild(box);
-    try { box.requestFullscreen({ navigationUI: 'hide' }).then(() => screen.orientation.lock('landscape')).catch(() => {}); } catch (e) {}
+    (live && document.fullscreenElement ? document.fullscreenElement : document.body).appendChild(box); // ao vivo: dentro da tela cheia da câmera (não sai da tela cheia nem do modo deitado)
+    if (!live) try { box.requestFullscreen({ navigationUI: 'hide' }).then(() => screen.orientation.lock('landscape')).catch(() => {}); } catch (e) {}
     const V = box.querySelector('#lqView'), C = box.querySelector('#lqC'), x = C.getContext('2d'), L = box.querySelector('#lqL'), lx = L.getContext('2d'); C.width = W; C.height = H;
     const lay = () => { const r = V.getBoundingClientRect(), s = Math.min(r.width / W, r.height / H); C.style.width = W * s + 'px'; C.style.height = H * s + 'px'; C.style.left = (r.width - W * s) / 2 + 'px'; C.style.top = (r.height - H * s) / 2 + 'px'; };
     const fitH = () => homog(WP.map((w, i) => [w[0], w[1], hp[i][0], hp[i][1]]));
@@ -3189,7 +3189,7 @@ function lineQuick(fr) {
       if (bd > Math.max(80, r.width * 0.12)) return; sel = bi; last = [e.clientX, e.clientY]; C.setPointerCapture(e.pointerId); auto = ''; draw(); });
     C.addEventListener('pointermove', e => { if (sel < 0 || !last) return; const r = C.getBoundingClientRect(); hp[sel] = [hp[sel][0] + (e.clientX - last[0]) / r.width * 0.5, hp[sel][1] + (e.clientY - last[1]) / r.height * 0.5]; last = [e.clientX, e.clientY]; draw(); });
     const up = () => { sel = -1; last = null; draw(); }; C.addEventListener('pointerup', up); C.addEventListener('pointercancel', up);
-    const close = ok => { removeEventListener('resize', onRs); try { screen.orientation.unlock(); if (document.fullscreenElement) document.exitFullscreen(); } catch (e) {} box.remove(); done(ok); };
+    const close = ok => { removeEventListener('resize', onRs); if (!live) try { screen.orientation.unlock(); if (document.fullscreenElement) document.exitFullscreen(); } catch (e) {} box.remove(); done(ok); };
     box.querySelector('#lqX').onclick = () => close(false);
     box.querySelector('#lqFull').onclick = async () => { box.remove(); removeEventListener('resize', onRs); let ok = false; try { ok = await lineMarker(fr); } catch (e) {} done(ok); };
     box.querySelector('#lqAuto').onclick = () => { auto = 'Procurando as linhas…'; draw(); setTimeout(() => {
@@ -3224,8 +3224,8 @@ function lineMarker(file, opt = {}) { // abre a tela de marcação; resolve true
     const pts = Object.fromEntries(S.map(s => [s.k, []])); let si = 0, fit = null, hoopN = opt.hoop || null;
     const box = document.createElement('div'); box.id = 'lmBox';
     box.innerHTML = `<div class="lmTop"><b id="lmTxt"></b><span id="lmN"></span></div><div class="lmView" id="lmView"><canvas id="lmC"></canvas><div class="lmZoom"><button id="lmZi">＋</button><button id="lmZo">－</button><button id="lmZ0">Tudo</button></div></div><div class="lmBtns"><button id="lmUndo">Desfazer</button><button id="lmSkip">Pular</button><button class="main" id="lmNext">Próximo</button><button id="lmX">Cancelar</button></div>`;
-    document.body.appendChild(box); LMK = { pts, S, box };
-    try { box.requestFullscreen({ navigationUI: 'hide' }).then(() => screen.orientation.lock('landscape')).catch(() => {}); } catch (e) {}
+    (live && document.fullscreenElement ? document.fullscreenElement : document.body).appendChild(box); // ao vivo: dentro da tela cheia da câmera (não sai da tela cheia nem do modo deitado) LMK = { pts, S, box };
+    if (!live) try { box.requestFullscreen({ navigationUI: 'hide' }).then(() => screen.orientation.lock('landscape')).catch(() => {}); } catch (e) {}
     const V = box.querySelector('#lmView'), C = box.querySelector('#lmC'), cx = C.getContext('2d'); C.width = W; C.height = H;
     // zoom de foto: dois dedos aumentam, um dedo arrasta, um toque marca o ponto
     let z = 1, tx = 0, ty = 0;
@@ -3235,7 +3235,7 @@ function lineMarker(file, opt = {}) { // abre a tela de marcação; resolve true
       C.style.width = w + 'px'; C.style.height = h + 'px'; C.style.transform = `translate(${tx}px,${ty}px)`; };
     const zoomAt = (nz, px, py) => { const { s0 } = fitView(); nz = Math.max(1, Math.min(8, nz)); const ix = (px - tx) / (s0 * z), iy = (py - ty) / (s0 * z); z = nz; tx = px - ix * s0 * z; ty = py - iy * s0 * z; apply(); draw(); };
     const toImg = (clientX, clientY) => { const r = C.getBoundingClientRect(); return [(clientX - r.left) / r.width * W, (clientY - r.top) / r.height * H]; };
-    const close = ok => { try { screen.orientation.unlock(); if (document.fullscreenElement) document.exitFullscreen(); } catch (e) {} removeEventListener('resize', onRs); box.remove(); LMK = null; done(ok); };
+    const close = ok => { if (!live) try { screen.orientation.unlock(); if (document.fullscreenElement) document.exitFullscreen(); } catch (e) {} removeEventListener('resize', onRs); box.remove(); LMK = null; done(ok); };
     const draw = () => {
       cx.drawImage(fr, 0, 0); const s = W / 640 / Math.sqrt(z);
       if (fit && fit.H) { cx.setLineDash([8 * s, 6 * s]); cx.lineWidth = 2.5 * s; cx.strokeStyle = '#ffd23f';
@@ -3766,16 +3766,16 @@ function gateAsk(why) {
   if (!live || mk || document.getElementById('lmBox')) return; try { gateDraw(); } catch (e) {} GATE.ask = true; $('hudMark').style.display = 'none'; $('hudLines').style.display = 'none'; let b = $('gateBox'); // só o painel, sem botões repetidos
   if (!b) { b = document.createElement('div'); b.id = 'gateBox'; b.style.cssText = 'position:absolute;right:8px;top:8px;z-index:7;background:rgba(10,8,6,.9);border:2px solid #ffd23f;border-radius:14px;padding:8px;width:min(46%,300px);display:grid;gap:6px;pointer-events:auto'; $('hud').appendChild(b); }
   const ok = v => v ? '<b style="color:#4cd57a">✓</b>' : '<b style="color:#ffd23f">○</b>', B = 'min-height:50px;font-size:16px;font-weight:800;border-radius:12px;border:1px solid #555;background:#1e1813;color:#fff;width:100%';
-  const pronto = !!A.hoop && !!(MARKS && MARKS.H);
+  const pronto = !!A.hoop && !!(MARKS && MARKS.H), nx = !GATE.aro ? 1 : !GATE.lin ? 2 : 3, HL = ';border:3px solid #ffd23f;box-shadow:0 0 12px rgba(255,210,63,.6)'; // o próximo passo fica destacado
   b.innerHTML = `<div style="text-align:center"><b>⏸ Preparar o treino</b><br><small style="opacity:.85">${esc(why || 'O círculo azul tem que estar no aro e os traços amarelos nas linhas.')}</small></div>
-    <button id="gAro" style="${B}">${ok(GATE.aro)} ◎ 1. Marcar o aro</button>
-    <button id="gLin" style="${B}">${ok(GATE.lin)} 📏 2. Marcar as linhas</button>
-    <button id="gAuto" style="${B};font-size:14px">🪄 Achar sozinho</button>
-    <button id="gOk" style="${B};background:${pronto ? '#2e9e5b' : '#333'};border-color:${pronto ? '#2e9e5b' : '#555'}" ${pronto ? '' : 'disabled'}>▶ Está certo: contar</button>`;
+    <button id="gAro" style="${B}${nx === 1 ? HL : ''}">${ok(GATE.aro)} ◎ 1. Marcar o aro</button>
+    <button id="gLin" style="${B}${nx === 2 ? HL : ''}">${ok(GATE.lin)} 📏 2. Marcar as linhas</button>
+    <button id="gOk" style="${B};background:${pronto ? '#2e9e5b' : '#333'};border-color:${pronto ? '#2e9e5b' : '#555'}${nx === 3 ? HL : ''}" ${pronto ? '' : 'disabled'}>▶ 3. Começar a contar</button>
+    <button id="gAuto" style="${B};min-height:40px;font-size:13px;opacity:.8">🪄 Tentar achar sozinho</button>`;
   const stop = e => { e.stopPropagation(); e.preventDefault(); };
   $('gAro').onclick = e => { stop(e); gateHide(); mkStart(); };
   $('gLin').onclick = e => { stop(e); gateHide(); linesMark(); };
-  $('gAuto').onclick = e => { stop(e); $('gAuto').textContent = '🪄 Procurando…'; try { ancCheck(''); } catch (x) {} liveMarks(250, true).catch(() => {}).then(() => { if (live && !mk) gateAsk(A.hoop ? 'Confira o desenho e toque em "Está certo".' : 'Não achei o aro: marque à mão.'); }); };
+  $('gAuto').onclick = e => { stop(e); $('gAuto').textContent = '🪄 Procurando…'; try { ancCheck(''); } catch (x) {} liveMarks(250, true).catch(() => {}).then(() => { if (live && !mk) gateAsk(A.hoop ? 'Confira o desenho e toque em "Começar a contar".' : 'Não achei o aro: marque à mão.'); }); };
   $('gOk').onclick = e => { stop(e); if (!pronto) return; GATE.aro = GATE.lin = true; GATE.bad = 0; gateHide(); gateGo(); };
   $('hudL').innerHTML = '<span style="color:#ffd23f">⏸ Contagem pausada: prepare o aro e as linhas</span>';
 }
