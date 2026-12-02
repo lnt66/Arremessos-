@@ -273,6 +273,9 @@ tr.cur td{background:#2b2012}
         <h3>🦴 Esqueleto ao vivo</h3>
         <label class="row"><input type="checkbox" id="avEsq"> Reconhecer o corpo depois de cada arremesso (pés na saída do chão, distância pelos pés, salto, soltura, mão e movimento)</label>
         <label class="row">Quando <select id="avEsqModo"><option value="depois">Depois do treino, em segundo plano (recomendado: celular leve no treino)</option><option value="vivo">Na hora, depois de cada arremesso</option></select></label>
+        <label class="row"><input type="checkbox" id="avCalib"> Calibrar no começo: 3 s em pé no cruzamento do arco de 4 m com a linha central (soltura e salto mais precisos)</label>
+        <label class="row"><input type="checkbox" id="avCmd"> Corrigir por voz no treino: "errei", "cesta", "anula", "foi step back"…</label>
+        <label class="row"><input type="checkbox" id="avRev"> Revisão rápida ao terminar o treino (confere cestas e movimentos)</label>
         <small class="note" id="avEsqTxt">No treino ficam ao vivo: arremessos, cesta ou erro e a distância pelos seus pés e pelas linhas. Mão, salto, soltura, tipo de arremesso e a distância pelos pés do esqueleto entram depois. Precisa de internet na primeira vez (baixa o modelo, uns 10 MB).</small>
         <h3>🌙 Câmera e noite</h3>
         <label class="row">Modo noite <select id="avNoite"><option value="auto">Automático (clareia quando escurece)</option><option value="on">Sempre ligado</option><option value="off">Desligado</option></select></label>
@@ -3304,7 +3307,7 @@ function applyGeo() { const dm = plaus().dMax; for (const s of A.shots) { const 
 function shotGeo(s) {
   const b = s.body || {}, fo = (b.f && b.f[1] < 0.995) ? b.f : (!b.f ? s.foot : null); // pé "fora da imagem" (perna cortada) não vale
   const g = fo ? floorGeo(fo) : null; let h = null;
-  try { if (b.nz) h = headGeo(b.nz, MYH() * (b.sh ? 0.818 : 0.907)); else if (s.head) h = headGeo(s.head, MYH()); } catch (e) {}
+  try { if (b.nz) h = headGeo(b.nz, MYH() * (b.sh ? CALK() : 0.907)); else if (s.head) h = headGeo(s.head, MYH()); } catch (e) {}
   if (h) { const c = toCourt(h); h = { ...h, cx: c.x, cy: c.y, dist: Math.hypot(c.x, c.y) }; if (h.dist > 14) h = null; }
   // o tamanho do seu tronco na imagem diz a que distância da câmera você está: é o juiz quando o pé e a cabeça discordam
   let c = null; try { c = mkCam(); } catch (e) {}
@@ -3749,9 +3752,81 @@ async function lpAfter() { // depois do treino: esqueleto em cada arremesso guar
     note(`Analisando os movimentos com o esqueleto: ${i + 1} de ${L.length}…`); await sleep(0);
     if (i % 5 === 4) { try { setFeet(); applyGeo(); classifyAll(); render(); } catch (e) {} } }
   for (const fn of [setFeet, applyGeo, classifyAll, render, saveCur]) { try { fn(); } catch (e) { console.error(e); } }
+  for (const sh of A.shots) if (sh.vcL && sh.mv && sh.mv.fv) { mvdbAdd(sh.mv); delete sh.vcL; } try { revDraw(); } catch (e) {}
   keepAwake(false); note(ok ? `✓ Movimentos analisados em ${ok} de ${L.length} arremessos (mão, salto, soltura, tipo de arremesso e distância pelos pés).` : 'Não consegui ver o seu corpo nos arremessos: grave com você inteiro na imagem.');
   setTimeout(() => note(''), 12000);
 }
+// ---------- calibração em pé: no começo do ao vivo, 3 s parado no cruzamento do arco de 4 m com a linha central.
+// Ali a distância até a câmera é conhecida (câmera − 4 m), então dá para medir a SUA proporção ombro→calcanhar (padrão 81,8% da altura)
+// e usar ela em toda medida de soltura e salto.
+const CALK = () => { try { const o = JSON.parse(store('arremessos-calib') || 'null'); return o && o.k > 0.76 && o.k < 0.87 ? o.k : 0.818; } catch (e) { return 0.818; } };
+async function calibRun() {
+  const done = t => { window.__calDone = 2; $('hudL').innerHTML = `<span style="color:var(--ok)">${t}</span>`; if ($('spk').checked) say(t + ' Pode arremessar.', true); hudUpdate(); };
+  window.__calDone = 1; const camD = +String($('cam').value || '').replace(',', '.') || camAutoD || 10, dS = camD - 4; if (!(dS > 1.5)) return done('Sem distância da câmera: calibração pulada.');
+  if ($('spk').checked) say('Calibração. Fique parado, em pé, no cruzamento do arco de 4 metros com a linha central, por 3 segundos.', true);
+  $('hudL').innerHTML = '<span style="color:var(--cyan)">📏 Calibração: em pé, parado, no arco de 4 m na linha central…</span>';
+  await sleep(6500); if (!live) return; const P = await loadPose().catch(() => null); if (!P) return done('Calibração pulada: sem o reconhecimento do corpo.');
+  const R = [], W = proc.width, Hh = proc.height, cv = document.createElement('canvas'); cv.width = vid.videoWidth; cv.height = vid.videoHeight; const g = cv.getContext('2d');
+  for (let n = 0; n < 12 && live; n++) { try { g.drawImage(vid, 0, 0, cv.width, cv.height); if (NIGHT.g > 1.05) nightAdd(g, cv, cv.width, cv.height); poseTs += 40;
+      const r = P.detectForVideo(cv, poseTs), lm = r && r.landmarks && r.landmarks[0];
+      if (lm) { const q = j => ({ x: lm[j].x * W, y: lm[j].y * Hh, v: lm[j].visibility == null ? 1 : lm[j].visibility });
+        if (q(11).v > 0.5 && q(12).v > 0.5 && (q(29).v > 0.4 || q(30).v > 0.4)) R.push({ h: Math.max(q(29).y, q(30).y, q(27).y, q(28).y) - (q(11).y + q(12).y) / 2, x: (q(27).x + q(28).x) / 2 }); } } catch (e) {}
+    await sleep(250); }
+  if (R.length < 5) return done('Não vi seu corpo inteiro: calibração pulada, uso o padrão.');
+  const hs = R.map(r => r.h).sort((a, b) => a - b), hm = hs[Math.floor(hs.length / 2)], k = hm / (FNORM * W / dS * MYH());
+  if (A.hoop && Math.abs(R[0].x - A.hoop.cx * W) > W * 0.12) return done('Você não estava na linha central: calibração pulada.');
+  if (!(k > 0.76 && k < 0.87)) return done('A medida saiu estranha: calibração pulada, uso o padrão.');
+  let L = []; try { L = JSON.parse(store('arremessos-calib') || 'null').L || []; } catch (e) {} L.push(+k.toFixed(4)); L = L.slice(-5); const km = L.slice().sort((a, b) => a - b)[Math.floor(L.length / 2)];
+  store('arremessos-calib', JSON.stringify({ k: km, L, date: new Date().toISOString() })); done('Calibrado ✓');
+}
+// ---------- correção por voz durante o treino (Chrome do celular): "errei", "cesta", "anula", "foi step back"
+const VC = { r: null, on: false, del: [] };
+const vcN = t => String(t || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
+function vcStart() {
+  VC.del = []; if (!AV.cmd) return; const SR = window.SpeechRecognition || window.webkitSpeechRecognition; if (!SR) { msg('Este navegador não tem reconhecimento de voz (use o Chrome).'); return; }
+  const r = new SR(); r.lang = 'pt-BR'; r.continuous = true; r.interimResults = false; VC.on = true; VC.r = r;
+  r.onresult = e => { for (let i = e.resultIndex; i < e.results.length; i++) if (e.results[i].isFinal) { try { vcCmd(e.results[i][0].transcript); } catch (x) { console.error(x); } } };
+  r.onend = () => { if (VC.on && live) setTimeout(() => { try { r.start(); } catch (e) {} }, 250); };
+  r.onerror = e => { if (e.error === 'not-allowed' || e.error === 'service-not-allowed') { VC.on = false; msg('Permita o microfone para corrigir por voz.'); } };
+  try { r.start(); } catch (e) {}
+}
+function vcStop() { VC.on = false; try { VC.r && VC.r.stop(); } catch (e) {} VC.r = null; }
+function vcMove(t) { // acha o movimento falado pelo nome
+  const c = x => vcN(x).replace(/[^a-z0-9]/g, ''), m = c(t); if (m.length < 3) return null; let best = null, bl = 0;
+  let part = null, pl = 1e9; for (const [k, v] of Object.entries(MVT)) for (const n of [c(v), c(v.replace(/\(.*?\)/g, '')), c(k)]) { if (n.length < 3) continue; if (n === m) return k;
+    if (m.includes(n) && n.length > bl) { best = k; bl = n.length; } else if (m.length >= 5 && n.includes(m) && n.length < pl) { part = k; pl = n.length; } }
+  return best || part;
+}
+function vcCmd(raw) {
+  if (!live || mk) return; if (window.speechSynthesis && speechSynthesis.speaking) return; // não confunde com a voz do próprio app
+  const t = vcN(raw), S = A.shots, said = S.filter(x => liveSaid.some(u => Math.abs(u - x.t) < 1)), s = said[said.length - 1]; if (!s) return; const i = S.indexOf(s);
+  const ok = txt => { $('hudL').innerHTML = `<span style="color:var(--cyan)">🎙 ${txt}</span>`; if ($('spk').checked) say(txt, true); render(); saveCur(); hudUpdate(); };
+  if (/\b(anula|anular|apaga|cancela|nao foi)\b/.test(t)) { VC.del.push(s.t); A.remove(i); liveSaid = liveSaid.filter(u => Math.abs(u - s.t) >= 1); return ok('Anulado.'); }
+  if (/\bfoi\b/.test(t)) { const k = vcMove(t.split(/\bfoi\b/).pop()); if (k) { s.mv = Object.assign({ fl: [] }, s.mv || {}, { ty: k, u: 1 }); s.vcL = 1; if (s.mv.fv) mvdbAdd(s.mv); return ok('Anotado: ' + MVT[k] + '.'); } }
+  if (/\b(errei|erro|errou|nao entrou|fora)\b/.test(t)) { A.review(i, false); return ok('Corrigido: erro.'); }
+  if (/\b(acertei|cesta|entrou|caiu)\b/.test(t)) { A.review(i, true); return ok('Corrigido: cesta.'); }
+}
+// ---------- revisão rápida ao terminar: todos os arremessos numa tela, toque para corrigir — cada correção ensina o banco de movimentos
+function revOpen() { if (!A.shots.length) return; let el = $('qrBox'); if (!el) { el = document.createElement('div'); el.id = 'qrBox'; el.style.cssText = 'position:fixed;inset:0;z-index:60;background:rgba(10,14,20,.98);overflow:auto;padding:10px 12px 40px;color:#fff'; el.style.setProperty('display', 'block', 'important'); (document.fullscreenElement || document.body).appendChild(el); } revDraw(); }
+function revDraw() {
+  const el = $('qrBox'); if (!el) return; const S = A.shots, c = S.filter(x => x.made).length;
+  el.innerHTML = `<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;position:sticky;top:-10px;background:#0a0e14;padding:8px 0;z-index:2"><b>🔎 Revisão rápida · ${c}/${S.length}</b><button id="revX" class="primary" style="min-height:44px">✓ Concluir</button></div>
+  <small style="color:var(--mute)">Toque em Cesta/Erro para trocar. Escolha o movimento certo ou toque ✓ se estiver certo — cada um ensina o app.${LP.saved && LP.saved.length ? ' Os movimentos ainda estão sendo analisados…' : ''}</small>` +
+  S.map((s, i) => { const mv = s.mv || {}, doubt = !mv.u && (mv.cf === 'baixa' || mv.cf === 'novo');
+    return `<div data-i="${i}" style="margin:8px 0;padding:8px;border:1px solid ${doubt ? '#a07800' : '#334'};border-radius:10px">
+    <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap"><b>#${s.n}</b><span>${s.geo && s.geo.dist != null ? fmtM(s.geo.dist) : '—'}</span>
+    <button data-a="m" style="min-height:40px;background:${s.made ? '#1f5e38' : '#6b1f1f'}">${s.made ? '✓ Cesta' : '✕ Erro'}</button>
+    <button data-a="del" style="min-height:40px">${revDel === i ? 'Apagar?' : '🗑'}</button>${doubt ? '<span class="fx" style="background:#7a5a00">❓ confira</span>' : ''}</div>
+    <div style="display:flex;align-items:center;gap:6px;margin-top:6px"><select data-a="ty" style="min-height:40px;flex:1;max-width:70%"><option value="">${mv.pose ? '– movimento' : 'sem o corpo'}</option>${Object.entries(MVT).map(([k, v]) => `<option value="${k}" ${mv.ty === k ? 'selected' : ''}>${v}</option>`).join('')}</select>
+    ${mv.u ? '<small style="color:var(--ok)">✓ conferido</small>' : mv.ty ? '<button data-a="ok" style="min-height:40px">✓ Certo</button>' : ''}</div></div>`; }).join('');
+  $('revX').onclick = () => { el.remove(); revDel = null; render(); saveCur(); };
+  for (const box of el.querySelectorAll('[data-i]')) { const i = +box.dataset.i, s = S[i];
+    box.querySelector('[data-a=m]').onclick = () => { A.review(i, !s.made); saveCur(); revDraw(); };
+    box.querySelector('[data-a=del]').onclick = () => { if (revDel !== i) { revDel = i; return revDraw(); } revDel = null; A.remove(i); saveCur(); revDraw(); };
+    box.querySelector('[data-a=ty]').onchange = e => { s.mv = Object.assign({ fl: [] }, s.mv || {}, { ty: e.target.value || null, u: 1 }); mvdbAdd(s.mv); saveCur(); revDraw(); };
+    const okb = box.querySelector('[data-a=ok]'); if (okb) okb.onclick = () => { s.mv = Object.assign({}, s.mv, { u: 1, uf: 1 }); mvdbAdd(s.mv); saveCur(); revDraw(); }; }
+}
+let revDel = null;
 function lpQueue(sh, then) { // fila: um arremesso por vez, sem travar a câmera
   LP.q.push({ sh, then }); if (LP.busy) return; LP.busy = true;
   (async () => { while (LP.q.length) { const it = LP.q.shift(); await sleep(700); let ok = false; try { ok = await lpShot(it.sh); } catch (e) { console.error(e); } try { it.then && it.then(ok); } catch (e) {} try { render(); saveCur(); hudUpdate(); } catch (e) {} } LP.busy = false; })();
@@ -3845,7 +3920,7 @@ function gateAsk(why) {
 }
 function gateGo() { // tudo certo: a contagem começa (ou volta) daqui
   try { const now = (performance.now() - startT) / 1000; for (let i = A.shots.length - 1; i >= 0; i--) if (!liveSaid.some(t => Math.abs(t - A.shots[i].t) < 1) && !A.shots[i].manual && A.shots[i].t < now) A.remove(i); } catch (e) {}
-  $('hudL').innerHTML = '<span style="color:var(--ok)">✓ Aro e linhas confirmados: contando</span>'; if ($('spk').checked) say('Aro e linhas confirmados. Pode arremessar.', true); hudUpdate();
+  $('hudL').innerHTML = '<span style="color:var(--ok)">✓ Aro e linhas confirmados: contando</span>'; if (AV.calib !== false && !window.__calDone && live) { calibRun().catch(e => { console.error(e); window.__calDone = 2; }); return; } if ($('spk').checked) say('Aro e linhas confirmados. Pode arremessar.', true); hudUpdate();
 }
 function gateCheck(why) { if (!live) return; if (gateOpen()) { gateHide(); return; } setTimeout(() => { if (live && !gateOpen() && !mk && !document.getElementById('lmBox')) gateAsk(why); }, 300); }
 async function linesMark() { // marcar as linhas à mão na foto de antes do toque
@@ -3974,7 +4049,7 @@ function recBar() { const b = $('bRecSave'); if (!b) return; const n = recParts.
 $('bip').checked = store('arremessos-bipe') !== '0'; $('bip').onchange = e => store('arremessos-bipe', e.target.checked ? '1' : '0');
 let AC = null;
 // ---------- aba Ao vivo: bipes, voz (o que falar), noite e marcação ----------
-const AV_DEF = { esq: true, esqModo: 'depois', b2: true, bErr: false, tom: 1000, vol: 0.35, cada: 5, rate: 1.05, voz: '', noite: 'auto', luz: false, aro: 'man', lin: 'man',
+const AV_DEF = { esq: true, esqModo: 'depois', b2: true, bErr: false, tom: 1000, vol: 0.35, cada: 5, rate: 1.05, voz: '', noite: 'auto', luz: false, aro: 'man', lin: 'man', calib: true, cmd: false, rev: true,
   say: { cont: true, pct: false, media: true, dist: false, ce: false, seq: false, mov: false, tempo: false, melhor: false, zona: false, mao: false, salto: false, solt: false, rec: true, falta: false, ult10: false, zonas: false, msalto: false, msolt: false, ritmo: false, mseq: false, comp: false, inc: false, dica: false, fim: true, curta: false } };
 let AV = (() => { try { const o = JSON.parse(store('arremessos-aovivo') || 'null'); return o ? { ...AV_DEF, ...o, say: { ...AV_DEF.say, ...(o.say || {}) } } : JSON.parse(JSON.stringify(AV_DEF)); } catch (e) { return JSON.parse(JSON.stringify(AV_DEF)); } })();
 const avSave = () => store('arremessos-aovivo', JSON.stringify(AV));
@@ -3989,12 +4064,12 @@ const AV_SAY = [
   ['inc', 'Frases de incentivo (depois de sequências e de vários erros)'], ['dica', 'Dicas quando o arremesso piora (salto baixo, soltura lenta, muitos erros de longe)'], ['fim', 'Resumo completo ao parar o treino'], ['curta', 'Falar de forma curta (só os números)'] ];
 function avForm() {
   $('avBip2').checked = AV.b2; $('avBipErr').checked = AV.bErr; $('avTom').value = String(AV.tom); $('avVol').value = AV.vol; $('avCada').value = String(AV.cada); $('avRate').value = AV.rate; $('avRateV').textContent = AV.rate.toFixed(2).replace('.', ',') + '×';
-  $('avEsq').checked = AV.esq !== false; $('avEsqModo').value = AV.esqModo || 'depois'; $('avNoite').value = AV.noite; $('avLuz').checked = AV.luz; $('avAro').value = AV.aro; $('avLin').value = AV.lin;
+  $('avEsq').checked = AV.esq !== false; $('avEsqModo').value = AV.esqModo || 'depois'; $('avNoite').value = AV.noite; $('avLuz').checked = AV.luz; $('avAro').value = AV.aro; $('avLin').value = AV.lin; $('avCalib').checked = AV.calib !== false; $('avCmd').checked = !!AV.cmd; $('avRev').checked = AV.rev !== false;
   $('avSay').innerHTML = AV_SAY.map(([k, n]) => k === '#' ? `<b style="margin-top:8px;opacity:.85">${n}</b>` : `<label class="row"><input type="checkbox" data-sk="${k}" ${AV.say[k] ? 'checked' : ''}> ${n}</label>`).join('');
   for (const c of $('avSay').querySelectorAll('input[data-sk]')) c.onchange = () => { AV.say[c.dataset.sk] = c.checked; avSave(); };
   try { const V = speechSynthesis.getVoices().filter(v => /^pt/i.test(v.lang)); $('avVoz').innerHTML = '<option value="">Automática</option>' + V.map(v => `<option value="${esc(v.name)}" ${AV.voz === v.name ? 'selected' : ''}>${esc(v.name)}</option>`).join(''); } catch (e) {}
 }
-for (const [id, k, f] of [['avBip2', 'b2', e => e.checked], ['avBipErr', 'bErr', e => e.checked], ['avTom', 'tom', e => +e.value], ['avVol', 'vol', e => +e.value], ['avCada', 'cada', e => +e.value], ['avNoite', 'noite', e => e.value], ['avLuz', 'luz', e => e.checked], ['avAro', 'aro', e => e.value], ['avLin', 'lin', e => e.value], ['avVoz', 'voz', e => e.value], ['avEsq', 'esq', e => e.checked], ['avEsqModo', 'esqModo', e => e.value]])
+for (const [id, k, f] of [['avBip2', 'b2', e => e.checked], ['avBipErr', 'bErr', e => e.checked], ['avTom', 'tom', e => +e.value], ['avVol', 'vol', e => +e.value], ['avCada', 'cada', e => +e.value], ['avNoite', 'noite', e => e.value], ['avLuz', 'luz', e => e.checked], ['avAro', 'aro', e => e.value], ['avLin', 'lin', e => e.value], ['avVoz', 'voz', e => e.value], ['avEsq', 'esq', e => e.checked], ['avEsqModo', 'esqModo', e => e.value], ['avCalib', 'calib', e => e.checked], ['avCmd', 'cmd', e => e.checked], ['avRev', 'rev', e => e.checked]])
   $(id).addEventListener('change', () => { AV[k] = f($(id)); avSave(); if ((k === 'luz' || k === 'noite') && live) camLight(); if (k === 'voz') pickVoice(); });
 $('avRate').oninput = () => { AV.rate = +$('avRate').value; $('avRateV').textContent = AV.rate.toFixed(2).replace('.', ',') + '×'; avSave(); };
 $('avTestB').onclick = () => { beep(true); setTimeout(() => beep(false), 700); };
@@ -4086,7 +4161,7 @@ async function liveStart() {
   try { wakeL = await navigator.wakeLock.request('screen'); } catch (e) { wakeL = null; }
   LP.buf = []; LP.saved = []; LP.q = []; LP.busy = false; LP.ok = 0; LP.fail = 0; LP.on = AV.esq !== false; if (LP.on) loadPose().catch(() => {}); const lpT = setInterval(() => { if (!live) { clearInterval(lpT); setTimeout(() => { LP.buf = []; }, 1500); return; } try { lpGrab(); } catch (e) {} }, 83);
   SNAP.buf = []; SNAP.touchAt = 0; const snapT = setInterval(() => { if (!live) return clearInterval(snapT); try { snapGrab(); } catch (e) {} }, 400);
-  GATE = { aro: false, lin: false, ask: false, bad: 0 }; try { gateHide(); } catch (e) {} talkMem = { recD: null, recS: null, lastInc: 0, lastDica: 0 }; NIGHT.g = 1; const nightT = setInterval(() => { if (!live) { clearInterval(nightT); vid.style.filter = ''; return; } try { nightTick(); vid.style.filter = nightFilter() === 'none' ? '' : nightFilter(); } catch (e) {} }, 2000); setTimeout(camLight, 3500);
+  window.__calDone = 0; vcStart(); GATE = { aro: false, lin: false, ask: false, bad: 0 }; try { gateHide(); } catch (e) {} talkMem = { recD: null, recS: null, lastInc: 0, lastDica: 0 }; NIGHT.g = 1; const nightT = setInterval(() => { if (!live) { clearInterval(nightT); vid.style.filter = ''; return; } try { nightTick(); vid.style.filter = nightFilter() === 'none' ? '' : nightFilter(); } catch (e) {} }, 2000); setTimeout(camLight, 3500);
   window.__ancOk = 0; A.setProfile(liveProfile()); prep(); cur.src = 'Ao vivo'; liveSaid = []; liveEnding = false; calStart(); vid.playbackRate = 1;
   setTimeout(() => { try { if (!live) return; if (proc.width && ancLoad() && ancCheck('Aro encontrado ✓')) { calDone('Aro encontrado ✓', true); window.__ancOk = 1; GATE.aro = true;
         if (MARKS && MARKS.manual && MARKS.date && Date.now() - Date.parse(MARKS.date) < 6 * 3600e3) GATE.lin = true; } // linhas marcadas à mão hoje, seguem o aro
@@ -4111,7 +4186,7 @@ async function liveStart() {
     if ((tick++ & 1) === 0 && !busy) { hudUpdate(); return; }
     if (lightSamples.length < 6 && proc.width) { lightSamples.push(pctx.getImageData(0, 0, proc.width, proc.height).data.slice()); if (lightSamples.length === 6) { const nt = setLight(lightSamples); A.setThr(nt ? 55 * Math.pow(GAINV, 0.25) : 55); if (nt) msg('Modo noturno ligado.'); } }
     const now = (performance.now() - startT) / 1000;
-    A.finalize(); try { classifyAll(); } catch (e) {}
+    A.finalize(); if (VC.del.length) for (let i = A.shots.length - 1; i >= 0; i--) if (VC.del.some(t => Math.abs(t - A.shots[i].t) < 0.6)) A.remove(i); try { classifyAll(); } catch (e) {}
     try { setFeet(); applyGeo(); } catch (e) {} // distância pelos pés e pelas marcas do chão já no ao vivo
     const S = A.shots;
     for (const sh of S.slice()) {
@@ -4133,20 +4208,22 @@ async function liveStart() {
   }, 1000);
 }
 function liveStop() {
-  clearInterval(liveT); liveT = null; if (mk) mkEnd(); calib = null;
+  clearInterval(liveT); liveT = null; if (mk) mkEnd(); calib = null; vcStop();
   const wasProg = PROG; if (PROG && !PROG.done) progEnd(true); PROG = null; $('hudPg').hidden = true;
   if (!live) return; setTimeout(() => autoBackup(), 6000);
   running = false; const end = (performance.now() - startT) / 1000;
   A.flush(end); A.finalize(); camMeasure(); setFeet(); setArcs(); applyGeo();
   if (GOAL && liveEnding) while (A.shots.length > GOAL) A.remove(A.shots.length - 1);
   cur.dur = cur.t0 ? (Date.now() - cur.t0) / 1000 : 0;
-  const recP = recStop(); recP.then(() => { recBar(); if (recParts.length) msg('Treino gravado. <button id="rsRec" class="primary" style="min-height:44px;margin-top:6px">💾 Salvar o vídeo na galeria</button>', true); });
+  const recP = recStop(); recP.then(() => { recBar(); if (recParts.length) msg('Treino gravado. <button id="rsRec" class="primary" style="min-height:44px;margin-top:6px">💾 Salvar o vídeo na galeria</button> <button id="rsRev" style="min-height:44px;margin-top:6px">🔎 Revisão rápida</button>', true); });
   recP.then(() => { if (stream && !live) { stream.getTracks().forEach(t => t.stop()); stream = null; } });
   try { wakeL && wakeL.release(); } catch (e) {} wakeL = null;
   live = false; vid.srcObject = null; reviewable = false; $('hud').hidden = true; exitFull();
   $('bLive').classList.remove('on'); $('bLive').textContent = '● Ao vivo com a câmera';
   render(); saveCur(); if (facing !== 'user') commitLearning(); A.setProfile(profile);
+  if (VC.del.length) for (let i = A.shots.length - 1; i >= 0; i--) if (VC.del.some(t => Math.abs(t - A.shots[i].t) < 0.6)) A.remove(i);
   if (LP.on && AV.esqModo !== 'vivo') setTimeout(() => lpAfter().catch(e => console.error(e)), 2500); // esqueleto dos arremessos, em segundo plano
+  if (AV.rev !== false && A.shots.length && !wasProg) setTimeout(() => { try { revOpen(); } catch (e) { console.error(e); } }, 3000);
   status('Treino ao vivo salvo: ' + A.shots.length + ' arremessos', 'on');
   if ($('spk').checked && !wasProg && AV.say.fim) say(summaryText() + (A.shots.some(x => x.geo && x.geo.dist != null) ? ` Média de distância: ${fmtM(A.shots.filter(x => x.geo && x.geo.dist != null).reduce((t, x, i, L) => t + x.geo.dist / L.length, 0))}.` : ''), true);
   if (wasProg) { cur.src = 'Treino: ' + wasProg.p.name; saveCur(); renderProgs(); }
@@ -4154,7 +4231,7 @@ function liveStop() {
 }
 $('bLive').onclick = () => { if (live) liveStop(); else liveStart(); };
 $('bRecSave').onclick = () => recSave().catch(e => msg('Não consegui salvar o vídeo: ' + e.message));
-$('msg').addEventListener('click', e => { if (e.target && e.target.id === 'rsRec') recSave().catch(x => msg('Não consegui salvar o vídeo: ' + x.message)); });
+$('msg').addEventListener('click', e => { if (e.target && e.target.id === 'rsRev') revOpen(); if (e.target && e.target.id === 'rsRec') recSave().catch(x => msg('Não consegui salvar o vídeo: ' + x.message)); });
 // ---------- perfil do jogador ----------
 const clamp99 = v => Math.max(1, Math.min(99, Math.round(v)));
 const rate = (v, v50, v90) => v == null || !isFinite(v) ? null : clamp99(50 + (v - v50) * 40 / (v90 - v50)); // 50 = bom para treino em casa, 90 = excelente
@@ -5229,7 +5306,7 @@ function bodyMetrics(F, t0) {
   // escala (pixels por metro) pela sua altura em pé: ombros até o calcanhar = 81,8% da altura. É 3× mais longo que o tronco, então erra 3× menos;
   // e ombros e calcanhares aparecem bem mesmo de costas para a câmera. Sem quadros em pé suficientes, usa o tronco como antes.
   const heelY = f => Math.max(P(f, 29).y, P(f, 30).y, P(f, 27).y, P(f, 28).y), shY = f => (P(f, 11).y + P(f, 12).y) / 2;
-  const stand = F.filter(f => f.t >= t0 - 1.4 && f.t <= (toI >= 0 ? G[toI].t - 0.35 : t0 - 0.6) && vis(f, 11) > 0.5 && vis(f, 12) > 0.5 && (vis(f, 29) > 0.4 || vis(f, 30) > 0.4)).map(f => (heelY(f) - shY(f)) / (0.818 * HM)).filter(v => v > 5).sort((x, y) => x - y);
+  const stand = F.filter(f => f.t >= t0 - 1.4 && f.t <= (toI >= 0 ? G[toI].t - 0.35 : t0 - 0.6) && vis(f, 11) > 0.5 && vis(f, 12) > 0.5 && (vis(f, 29) > 0.4 || vis(f, 30) > 0.4)).map(f => (heelY(f) - shY(f)) / (CALK() * HM)).filter(v => v > 5).sort((x, y) => x - y);
   const tor = medN(F.filter(f => Math.abs(f.t - R.t) < 0.3 && vis(f, 11) > 0.5).map(f => (P(f, 23).y + P(f, 24).y) / 2 - (P(f, 11).y + P(f, 12).y) / 2));
   const pxm = stand.length >= 3 ? stand[Math.floor(stand.length * 0.6)] : tor && tor > 6 ? tor / (HM * 0.30) : body / HM; let relH = (base - top(R)) / pxm + 0.17; // 60%: ignora quadros meio agachados
   try { const W = A.plPts(R.t - 0.12, R.t + 0.2).filter(g => g.b), wx = P(R, side[2]).x, wy = P(R, side[2]).y;
