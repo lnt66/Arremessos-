@@ -3822,14 +3822,22 @@ $('bip').checked = store('arremessos-bipe') !== '0'; $('bip').onchange = e => st
 let AC = null;
 // ---------- aba Ao vivo: bipes, voz (o que falar), noite e marcação ----------
 const AV_DEF = { b2: true, bErr: false, tom: 1000, vol: 0.35, cada: 5, rate: 1.05, voz: '', noite: 'auto', luz: false, aro: 'man', lin: 'man',
-  say: { cont: true, pct: false, media: true, dist: false, ce: false, seq: false, mov: false, tempo: false, melhor: false } };
+  say: { cont: true, pct: false, media: true, dist: false, ce: false, seq: false, mov: false, tempo: false, melhor: false, zona: false, mao: false, salto: false, solt: false, rec: true, falta: false, ult10: false, zonas: false, msalto: false, msolt: false, ritmo: false, mseq: false, comp: false, inc: false, dica: false, fim: true, curta: false } };
 let AV = (() => { try { const o = JSON.parse(store('arremessos-aovivo') || 'null'); return o ? { ...AV_DEF, ...o, say: { ...AV_DEF.say, ...(o.say || {}) } } : JSON.parse(JSON.stringify(AV_DEF)); } catch (e) { return JSON.parse(JSON.stringify(AV_DEF)); } })();
 const avSave = () => store('arremessos-aovivo', JSON.stringify(AV));
-const AV_SAY = [['cont', 'Arremessos e acertos ("20 arremessos, 12 acertos")'], ['pct', 'Porcentagem de acerto'], ['media', 'Média de distância do treino'], ['dist', 'Distância de cada arremesso (a cada arremesso)'], ['ce', '"Cesta" ou "errou" a cada arremesso'], ['seq', 'Sequência de cestas seguidas'], ['mov', 'Movimento do arremesso (ex.: step back)'], ['tempo', 'Tempo de treino'], ['melhor', 'Arremesso mais longo convertido']];
+const AV_SAY = [
+  ['#', 'A cada arremesso'],
+  ['ce', '"Cesta" ou "errou"'], ['dist', 'Distância do arremesso'], ['zona', 'Zona ("perto", "média", "de longe", "de três")'], ['mao', 'Mão do arremesso (direita / esquerda)'], ['mov', 'Movimento (ex.: step back, pull-up)'],
+  ['salto', 'Altura do salto'], ['solt', 'Tempo de soltura'], ['seq', 'Sequência de cestas seguidas (a partir de 3)'], ['rec', 'Recorde batido (cesta mais longa, maior sequência)'], ['falta', 'Quanto falta para a meta da série'],
+  ['#', 'No resumo (a cada tantos arremessos)'],
+  ['cont', 'Arremessos e acertos'], ['pct', 'Porcentagem de acerto'], ['ult10', 'Acerto nos últimos 10'], ['media', 'Média de distância do treino'], ['zonas', 'Acerto por zona (perto, média, longe)'],
+  ['msalto', 'Média do salto'], ['msolt', 'Média do tempo de soltura'], ['ritmo', 'Ritmo (arremessos por minuto)'], ['tempo', 'Tempo de treino'], ['melhor', 'Arremesso mais longo convertido'], ['mseq', 'Maior sequência do treino'], ['comp', 'Comparação com o seu treino anterior'],
+  ['#', 'Treinador'],
+  ['inc', 'Frases de incentivo (depois de sequências e de vários erros)'], ['dica', 'Dicas quando o arremesso piora (salto baixo, soltura lenta, muitos erros de longe)'], ['fim', 'Resumo completo ao parar o treino'], ['curta', 'Falar de forma curta (só os números)'] ];
 function avForm() {
   $('avBip2').checked = AV.b2; $('avBipErr').checked = AV.bErr; $('avTom').value = String(AV.tom); $('avVol').value = AV.vol; $('avCada').value = String(AV.cada); $('avRate').value = AV.rate; $('avRateV').textContent = AV.rate.toFixed(2).replace('.', ',') + '×';
   $('avNoite').value = AV.noite; $('avLuz').checked = AV.luz; $('avAro').value = AV.aro; $('avLin').value = AV.lin;
-  $('avSay').innerHTML = AV_SAY.map(([k, n]) => `<label class="row"><input type="checkbox" data-sk="${k}" ${AV.say[k] ? 'checked' : ''}> ${n}</label>`).join('');
+  $('avSay').innerHTML = AV_SAY.map(([k, n]) => k === '#' ? `<b style="margin-top:8px;opacity:.85">${n}</b>` : `<label class="row"><input type="checkbox" data-sk="${k}" ${AV.say[k] ? 'checked' : ''}> ${n}</label>`).join('');
   for (const c of $('avSay').querySelectorAll('input[data-sk]')) c.onchange = () => { AV.say[c.dataset.sk] = c.checked; avSave(); };
   try { const V = speechSynthesis.getVoices().filter(v => /^pt/i.test(v.lang)); $('avVoz').innerHTML = '<option value="">Automática</option>' + V.map(v => `<option value="${esc(v.name)}" ${AV.voz === v.name ? 'selected' : ''}>${esc(v.name)}</option>`).join(''); } catch (e) {}
 }
@@ -3837,24 +3845,55 @@ for (const [id, k, f] of [['avBip2', 'b2', e => e.checked], ['avBipErr', 'bErr',
   $(id).addEventListener('change', () => { AV[k] = f($(id)); avSave(); if ((k === 'luz' || k === 'noite') && live) camLight(); if (k === 'voz') pickVoice(); });
 $('avRate').oninput = () => { AV.rate = +$('avRate').value; $('avRateV').textContent = AV.rate.toFixed(2).replace('.', ',') + '×'; avSave(); };
 $('avTestB').onclick = () => { beep(true); setTimeout(() => beep(false), 700); };
-$('avTestV').onclick = () => { pickVoice(); say(liveTalkText({ a: 20, c: 12, med: 4.3, d: 5.2, made: true, seq: 3, mov: 'Step back', min: 18, best: 6.1 }, true) || 'A voz está desligada para tudo. Marque o que quer ouvir.', true); };
+$('avTestV').onclick = () => { pickVoice(); say(liveTalkText({ a: 20, c: 12, med: 4.3, d: 5.2, made: true, seq: 3, mov: 'Step back', min: 18, best: 6.1, mao: 'direita', j: 31, tp: 0.6, goal: 30, c10: 7, zs: [['perto', 5, 6], ['média', 4, 8], ['longe', 3, 6]], mj: 29, mtp: 0.6, rit: 2.4, mseq: 4, prev: 52, inc: 'Mão quente!', dica: null }, true) || 'A voz está desligada para tudo. Marque o que quer ouvir.', true); };
 $('avGo').onclick = () => { const tb = document.querySelector('#tabs [data-t="treino"]'); if (tb) tb.click(); if (!live) liveStart(); }; // a câmera fica na aba Treino
 try { speechSynthesis.addEventListener('voiceschanged', () => { pickVoice(); avForm(); }); } catch (e) {}
 setTimeout(() => { try { avForm(); } catch (e) { console.error(e); } }, 600);
 const fmtM = d => d.toFixed(1).replace('.', ',') + ' metros';
+const zonaDe = d => d == null ? null : d < 2 ? 'perto' : d < 4.5 ? 'média distância' : d < 6 ? 'de longe' : 'de três';
+const pctTxt = (c, a) => `${Math.round(100 * c / a)} por cento`;
 function liveTalkText(o, full) { // monta a frase com o que você escolheu ouvir
-  const p = [], S = AV.say, every = full || (o.a % AV.cada === 0);
-  if (S.ce) p.push(o.made ? 'Cesta' : 'Errou'); if (S.dist && o.d != null) p.push(fmtM(o.d)); if (S.mov && o.mov) p.push(o.mov);
-  if (every) { if (S.cont) p.push(`${o.a} ${o.a === 1 ? 'arremesso' : 'arremessos'}, ${o.c} ${o.c === 1 ? 'acerto' : 'acertos'}`); if (S.pct && o.a) p.push(`${Math.round(100 * o.c / o.a)} por cento`);
-    if (S.media && o.med != null) p.push('média de ' + fmtM(o.med)); if (S.tempo && o.min != null) p.push(`${o.min} ${o.min === 1 ? 'minuto' : 'minutos'}`); if (S.melhor && o.best != null) p.push('mais longa: ' + fmtM(o.best)); }
+  const p = [], S = AV.say, K = S.curta, every = full || (o.a % AV.cada === 0);
+  if (S.ce) p.push(o.made ? 'Cesta' : 'Errou');
+  if (S.dist && o.d != null) p.push(fmtM(o.d)); if (S.zona && o.d != null) p.push(zonaDe(o.d)); if (S.mao && o.mao) p.push(K ? o.mao : 'mão ' + o.mao); if (S.mov && o.mov) p.push(o.mov);
+  if (S.salto && o.j != null) p.push(K ? `salto ${Math.round(o.j)}` : `salto de ${Math.round(o.j)} centímetros`); if (S.solt && o.tp != null) p.push(K ? `soltura ${o.tp.toFixed(1).replace('.', ',')}` : `soltura em ${o.tp.toFixed(1).replace('.', ',')} segundo`);
   if (S.seq && o.seq >= 3 && o.made) p.push(`${o.seq} seguidas`);
-  return p.join('. ') + (p.length ? '.' : '');
+  if (S.rec && o.recD) p.push(K ? 'recorde de distância' : `Recorde! Sua cesta mais longa: ${fmtM(o.recD)}`); if (S.rec && o.recS) p.push(K ? 'recorde de sequência' : `Recorde de sequência: ${o.recS} seguidas`);
+  if (S.falta && o.goal) { const f = o.goal - o.a; if (f > 0 && (f <= 5 || f % 10 === 0)) p.push(`faltam ${f}`); }
+  if (every) {
+    if (S.cont) p.push(K ? `${o.c} de ${o.a}` : `${o.a} ${o.a === 1 ? 'arremesso' : 'arremessos'}, ${o.c} ${o.c === 1 ? 'acerto' : 'acertos'}`); if (S.pct && o.a) p.push(pctTxt(o.c, o.a));
+    if (S.ult10 && o.a >= 10) p.push(K ? `últimos 10: ${o.c10}` : `${o.c10} dos últimos 10`); if (S.media && o.med != null) p.push(K ? 'média ' + fmtM(o.med) : 'média de ' + fmtM(o.med));
+    if (S.zonas && o.zs) for (const [n, c, a] of o.zs) if (a >= 3) p.push(`${n}: ${c} de ${a}`);
+    if (S.msalto && o.mj != null) p.push(`salto médio ${Math.round(o.mj)} centímetros`); if (S.msolt && o.mtp != null) p.push(`soltura média ${o.mtp.toFixed(1).replace('.', ',')} segundo`);
+    if (S.ritmo && o.rit != null) p.push(`${o.rit.toFixed(1).replace('.', ',')} arremessos por minuto`); if (S.tempo && o.min != null) p.push(`${o.min} ${o.min === 1 ? 'minuto' : 'minutos'}`);
+    if (S.melhor && o.best != null) p.push((K ? 'mais longa ' : 'cesta mais longa: ') + fmtM(o.best)); if (S.mseq && o.mseq >= 2) p.push(`maior sequência ${o.mseq}`);
+    if (S.comp && o.prev != null && o.a >= 5) { const d = Math.round(100 * o.c / o.a) - o.prev; p.push(Math.abs(d) < 3 ? 'igual ao treino anterior' : d > 0 ? `${d} pontos acima do treino anterior` : `${-d} pontos abaixo do treino anterior`); }
+  }
+  if (S.inc && o.inc) p.push(o.inc); if (S.dica && o.dica) p.push(o.dica);
+  return (p.join('. ') + (p.length ? '.' : '')).replace(/([!?.])\./g, '$1');
 }
+const INC_BOM = ['Isso aí!', 'Mão quente!', 'Está pegando fogo!', 'Continua assim!', 'Que fase!'], INC_RUIM = ['Calma, respira e foca no aro.', 'Vamos, a próxima cai.', 'Ajusta e segue.', 'Pés firmes, olho no aro.'];
+let talkMem = { recD: null, recS: null, lastInc: 0, lastDica: 0 };
 function liveTalk(sh, S) {
   const upto = S.filter(x => x.t <= sh.t), c = upto.filter(x => x.made).length, a = upto.length, G = upto.filter(x => x.geo && x.geo.dist != null);
-  let seq = 0; for (let i = upto.length - 1; i >= 0 && upto[i].made; i--) seq++;
-  const best = upto.filter(x => x.made && x.geo && x.geo.dist != null).reduce((m, x) => Math.max(m, x.geo.dist), -1);
-  const t = liveTalkText({ a, c, made: sh.made, d: sh.geo && sh.geo.dist, med: G.length ? G.reduce((t2, x) => t2 + x.geo.dist, 0) / G.length : null, seq, mov: sh.mv && sh.mv.ty ? MVT[sh.mv.ty].split(' (')[0] : null, min: Math.round((performance.now() - startT) / 60000), best: best > 0 ? best : null });
+  let seq = 0; for (let i = upto.length - 1; i >= 0 && upto[i].made; i--) seq++; let miss = 0; for (let i = upto.length - 1; i >= 0 && !upto[i].made; i--) miss++;
+  let run = 0, mseq = 0; for (const x of upto) { run = x.made ? run + 1 : 0; if (run > mseq) mseq = run; }
+  const best = upto.filter(x => x.made && x.geo && x.geo.dist != null).reduce((m, x) => Math.max(m, x.geo.dist), -1), avgN = L => L.length ? L.reduce((t, v) => t + v, 0) / L.length : null;
+  // recordes de todos os treinos (sem contar o de agora)
+  if (talkMem.recD == null) { let d = 0, sq = 0; for (const h of hist) { if (cur && h.id === cur.id) continue; let r = 0; for (const x of (h.shots || [])) { if (x[0] && x[1] != null && x[1] <= 11) d = Math.max(d, x[1]); r = x[0] ? r + 1 : 0; sq = Math.max(sq, r); } } talkMem.recD = d; talkMem.recS = sq; }
+  let recD = null, recS = null; const d0 = sh.geo && sh.geo.dist; if (sh.made && d0 != null && talkMem.recD > 0 && d0 > talkMem.recD + 0.2) { recD = d0; talkMem.recD = d0; } if (sh.made && talkMem.recS >= 3 && seq > talkMem.recS) { recS = seq; talkMem.recS = seq; }
+  const zs = [['perto', 0, 2], ['média', 2, 4.5], ['longe', 4.5, 99]].map(([n, lo, hi]) => { const Z = G.filter(x => x.geo.dist >= lo && x.geo.dist < hi); return [n, Z.filter(x => x.made).length, Z.length]; });
+  const J = upto.map(x => x.body && x.body.j).filter(v => v != null), TP = upto.map(x => x.body && x.body.tp).filter(v => v != null), min = (performance.now() - startT) / 60000;
+  const prevH = histDays(hist).filter(h => !(cur && (h.ids || [h.id]).includes(cur.id)) && (+h.a || 0) >= 10).sort((x, y) => x.date < y.date ? 1 : -1)[0];
+  // incentivo e dicas (no máximo a cada 40 s)
+  let inc = null, dica = null; const now = performance.now();
+  if (now - talkMem.lastInc > 40000) { if (sh.made && seq >= 3 && seq % 3 === 0) inc = INC_BOM[seq % INC_BOM.length]; else if (miss >= 4) inc = INC_RUIM[miss % INC_RUIM.length]; if (inc) talkMem.lastInc = now; }
+  if (now - talkMem.lastDica > 60000 && a >= 10) { const L10 = upto.slice(-10), j10 = avgN(L10.map(x => x.body && x.body.j).filter(v => v != null)), jAll = avgN(J), tp10 = avgN(L10.map(x => x.body && x.body.tp).filter(v => v != null)), tpAll = avgN(TP), far = L10.filter(x => x.geo && x.geo.dist >= 4.5);
+    if (j10 != null && jAll != null && j10 < jAll * 0.8) dica = 'Seu salto caiu. Suba mais ou descanse um pouco.'; else if (tp10 != null && tpAll != null && tp10 > tpAll * 1.2) dica = 'Sua soltura ficou mais lenta. Solte mais rápido.'; else if (far.length >= 5 && far.filter(x => x.made).length <= 1) dica = 'De longe está errando muito. Chegue um pouco mais perto e volte depois.';
+    if (dica) talkMem.lastDica = now; }
+  const t = liveTalkText({ a, c, made: sh.made, d: d0, med: avgN(G.map(x => x.geo.dist)), seq, mov: sh.mv && sh.mv.ty ? MVT[sh.mv.ty].split(' (')[0] : null, min: Math.round(min), best: best > 0 ? best : null,
+    mao: sh.body && sh.body.h ? (sh.body.h === 'E' ? 'esquerda' : 'direita') : null, j: sh.body && sh.body.j, tp: sh.body && sh.body.tp, recD, recS, goal: GOAL || null, c10: upto.slice(-10).filter(x => x.made).length,
+    zs, mj: avgN(J), mtp: avgN(TP), rit: min > 1 ? a / min : null, mseq, prev: prevH ? Math.round(100 * (+prevH.c || 0) / (+prevH.a || 1)) : null, inc, dica });
   if (t) say(t, false);
 }
 // ---------- modo noite: a imagem é clareada para o app (e para você) enxergar a bola e as linhas ----------
@@ -3891,7 +3930,7 @@ async function liveStart() {
   vid.srcObject = stream; vid.removeAttribute('src'); live = true;
   await vid.play().catch(() => {}); recParts = []; recBar(); recStart(stream);
   try { wakeL = await navigator.wakeLock.request('screen'); } catch (e) { wakeL = null; }
-  NIGHT.g = 1; const nightT = setInterval(() => { if (!live) { clearInterval(nightT); vid.style.filter = ''; return; } try { nightTick(); vid.style.filter = nightFilter() === 'none' ? '' : nightFilter(); } catch (e) {} }, 2000); setTimeout(camLight, 3500);
+  talkMem = { recD: null, recS: null, lastInc: 0, lastDica: 0 }; NIGHT.g = 1; const nightT = setInterval(() => { if (!live) { clearInterval(nightT); vid.style.filter = ''; return; } try { nightTick(); vid.style.filter = nightFilter() === 'none' ? '' : nightFilter(); } catch (e) {} }, 2000); setTimeout(camLight, 3500);
   window.__ancOk = 0; A.setProfile(liveProfile()); prep(); cur.src = 'Ao vivo'; liveSaid = []; liveEnding = false; calStart(); vid.playbackRate = 1;
   setTimeout(() => { try { if (live && proc.width && ancCheck('Aro encontrado ✓ Pode começar')) { calDone('Aro encontrado ✓ Pode começar', true); window.__ancOk = 1; } else if (live && AV.aro === 'man' && !mk) { mkStart(); if ($('spk').checked) say('Toque no aro para marcar.', true); } } catch (e) { console.error(e); } }, 1800);
   setTimeout(() => { try { if (!live || !proc.width || window.__ancOk) return; const sim = sceneSim(proc); if (sim == null && A.hoop) sceneSave(proc); if (sim != null && sim < 0.5) { forgetCourt(); calStart(); $('hudL').innerHTML = '<span style="color:var(--cyan)">Câmera em lugar novo: procurando o aro. Se demorar, toque em Marcar aro.</span>'; if ($('spk').checked) say('Câmera em lugar novo. Procurando o aro.', true); } } catch (e) { console.error(e); } }, 1800);
@@ -3946,7 +3985,7 @@ function liveStop() {
   $('bLive').classList.remove('on'); $('bLive').textContent = '● Ao vivo com a câmera';
   render(); saveCur(); if (facing !== 'user') commitLearning(); A.setProfile(profile);
   status('Treino ao vivo salvo: ' + A.shots.length + ' arremessos', 'on');
-  if ($('spk').checked && !wasProg) say(summaryText(), true);
+  if ($('spk').checked && !wasProg && AV.say.fim) say(summaryText() + (A.shots.some(x => x.geo && x.geo.dist != null) ? ` Média de distância: ${fmtM(A.shots.filter(x => x.geo && x.geo.dist != null).reduce((t, x, i, L) => t + x.geo.dist / L.length, 0))}.` : ''), true);
   if (wasProg) { cur.src = 'Treino: ' + wasProg.p.name; saveCur(); renderProgs(); }
   setTimeout(() => { try { checkAch(true); } catch (e) {} }, 800);
 }
