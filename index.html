@@ -3593,7 +3593,8 @@ function hudUpdate() {
   let run = 0; for (let i = S.length - 1; i >= 0 && S[i].made; i--) run++;
   $('hudA').innerHTML = GOAL ? `${a}<span class="hudgoal"> / ${GOAL}</span>` : a; $('hudC').textContent = c; $('hudP').textContent = a ? Math.round(100 * c / a) + '%' : '–'; $('hudS').textContent = run;
   $('hudT').textContent = fmtT((performance.now() - startT) / 1000);
-  if (mk || calib) return;
+  if (mk) return; if (live && !gateOpen() && !calib) { const falta = [!GATE.aro && 'aro', !GATE.lin && 'linhas'].filter(Boolean).join(' e '); $('hudL').innerHTML = `<span style="color:#ffd23f">⏸ Contagem pausada: falta ${falta}</span>`; return; }
+  if (calib) return;
   if (!A.hoop) { $('hudL').innerHTML = (performance.now() - startT > 5000) ? '<span style="color:#ffb347">Não achei o aro: toque em ◎ Marcar aro</span>' : 'Procurando o aro…'; return; }
   if (!S.length && A.fromPrior && !calOk && !(liveProfile() && liveProfile().hoopFixed) && performance.now() - startT > 5000) { $('hudL').innerHTML = 'O círculo azul está no aro? Se não, toque em ◎ Marcar aro'; return; }
   const L = S[S.length - 1]; $('hudL').innerHTML = L ? `<span style="color:${L.made ? 'var(--ok)' : 'var(--bad)'}">${L.made ? 'Cesta' : 'Erro'}</span>${L.geo ? ' · ' + L.geo.dist.toFixed(1).replace('.', ',') + ' m' : ''}` : '';
@@ -3697,15 +3698,52 @@ function ancCheck(why) { // confere o aro pela âncora; devolve true se achou
   if (h && Math.hypot(h.cx * W - nx, h.y * H - ny) < 1.5) return true; // já está no lugar
   ancApply(r, a); if (why) { $('hudL').innerHTML = `<span style="color:var(--ok)">${why}</span>`; } return true;
 }
+// ---------- garantia do ao vivo: a contagem só vale com o aro e as linhas confirmados ----------
+// manual (você marcou) vale direto; automático só vale depois que você confere o desenho e toca em "Está certo".
+let GATE = { aro: false, lin: false, ask: false, bad: 0 };
+const gateOpen = () => GATE.aro && GATE.lin;
+function gateC() { let c = $('gateC'); if (!c) { c = document.createElement('canvas'); c.id = 'gateC'; c.style.cssText = 'pointer-events:none;z-index:3'; vid.parentNode.appendChild(c); } return c; }
+function gateDraw() { // desenha o aro e as linhas que o app está usando, em cima da imagem
+  const c = gateC(), W = vid.videoWidth, H = vid.videoHeight; if (!W) return; c.width = W; c.height = H; const x = c.getContext('2d'); x.clearRect(0, 0, W, H); c.hidden = false;
+  const h = hoopNorm(); if (h) { x.strokeStyle = '#3fd0e0'; x.lineWidth = Math.max(3, W / 300); x.beginPath(); x.ellipse(h.cx * W, h.y * H, h.w * W / 2, Math.max(3, h.w * W * 0.14), 0, 0, 7); x.stroke(); }
+  if (MARKS && MARKS.H) { const Mh = MARKS.hoop, k = h && Mh && Mh.w ? h.w / Mh.w : 1;
+    const P = (a, b) => { const q = hApply(MARKS.H, a, b); if (!isFinite(q[0])) return null; return h && Mh ? [h.cx + (q[0] - Mh.cx) * k, h.y + (q[1] - Mh.y) * k] : q; };
+    const line = L => { x.beginPath(); let f = true; for (const [a, b] of L) { const q = P(a, b); if (!q) continue; if (f) { x.moveTo(q[0] * W, q[1] * H); f = false; } else x.lineTo(q[0] * W, q[1] * H); } x.stroke(); };
+    x.lineWidth = Math.max(3, W / 320); x.setLineDash([W / 60, W / 120]); x.strokeStyle = '#ffd23f';
+    for (const r of (MARKS.rad || MK_R())) { const L = []; for (let a = -88; a <= 88; a += 3) { const t = a * Math.PI / 180; L.push([r * Math.sin(t), r * Math.cos(t)]); } line(L); }
+    line([[0, 0], [0, 7.5]]); x.strokeStyle = '#ffffff'; line([[-LM_FTL / 2, LM_FT], [LM_FTL / 2, LM_FT]]); x.setLineDash([]); }
+}
+function gateHide() { const c = $('gateC'); if (c) c.hidden = true; const b = $('gateBox'); if (b) b.remove(); GATE.ask = false; }
+function gateAsk(why) { // pede para conferir o que foi achado sozinho
+  if (!live || mk) return; gateDraw(); GATE.ask = true; let b = $('gateBox');
+  if (!b) { b = document.createElement('div'); b.id = 'gateBox'; b.style.cssText = 'position:absolute;right:8px;top:8px;z-index:7;background:rgba(10,8,6,.88);border:2px solid #ffd23f;border-radius:14px;padding:8px 10px;max-width:min(40%,330px);text-align:center;font-size:13px'; $('hud').appendChild(b); }
+  const falta = [!GATE.aro && 'aro', !GATE.lin && 'linhas'].filter(Boolean).join(' e ');
+  b.innerHTML = `<b>⏸ Contagem pausada</b><br><small>${esc(why || '')} Confira: o círculo azul está em cima do aro e os traços amarelos em cima das linhas pintadas (2, 4, 6 m, central e lance livre)?</small><div style="display:flex;gap:6px;justify-content:center;flex-wrap:wrap;margin-top:8px;pointer-events:auto">
+    <button class="hudb" id="gOk" style="background:#2e9e5b">✓ Está certo</button><button class="hudb" id="gAro">◎ Marcar aro</button><button class="hudb" id="gLin">📏 Marcar linhas</button></div>`;
+  b.style.pointerEvents = 'auto';
+  $('gOk').onclick = e => { e.stopPropagation(); if (!A.hoop) { gateAsk('Ainda não achei o aro.'); return; } if (!MARKS || !MARKS.H) { gateAsk('Ainda não tenho as linhas.'); return; } GATE.aro = GATE.lin = true; GATE.bad = 0; gateHide(); gateGo(); };
+  $('gAro').onclick = e => { e.stopPropagation(); gateHide(); mkStart(); };
+  $('gLin').onclick = e => { e.stopPropagation(); gateHide(); $('hudLines').click(); };
+  $('hudL').innerHTML = `<span style="color:#ffd23f">⏸ Contagem pausada: falta confirmar ${falta}</span>`;
+}
+function gateGo() { // tudo certo: a contagem começa (ou volta) daqui
+  try { const now = (performance.now() - startT) / 1000; for (let i = A.shots.length - 1; i >= 0; i--) if (!liveSaid.some(t => Math.abs(t - A.shots[i].t) < 1) && !A.shots[i].manual && A.shots[i].t < now) A.remove(i); } catch (e) {}
+  $('hudL').innerHTML = '<span style="color:var(--ok)">✓ Aro e linhas confirmados: contando</span>'; if ($('spk').checked) say('Aro e linhas confirmados. Pode arremessar.', true); hudUpdate();
+}
+function gateCheck(why) { // depois de achar ou marcar alguma coisa: decide se precisa pedir confirmação
+  if (!live) return; if (gateOpen()) { gateHide(); return; }
+  if (GATE.aro && !GATE.lin && AV.lin === 'man' && !mk) { $('hudLines').click(); return; } // aro ok: marcar as linhas
+  setTimeout(() => { if (live && !gateOpen() && !mk && !document.getElementById('lmBox')) gateAsk(why); }, 400);
+}
 function mkConfirm() {
   const [a, b] = mk.pts, pw = proc.width, ph = proc.height, x0 = Math.min(a[0], b[0]), x1 = Math.max(a[0], b[0]), w = Math.max(3, x1 - x0), y = (a[1] + b[1]) / 2;
   const Hn = { cx: (x0 + x1) / 2 / pw, y: y / ph, w: w / pw, x0: x0 / pw, x1: x1 / pw, top: (y - w * 0.12) / ph, bot: (y + w * 0.12) / ph };
-  ancSave(ancMake(Hn)); setHoop(Hn); // a âncora vem da imagem congelada, antes de qualquer esbarrão
-  if (AV.lin === 'auto') { mkEnd(); calDone('Aro marcado ✓ Pode começar'); setTimeout(() => { try { if (ancCheck('Aro conferido ✓ (corrigi o celular que mexeu)') && $('spk').checked) say('Aro conferido.', true); } catch (e) {} }, 2500); return; }
+  ancSave(ancMake(Hn)); setHoop(Hn); GATE.aro = true; // a âncora vem da imagem congelada, antes de qualquer esbarrão
+  if (AV.lin === 'auto') { mkEnd(); calDone('Aro marcado ✓'); setTimeout(() => { try { ancCheck('Aro conferido ✓'); } catch (e) {} gateCheck('Linhas encaixadas sozinhas.'); }, 3500); return; }
   const fz = document.createElement('canvas'); fz.width = vid.videoWidth; fz.height = vid.videoHeight; { const g0 = fz.getContext('2d'); g0.filter = nightFilter(); g0.drawImage(vid, 0, 0); } // a mesma imagem parada (clareada à noite), para marcar as linhas
   $('zoomC').hidden = true; $('hudOk').hidden = true; $('hudRedo').hidden = true;
   if ($('spk').checked) say('Agora marque as linhas.', true);
-  lineMarker(fz, { hoop: Hn }).catch(e => { console.error(e); return false; }).then(ok => { mkEnd(); calDone(ok ? 'Aro e linhas marcados ✓ Pode começar' : 'Aro marcado ✓ Pode começar');
+  lineMarker(fz, { hoop: Hn }).catch(e => { console.error(e); return false; }).then(ok => { if (ok) GATE.lin = true; mkEnd(); calDone(ok ? 'Aro e linhas marcados ✓ Pode começar' : 'Aro marcado ✓'); if (gateOpen()) gateGo(); else gateCheck('Faltam as linhas.');
     setTimeout(() => { try { if (ancCheck('Aro e linhas conferidos ✓ (corrigi o celular que mexeu)') && $('spk').checked) say('Conferido. Pode começar.', true); } catch (e) { console.error(e); } }, 2500); });
 }
 function setHoop(H) {
@@ -3715,7 +3753,7 @@ $('hudMark').onclick = e => { e.stopPropagation(); if (mk) mkEnd(); else mkStart
 // ao vivo: marcar as linhas do chão à mão em cima da imagem de agora (a contagem pausa enquanto isso)
 $('hudLines').onclick = async e => { e.stopPropagation(); if (!live || !vid.videoWidth || mk) return;
   const c = document.createElement('canvas'); c.width = vid.videoWidth; c.height = vid.videoHeight; { const g0 = c.getContext('2d'); g0.filter = nightFilter(); g0.drawImage(vid, 0, 0); }
-  running = false; try { const ok = await lineMarker(c, { hoop: hoopNorm() || (MARKS && MARKS.hoop) }); if (ok) setTimeout(() => { try { ancCheck('Linhas e aro conferidos ✓'); } catch (e) {} }, 2500); } catch (err) { console.error(err); }
+  running = false; try { const ok = await lineMarker(c, { hoop: hoopNorm() || (MARKS && MARKS.hoop) }); if (ok) { GATE.lin = true; if (gateOpen()) setTimeout(gateGo, 300); else gateCheck(''); } else if (!gateOpen()) gateCheck(''); if (ok) setTimeout(() => { try { ancCheck('Linhas e aro conferidos ✓'); } catch (e) {} }, 2500); } catch (err) { console.error(err); }
   if (!live) return; running = true; loop(); try { setFeet(); applyGeo(); render(); renderCamSt(); } catch (err) {} try { goFull(); } catch (err) {} };
 $('hudRedo').onclick = e => { e.stopPropagation(); if (mk) { mk.pts = []; mk.step = 0; mk.z = null; $('zoomC').hidden = true; $('hudOk').hidden = true; $('hudRedo').hidden = true; mkMsg('Toque perto do aro'); } };
 $('hudOk').onclick = e => { e.stopPropagation(); if (mk && mk.pts.length === 2) mkConfirm(); };
@@ -3762,9 +3800,10 @@ async function liveMarks(gap = 450) { // ao vivo: junta alguns quadros (você se
   if (AV.lin !== 'auto' && MARKS && MARKS.manual && MARKS.date && Date.now() - Date.parse(MARKS.date) < 6 * 3600e3) return; // linhas marcadas à mão hoje: valem elas, sem encaixe automático por cima
   const L = []; for (let i = 0; i < 7 && live && vid.videoWidth; i++) { try { L.push(hiGrab(vid, vid.videoWidth, vid.videoHeight, 0)); } catch (e) {} await sleep(gap); }
   if (!live || L.length < 5 || (AV.lin !== 'auto' && MARKS && MARKS.manual && MARKS.date && Date.now() - Date.parse(MARKS.date) < 6 * 3600e3)) return; const r = marksFromImgs(L); setMarks(r, A.hoop); // (de novo: você pode ter marcado à mão enquanto eu juntava os quadros) if (MARKS) { try { applyGeo(); render(); } catch (e) {} }
-  try { const ok = mkLastRefine && mkLastRefine.ok; if (!mk) { const el = document.createElement('div'); el.className = 'lnOk'; el.textContent = ok ? '📏 Linhas da quadra encontradas ✓' : '📏 Não achei as linhas sozinho: toque em 📏 Linhas'; el.style.cssText = 'position:absolute;left:50%;top:12px;transform:translateX(-50%);z-index:6;padding:8px 14px;border-radius:20px;font-weight:700;background:' + (ok ? 'rgba(46,158,91,.9)' : 'rgba(200,120,0,.92)'); $('hud').appendChild(el); setTimeout(() => el.remove(), 5000); if ($('spk').checked) say(ok ? 'Linhas encontradas.' : 'Não achei as linhas.', false); } } catch (e) {}
+  try { const ok = mkLastRefine && mkLastRefine.ok; if (!mk) { const el = document.createElement('div'); el.className = 'lnOk'; el.textContent = ok ? '📏 Linhas da quadra encontradas ✓' : '📏 Não achei as linhas sozinho: toque em 📏 Linhas'; el.style.cssText = 'position:absolute;left:84px;bottom:70px;max-width:45%;z-index:6;padding:8px 14px;border-radius:20px;font-weight:700;background:' + (ok ? 'rgba(46,158,91,.9)' : 'rgba(200,120,0,.92)'); $('hud').appendChild(el); setTimeout(() => el.remove(), 5000); if ($('spk').checked) say(ok ? 'Linhas encontradas.' : 'Não achei as linhas.', false); } if (GATE.ask) gateAsk(); } catch (e) {}
 }
 function calDone(text, kept) { // aro confirmado no mesmo lugar: os arremessos da calibração também contam
+  setTimeout(() => { if (live && !gateOpen() && !mk && !GATE.ask && !document.getElementById('lmBox')) gateCheck('Achei o aro e as linhas sozinho.'); }, 5000);
   setTimeout(() => { liveMarks().catch(() => {}); }, 300); setTimeout(() => { try { if (live && A.hoop) sceneSave(proc); } catch (e) {} }, 400);
   const h = A.hoop, h0 = calib && calib.h0, W = proc.width || 480, H = proc.height || 270;
   const same = kept || (h && h0 && Math.abs(h.cx / W - h0.cx) < h0.w * 0.5 && Math.abs(h.y / H - h0.y) < h0.w * 0.5 * W / H);
@@ -3930,14 +3969,18 @@ async function liveStart() {
   vid.srcObject = stream; vid.removeAttribute('src'); live = true;
   await vid.play().catch(() => {}); recParts = []; recBar(); recStart(stream);
   try { wakeL = await navigator.wakeLock.request('screen'); } catch (e) { wakeL = null; }
-  talkMem = { recD: null, recS: null, lastInc: 0, lastDica: 0 }; NIGHT.g = 1; const nightT = setInterval(() => { if (!live) { clearInterval(nightT); vid.style.filter = ''; return; } try { nightTick(); vid.style.filter = nightFilter() === 'none' ? '' : nightFilter(); } catch (e) {} }, 2000); setTimeout(camLight, 3500);
+  GATE = { aro: false, lin: false, ask: false, bad: 0 }; try { gateHide(); } catch (e) {} talkMem = { recD: null, recS: null, lastInc: 0, lastDica: 0 }; NIGHT.g = 1; const nightT = setInterval(() => { if (!live) { clearInterval(nightT); vid.style.filter = ''; return; } try { nightTick(); vid.style.filter = nightFilter() === 'none' ? '' : nightFilter(); } catch (e) {} }, 2000); setTimeout(camLight, 3500);
   window.__ancOk = 0; A.setProfile(liveProfile()); prep(); cur.src = 'Ao vivo'; liveSaid = []; liveEnding = false; calStart(); vid.playbackRate = 1;
-  setTimeout(() => { try { if (live && proc.width && ancCheck('Aro encontrado ✓ Pode começar')) { calDone('Aro encontrado ✓ Pode começar', true); window.__ancOk = 1; } else if (live && AV.aro === 'man' && !mk) { mkStart(); if ($('spk').checked) say('Toque no aro para marcar.', true); } } catch (e) { console.error(e); } }, 1800);
+  setTimeout(() => { try { if (live && proc.width && ancCheck('Aro encontrado ✓')) { calDone('Aro encontrado ✓', true); window.__ancOk = 1; GATE.aro = true;
+        if (MARKS && MARKS.manual && MARKS.date && Date.now() - Date.parse(MARKS.date) < 6 * 3600e3) GATE.lin = true; // linhas marcadas à mão hoje, seguem o aro
+        if (gateOpen()) gateGo(); else if (AV.lin === 'man') $('hudLines').click(); else setTimeout(() => gateCheck('Aro achado pela tabela; linhas encaixadas sozinhas.'), 3500); }
+      else if (live && AV.aro === 'man' && !mk) { mkStart(); if ($('spk').checked) say('Toque no aro para marcar.', true); }
+      else if (live) setTimeout(() => { if (live && !gateOpen() && !GATE.ask && !mk && !document.getElementById('lmBox')) gateAsk(A.hoop ? 'Confira o que achei sozinho.' : 'Ainda não achei o aro: marque à mão ou faça alguns arremessos.'); }, 6000); } catch (e) { console.error(e); } }, 1800);
   setTimeout(() => { try { if (!live || !proc.width || window.__ancOk) return; const sim = sceneSim(proc); if (sim == null && A.hoop) sceneSave(proc); if (sim != null && sim < 0.5) { forgetCourt(); calStart(); $('hudL').innerHTML = '<span style="color:var(--cyan)">Câmera em lugar novo: procurando o aro. Se demorar, toque em Marcar aro.</span>'; if ($('spk').checked) say('Câmera em lugar novo. Procurando o aro.', true); } } catch (e) { console.error(e); } }, 1800);
   $('bLive').classList.add('on'); $('bLive').textContent = '■ Parar o ao vivo'; $('bStop').hidden = true; $('hud').hidden = false; hudUpdate();
   progHud(); if (PROG) pgSay(`${PROG.p.name}. Vou achar o aro primeiro.`, true);
   setTimeout(() => { if (live && !calib && A.hoop) liveMarks(300).catch(() => {}); }, 1600);
-  const ancT = setInterval(() => { if (!live) return clearInterval(ancT); try { const nt = (performance.now() - startT) / 1000, pts = A.plPts(nt - 1.5, nt); if (!mk && running && !pts.some(q => q.b)) ancCheck('Câmera mexeu: aro ajustado ✓'); } catch (e) {} }, 20000); // se esbarrar no celular no meio do treino // aro salvo: encaixa as linhas (e o aro) na câmera de hoje
+  const ancT = setInterval(() => { if (!live) return clearInterval(ancT); try { const nt = (performance.now() - startT) / 1000, pts = A.plPts(nt - 1.5, nt); if (!mk && running && !pts.some(q => q.b) && gateOpen() && ancLoad()) { if (ancCheck('Câmera mexeu: aro ajustado ✓')) GATE.bad = 0; else if (++GATE.bad >= 2) { GATE.aro = false; GATE.bad = 0; gateAsk('A câmera parece ter mexido muito.'); if ($('spk').checked) say('A câmera mexeu. Confira o aro.', true); } } } catch (e) {} }, 20000); // se esbarrar no celular no meio do treino // aro salvo: encaixa as linhas (e o aro) na câmera de hoje
   status('Ao vivo: procurando o aro…', 'warn'); if ($('spk').checked && !PROG) say(GOAL ? `Série de ${GOAL} arremessos. Pode começar.` : 'Pode começar.', true);
   const lightSamples = []; let t0 = performance.now();
   loop();
@@ -3956,10 +3999,11 @@ async function liveStart() {
     A.finalize(); try { classifyAll(); } catch (e) {}
     try { setFeet(); applyGeo(); } catch (e) {} // distância pelos pés e pelas marcas do chão já no ao vivo
     const S = A.shots;
-    for (const sh of S) {
+    for (const sh of S.slice()) {
       if (sh.manual) continue;
       if (sh.tx != null ? now - sh.tx < 0.6 : (now - (sh.ta || sh.t + 1.2) < 1.2 || (sh.te != null && now - sh.te < 1.0))) continue; // fala logo que a bola passou pela altura do aro (ou saiu dele)
       if (liveSaid.some(t => Math.abs(t - sh.t) < 1)) continue;
+      if (!gateOpen()) { const ix = A.shots.indexOf(sh); if (ix >= 0) A.remove(ix); continue; } // sem aro e linhas confirmados, não conta
       liveSaid.push(sh.t); flash(sh.made); if ($('bip').checked) beep(sh.made);
       if (PROG) { try { setFeet(); applyGeo(); classifyAll(); } catch (e) {} progShot(A.shots.find(x => x.t === sh.t) || sh); continue; }
       const c = S.filter(x => x.made && x.t <= sh.t).length, a = S.filter(x => x.t <= sh.t).length;
