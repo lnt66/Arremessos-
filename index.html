@@ -3645,20 +3645,22 @@ function ancMake(Hn) { // Hn: aro normalizado; usa a imagem que está no proc ag
 }
 function ancSave(a) { try { if (!a) return; let b = ''; for (let i = 0; i < a.p.length; i++) b += String.fromCharCode(a.p[i]); store(ANC_K(), JSON.stringify({ ...a, p: btoa(b) })); } catch (e) { console.error(e); } }
 function ancLoad() { try { const o = JSON.parse(store(ANC_K()) || 'null'); if (!o) return null; const b = atob(o.p), p = new Uint8Array(b.length); for (let i = 0; i < b.length; i++) p[i] = b.charCodeAt(i); return { ...o, p }; } catch (e) { return null; } }
-function ancFind(a, R = 70) { // procura o recorte na imagem de agora: devolve o deslocamento (px do proc) e a qualidade (menor = melhor)
+function ancFind(a, R = 70) { // procura o recorte na imagem de agora (deslocado e um pouco mais perto/longe): devolve deslocamento, escala e qualidade (menor = melhor)
   const W = proc.width, H = proc.height; if (!a || a.W !== W || a.H !== H) return null; const g = grayOf(W, H), { pw, ph, p, x0, y0 } = a;
-  const S = []; for (let y = 0; y < ph; y += 3) for (let x = 0; x < pw; x += 3) S.push(y * pw + x, x, y);   const cost = (dx, dy) => { const bx = x0 + dx, by = y0 + dy; let gm = 0, pm2 = 0, n = 0; // só a parte do recorte que cabe na imagem (o aro pode ficar perto da borda)
-    for (let i = 0; i < S.length; i += 3) { const X = bx + S[i + 1], Y = by + S[i + 2]; if (X < 0 || Y < 0 || X >= W || Y >= H) continue; gm += g[Y * W + X]; pm2 += p[S[i]]; n++; }
+  const hx = a.hoop.cx * W - x0, hy = a.hoop.y * H - y0; // centro do aro dentro do recorte
+  const S = []; for (let y = 0; y < ph; y += 3) for (let x = 0; x < pw; x += 3) S.push(y * pw + x, x - hx, y - hy);
+  const cost = (cx, cy, sc) => { let gm = 0, pm2 = 0, n = 0; // (cx, cy): onde o centro do aro cai na imagem de agora
+    for (let i = 0; i < S.length; i += 3) { const X = Math.round(cx + S[i + 1] * sc), Y = Math.round(cy + S[i + 2] * sc); if (X < 0 || Y < 0 || X >= W || Y >= H) continue; gm += g[Y * W + X]; pm2 += p[S[i]]; n++; }
     if (n < S.length / 3 * 0.6) return Infinity; gm /= n; pm2 /= n;
-    let c = 0; for (let i = 0; i < S.length; i += 3) { const X = bx + S[i + 1], Y = by + S[i + 2]; if (X < 0 || Y < 0 || X >= W || Y >= H) continue; c += Math.abs(g[Y * W + X] - gm - (p[S[i]] - pm2)); } return c / n; };
-  let best = { c: Infinity, dx: 0, dy: 0 }; const all = [];
-  for (let dy = -R; dy <= R; dy += 4) for (let dx = -R; dx <= R; dx += 4) { const c = cost(dx, dy); if (isFinite(c)) { all.push(c); if (c < best.c) best = { c, dx, dy }; } }
-  for (let it = 0; it < 2; it++) { const b0 = best, st = it ? 1 : 2; for (let dy = b0.dy - 3; dy <= b0.dy + 3; dy += st) for (let dx = b0.dx - 3; dx <= b0.dx + 3; dx += st) { const c = cost(dx, dy); if (c < best.c) best = { c, dx, dy }; } }
-  if (!all.length) return null; all.sort((x, y) => x - y); const med = all[all.length >> 1]; return { dx: best.dx, dy: best.dy, q: best.c / (med || 1) };
+    let c = 0; for (let i = 0; i < S.length; i += 3) { const X = Math.round(cx + S[i + 1] * sc), Y = Math.round(cy + S[i + 2] * sc); if (X < 0 || Y < 0 || X >= W || Y >= H) continue; c += Math.abs(g[Y * W + X] - gm - (p[S[i]] - pm2)); } return c / n; };
+  const c0x = x0 + hx, c0y = y0 + hy; let best = { c: Infinity, dx: 0, dy: 0, sc: 1 }; const all = [];
+  for (const sc of [0.86, 0.93, 1, 1.07, 1.15]) for (let dy = -R; dy <= R; dy += 4) for (let dx = -R; dx <= R; dx += 4) { const c = cost(c0x + dx, c0y + dy, sc); if (isFinite(c)) { all.push(c); if (c < best.c) best = { c, dx, dy, sc }; } }
+  for (let it = 0; it < 3; it++) { const b0 = best, st = it ? 1 : 2, ds = it === 2 ? 0.015 : 0.03; for (const sc of [b0.sc - ds, b0.sc, b0.sc + ds]) for (let dy = b0.dy - 3; dy <= b0.dy + 3; dy += st) for (let dx = b0.dx - 3; dx <= b0.dx + 3; dx += st) { const c = cost(c0x + dx, c0y + dy, sc); if (c < best.c) best = { c, dx, dy, sc }; } }
+  if (!all.length) return null; all.sort((x, y) => x - y); const med = all[all.length >> 1]; return { dx: best.dx, dy: best.dy, sc: best.sc, q: best.c / (med || 1) };
 }
-function ancApply(r, a) { // move o aro (e as linhas, que seguem o aro) pelo deslocamento achado
-  const W = proc.width, H = proc.height, h = a.hoop, dx = r.dx / W, dy = r.dy / H;
-  setHoop({ ...h, cx: h.cx + dx, x0: h.x0 + dx, x1: h.x1 + dx, y: h.y + dy, top: h.top + dy, bot: h.bot + dy });
+function ancApply(r, a) { // move (e ajusta o tamanho do) aro; as linhas seguem o aro
+  const W = proc.width, H = proc.height, h = a.hoop, cx = h.cx + r.dx / W, cy = h.y + r.dy / H, k = r.sc || 1, w = h.w * k;
+  setHoop({ cx, y: cy, w, x0: cx - (h.cx - h.x0) * k, x1: cx + (h.x1 - h.cx) * k, top: cy - (h.y - h.top) * k, bot: cy + (h.bot - h.y) * k });
 }
 function ancCheck(why) { // confere o aro pela âncora; devolve true se achou
   const a = ancLoad(); if (!a || !live || mk) return false; const r = ancFind(a); if (!r || r.q > 0.55) return false;
@@ -3726,6 +3728,7 @@ let calOk = false;
 async function liveMarks(gap = 450) { // ao vivo: junta alguns quadros (você se mexendo some na mediana) e procura as marcas
   const L = []; for (let i = 0; i < 7 && live && vid.videoWidth; i++) { try { L.push(hiGrab(vid, vid.videoWidth, vid.videoHeight, 0)); } catch (e) {} await sleep(gap); }
   if (!live || L.length < 5) return; const r = marksFromImgs(L); setMarks(r, A.hoop); if (MARKS) { try { applyGeo(); render(); } catch (e) {} }
+  try { const ok = mkLastRefine && mkLastRefine.ok; if (!mk) { const el = document.createElement('div'); el.className = 'lnOk'; el.textContent = ok ? '📏 Linhas da quadra encontradas ✓' : '📏 Não achei as linhas sozinho: toque em 📏 Linhas'; el.style.cssText = 'position:absolute;left:50%;top:12px;transform:translateX(-50%);z-index:6;padding:8px 14px;border-radius:20px;font-weight:700;background:' + (ok ? 'rgba(46,158,91,.9)' : 'rgba(200,120,0,.92)'); $('hud').appendChild(el); setTimeout(() => el.remove(), 5000); if ($('spk').checked) say(ok ? 'Linhas encontradas.' : 'Não achei as linhas.', false); } } catch (e) {}
 }
 function calDone(text, kept) { // aro confirmado no mesmo lugar: os arremessos da calibração também contam
   setTimeout(() => { liveMarks().catch(() => {}); }, 300); setTimeout(() => { try { if (live && A.hoop) sceneSave(proc); } catch (e) {} }, 400);
@@ -3753,7 +3756,7 @@ function calTick() {
     }
   }
   const el = (performance.now() - calib.ms) / 1000;
-  $('hudL').innerHTML = arcs.length >= 6 || el > 90 ? '<span style="color:#ffb347">Não consegui achar o aro. Toque em ◎ Marcar aro</span>' : `<span style="color:var(--cyan)">Calibrando: faça 3 arremessos (${Math.min(3, arcs.length)}/3)</span>`;
+  $('hudL').innerHTML = arcs.length >= 6 || el > 90 ? '<span style="color:#ffb347">Não achei o aro: toque em ◎ Marcar aro e depois uma vez no aro (pode encostar no celular: eu corrijo depois)</span>' : `<span style="color:var(--cyan)">Calibrando: faça 3 arremessos (${Math.min(3, arcs.length)}/3)</span>`;
 }
 // velocidade da análise do vídeo enviado: quadros por segundo [com a bola perto do aro, no resto]
 const VEL_R = { rapida: [20, 5], normal: [30, 10], completa: [30, 30] }, VEL_T = { rapida: 'analisa menos quadros: mais rápida no celular, mas pode errar um ou outro arremesso (você confere depois)', normal: 'equilíbrio entre velocidade e precisão', completa: 'todos os quadros: a mais lenta, para vídeos difíceis' };
