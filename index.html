@@ -3213,10 +3213,10 @@ function lineMarker(file, opt = {}) { // abre a tela de marcação; resolve true
       { k: 'h', txt: 'Toque no aro (o anel laranja).', min: 1, max: 1, col: '#ffd23f' },
       { k: 'v', txt: 'Toque no ponto embaixo do aro, onde as linhas laranja se encontram.', min: 1, max: 1, col: '#ff7a1a', snap: 'or' },
       { k: 'c', txt: 'Linha laranja do meio (a reta que vem para a câmera): toque em 2 ou mais pontos.', min: 2, col: '#ff7a1a', snap: 'or' },
-      { k: 'a0', r: R[0], txt: `Arco de ${f2(R[0])} m: toque em quantos pontos quiser em cima da linha preta (mínimo 4), espalhados de uma ponta à outra.`, min: 4, col: '#3fd0e0', snap: 'dk' },
-      { k: 'a1', r: R[1], txt: `Arco de ${f2(R[1])} m: toque em quantos pontos quiser em cima da linha preta (mínimo 4), de uma ponta à outra.`, min: 4, col: '#7cff6b', snap: 'dk' },
+      { k: 'a0', r: R[0], txt: `Arco de ${f2(R[0])} m: toque em 3 pontos em cima da linha preta (um em cada ponta e um no meio).`, min: 3, col: '#3fd0e0', snap: 'dk' },
+      { k: 'a1', r: R[1], txt: `Arco de ${f2(R[1])} m: toque em 3 pontos em cima da linha preta (um em cada ponta e um no meio).`, min: 3, col: '#7cff6b', snap: 'dk' },
       { k: 'ft', txt: 'Linha branca do lance livre: toque em 2 ou mais pontos em cima dela.', min: 2, col: '#ffffff', snap: 'wh', opt: true },
-      { k: 'a2', r: R[2], txt: `Arco de ${f2(R[2])} m (opcional): toque em quantos pontos quiser (mínimo 3), ou em "Pular".`, min: 3, col: '#ff6bd6', snap: 'dk', opt: true }
+      { k: 'a2', r: R[2], txt: `Arco de ${f2(R[2])} m (opcional): toque em 3 pontos em cima da linha (um em cada ponta e um no meio), ou em "Pular".`, min: 3, col: '#ff6bd6', snap: 'dk', opt: true }
     ];
     if (opt.hoop) { S.splice(S.findIndex(s => s.k === 'h'), 1); for (const s2 of S) if (s2.k === 'a2' || s2.k === 'ft') { s2.opt = false; s2.txt = s2.txt.replace(' (opcional)', '').replace(', ou em "Pular"', ''); } } // ao vivo: todas as linhas obrigatórias
     const pts = Object.fromEntries(S.map(s => [s.k, []])); let si = 0, fit = null, hoopN = opt.hoop || null;
@@ -3629,7 +3629,7 @@ function mkZoom() { // lupa grande em volta do aro, com a resolução total da c
 }
 function mkPaint() {
   const z = $('zoomC'), x = z.getContext('2d'), Z = mk.z, s2 = z.width / Z.side;
-  x.imageSmoothingQuality = 'high'; x.filter = nightFilter(); x.drawImage(vid, Z.sx, Z.sy, Z.side, Z.side, 0, 0, z.width, z.height); x.filter = 'none';
+  x.imageSmoothingQuality = 'high'; const src0 = mk && mk.src || vid; if (src0 === vid) x.filter = nightFilter(); x.drawImage(src0, Z.sx, Z.sy, Z.side, Z.side, 0, 0, z.width, z.height); x.filter = 'none';
   const P = mk.pts.map(p => [(p[0] * Z.k - Z.sx) * s2, (p[1] * Z.k - Z.sy) * s2]);
   if (P.length === 2) { const cx = (P[0][0] + P[1][0]) / 2, cy = (P[0][1] + P[1][1]) / 2, w = Math.hypot(P[1][0] - P[0][0], P[1][1] - P[0][1]);
     x.strokeStyle = 'rgba(63,208,224,.9)'; x.lineWidth = 2; x.beginPath(); x.ellipse(cx, cy, w / 2, Math.max(3, w * 0.13), Math.atan2(P[1][1] - P[0][1], P[1][0] - P[0][0]), 0, 7); x.stroke(); }
@@ -3647,13 +3647,32 @@ function mkPaint() {
   const up = e => { if (!mk) return; last = null; mk.drag = null; mkPaint(); };
   z.addEventListener('pointerup', up); z.addEventListener('pointercancel', up); z.addEventListener('click', e => e.stopPropagation());
 })();
+// ---------- imagem de ANTES do toque: o app guarda fotos da câmera a cada 0,4 s; ao marcar, usa a última foto
+// tirada com o celular parado e antes de você encostar nele (o próprio toque no botão pode mexer o celular)
+const SNAP = { buf: [], touchAt: 0 };
+function snapGrab() { // guarda uma foto (com o modo noite aplicado) e o quanto mudou em relação à anterior
+  if (!live || mk || !vid.videoWidth || vid.paused) return; const W = vid.videoWidth, H = vid.videoHeight, c = document.createElement('canvas'); c.width = W; c.height = H;
+  const g = c.getContext('2d'); g.filter = nightFilter(); g.drawImage(vid, 0, 0); g.filter = 'none';
+  const t = document.createElement('canvas'); t.width = 64; t.height = 36; const tg = t.getContext('2d', { willReadFrequently: true }); tg.drawImage(c, 0, 0, 64, 36); const d = tg.getImageData(0, 0, 64, 36).data, gr = new Uint8Array(64 * 36); for (let i = 0; i < gr.length; i++) gr[i] = d[i * 4 + 1];
+  const prev = SNAP.buf[SNAP.buf.length - 1]; let diff = 0; if (prev) { for (let i = 0; i < gr.length; i++) diff += Math.abs(gr[i] - prev.gr[i]); diff /= gr.length; }
+  SNAP.buf.push({ at: performance.now(), c, gr, diff }); if (SNAP.buf.length > 8) SNAP.buf.shift();
+}
+function snapBest() { // a mais recente que foi tirada antes do toque e com o celular parado
+  const lim = (SNAP.touchAt || performance.now()) - 350; const L = SNAP.buf.filter(x => x.at < lim);
+  for (let i = L.length - 1; i >= 0; i--) if (L[i].diff < 6 || i === 0) return L[i].c; return null;
+}
+document.addEventListener('pointerdown', () => { if (live && !mk) SNAP.touchAt = performance.now(); }, true);
+function snapShow(c) { let v = $('snapC'); if (!v) { v = document.createElement('canvas'); v.id = 'snapC'; v.style.cssText = 'pointer-events:none;z-index:2'; vid.parentNode.appendChild(v); }
+  if (!c) { v.hidden = true; return; } v.width = c.width; v.height = c.height; v.getContext('2d').drawImage(c, 0, 0); v.hidden = false; }
 function mkStart() {
   if (!live || !proc.width) return;
-  mk = { step: 0, pts: [] }; vid.pause(); running = false; $('hud').classList.add('mk'); // congela a imagem e tira o placar da frente do aro
+  const sn = snapBest(); // foto de antes do toque
+  mk = { step: 0, pts: [], src: sn || vid }; vid.pause(); running = false; $('hud').classList.add('mk'); // congela a imagem e tira o placar da frente do aro
+  if (sn) { snapShow(sn); analyzeDraw(sn, sn.width, sn.height, 0); } // a tela e a análise usam a foto de antes do toque
   $('hudMark').classList.add('on'); $('hudOk').hidden = true; $('hudRedo').hidden = true;
   mkMsg('Imagem parada. Toque perto do aro');
 }
-function mkEnd() { mk = null; $('hud').classList.remove('mk'); $('zoomC').hidden = true; $('hudMark').classList.remove('on'); $('hudOk').hidden = true; $('hudRedo').hidden = true; vid.play().catch(() => {}); running = true; loop(); }
+function mkEnd() { snapShow(null); mk = null; $('hud').classList.remove('mk'); $('zoomC').hidden = true; $('hudMark').classList.remove('on'); $('hudOk').hidden = true; $('hudRedo').hidden = true; vid.play().catch(() => {}); running = true; loop(); }
 function mkTap(x, y) { if (mk.step !== 0) return; mk.c = [x, y]; mk.step = 1;
   let H = null; const A0 = A.hoop;
   try { const W = proc.width, Hh = proc.height, r = A.hoopFromTap(pctx.getImageData(0, 0, W, Hh).data, W, Hh, Math.round(x), Math.round(y)); if (r && r.found && r.hoop && Math.hypot(r.hoop.cx * W - x, r.hoop.y * Hh - y) < Math.max(18, r.hoop.w * W * 1.2)) H = { x0: r.hoop.x0 * W, x1: r.hoop.x1 * W, y: r.hoop.y * Hh }; } catch (e) {} // aro achado onde você tocou
@@ -3740,7 +3759,7 @@ function mkConfirm() {
   const Hn = { cx: (x0 + x1) / 2 / pw, y: y / ph, w: w / pw, x0: x0 / pw, x1: x1 / pw, top: (y - w * 0.12) / ph, bot: (y + w * 0.12) / ph };
   ancSave(ancMake(Hn)); setHoop(Hn); GATE.aro = true; // a âncora vem da imagem congelada, antes de qualquer esbarrão
   if (AV.lin === 'auto') { mkEnd(); calDone('Aro marcado ✓'); setTimeout(() => { try { ancCheck('Aro conferido ✓'); } catch (e) {} gateCheck('Linhas encaixadas sozinhas.'); }, 3500); return; }
-  const fz = document.createElement('canvas'); fz.width = vid.videoWidth; fz.height = vid.videoHeight; { const g0 = fz.getContext('2d'); g0.filter = nightFilter(); g0.drawImage(vid, 0, 0); } // a mesma imagem parada (clareada à noite), para marcar as linhas
+  const fz = document.createElement('canvas'); fz.width = vid.videoWidth; fz.height = vid.videoHeight; { const g0 = fz.getContext('2d'); if (mk && mk.src && mk.src !== vid) g0.drawImage(mk.src, 0, 0); else { g0.filter = nightFilter(); g0.drawImage(vid, 0, 0); } } // a mesma imagem parada (clareada à noite), para marcar as linhas
   $('zoomC').hidden = true; $('hudOk').hidden = true; $('hudRedo').hidden = true;
   if ($('spk').checked) say('Agora marque as linhas.', true);
   lineMarker(fz, { hoop: Hn }).catch(e => { console.error(e); return false; }).then(ok => { if (ok) GATE.lin = true; mkEnd(); calDone(ok ? 'Aro e linhas marcados ✓ Pode começar' : 'Aro marcado ✓'); if (gateOpen()) gateGo(); else gateCheck('Faltam as linhas.');
@@ -3752,7 +3771,7 @@ function setHoop(H) {
 $('hudMark').onclick = e => { e.stopPropagation(); if (mk) mkEnd(); else mkStart(); };
 // ao vivo: marcar as linhas do chão à mão em cima da imagem de agora (a contagem pausa enquanto isso)
 $('hudLines').onclick = async e => { e.stopPropagation(); if (!live || !vid.videoWidth || mk) return;
-  const c = document.createElement('canvas'); c.width = vid.videoWidth; c.height = vid.videoHeight; { const g0 = c.getContext('2d'); g0.filter = nightFilter(); g0.drawImage(vid, 0, 0); }
+  const sn = snapBest(), c = document.createElement('canvas'); c.width = vid.videoWidth; c.height = vid.videoHeight; { const g0 = c.getContext('2d'); if (sn) g0.drawImage(sn, 0, 0); else { g0.filter = nightFilter(); g0.drawImage(vid, 0, 0); } } // foto de antes do toque
   running = false; try { const ok = await lineMarker(c, { hoop: hoopNorm() || (MARKS && MARKS.hoop) }); if (ok) { GATE.lin = true; if (gateOpen()) setTimeout(gateGo, 300); else gateCheck(''); } else if (!gateOpen()) gateCheck(''); if (ok) setTimeout(() => { try { ancCheck('Linhas e aro conferidos ✓'); } catch (e) {} }, 2500); } catch (err) { console.error(err); }
   if (!live) return; running = true; loop(); try { setFeet(); applyGeo(); render(); renderCamSt(); } catch (err) {} try { goFull(); } catch (err) {} };
 $('hudRedo').onclick = e => { e.stopPropagation(); if (mk) { mk.pts = []; mk.step = 0; mk.z = null; $('zoomC').hidden = true; $('hudOk').hidden = true; $('hudRedo').hidden = true; mkMsg('Toque perto do aro'); } };
@@ -3969,6 +3988,7 @@ async function liveStart() {
   vid.srcObject = stream; vid.removeAttribute('src'); live = true;
   await vid.play().catch(() => {}); recParts = []; recBar(); recStart(stream);
   try { wakeL = await navigator.wakeLock.request('screen'); } catch (e) { wakeL = null; }
+  SNAP.buf = []; SNAP.touchAt = 0; const snapT = setInterval(() => { if (!live) return clearInterval(snapT); try { snapGrab(); } catch (e) {} }, 400);
   GATE = { aro: false, lin: false, ask: false, bad: 0 }; try { gateHide(); } catch (e) {} talkMem = { recD: null, recS: null, lastInc: 0, lastDica: 0 }; NIGHT.g = 1; const nightT = setInterval(() => { if (!live) { clearInterval(nightT); vid.style.filter = ''; return; } try { nightTick(); vid.style.filter = nightFilter() === 'none' ? '' : nightFilter(); } catch (e) {} }, 2000); setTimeout(camLight, 3500);
   window.__ancOk = 0; A.setProfile(liveProfile()); prep(); cur.src = 'Ao vivo'; liveSaid = []; liveEnding = false; calStart(); vid.playbackRate = 1;
   setTimeout(() => { try { if (live && proc.width && ancCheck('Aro encontrado ✓')) { calDone('Aro encontrado ✓', true); window.__ancOk = 1; GATE.aro = true;
