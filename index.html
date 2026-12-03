@@ -3837,12 +3837,49 @@ LP.saved = [];
 function lpKeep(sh) { // guarda as fotos do arremesso (1,8 s antes até 0,65 s depois)
   setTimeout(async () => { try { const Fr = LP.buf.filter(f => f.t >= sh.t - 1.8 && f.t <= sh.t + 0.65); if (Fr.length < 8) return;
     const frames = []; for (const f of Fr) { const b = await new Promise(r => f.c.toBlob(r, 'image/jpeg', 0.72)); if (b) frames.push({ t: f.t, crop: f.crop, b }); }
-    LP.saved.push({ sh, frames }); } catch (e) { console.error(e); } }, 750);
+    const k = (cur ? cur.id : 'x') + '_' + (+sh.t).toFixed(2); LP.saved.push({ sh, frames, k }); esqPut({ k, sess: cur ? cur.id : null, t: +sh.t, frames, at: Date.now() }); } catch (e) { console.error(e); } }, 750);
 }
+// ---------- imagens dos arremessos guardadas no aparelho até o esqueleto analisar (se você fechar o app no meio, ele continua depois e apaga)
+const ESQ = { db: null };
+function esqDb() { if (ESQ.db) return Promise.resolve(ESQ.db); return new Promise(res => { try { const r = indexedDB.open('arremessos-esq', 1); r.onupgradeneeded = () => { if (!r.result.objectStoreNames.contains('p')) r.result.createObjectStore('p', { keyPath: 'k' }); }; r.onsuccess = () => { ESQ.db = r.result; res(ESQ.db); }; r.onerror = () => res(null); } catch (e) { res(null); } }); }
+async function esqOp(mode, fn) { const d = await esqDb(); if (!d) return null; return new Promise(res => { try { const tx = d.transaction('p', mode), q = fn(tx.objectStore('p')); let out = null; if (q) q.onsuccess = () => { out = q.result; }; tx.oncomplete = () => res(out); tx.onerror = tx.onabort = () => res(null); } catch (e) { res(null); } }); }
+const esqPut = r => esqOp('readwrite', st => st.put(r)), esqDel = k => esqOp('readwrite', st => st.delete(k)), esqAll = () => esqOp('readonly', st => st.getAll());
+const mvPack = mv => mv ? [mv.ty || '', (mv.fl || []).join(','), mv.nd == null ? -1 : mv.nd, mv.po == null ? -1 : mv.po, mv.u ? 1 : 0, mv.pose || 0, mv.mk || null, mv.uf ? 1 : 0, mv.xt != null ? mv.xt : null, mv.fv || null, mv.cf || null] : null;
+async function esqResume() { // retoma a análise que ficou pela metade (app fechado antes de terminar)
+  if (ESQ.run || live || LP.after || LP.saved.length || !navigator.onLine) return; ESQ.run = true;
+  try {
+    const R = (await esqAll()) || []; if (!R.length) return;
+    const note = t => { const el = $('bodyNote'); if (el) { el.textContent = t; el.hidden = !t; } };
+    const P = await loadPose().catch(() => null); if (!P) return;
+    note(`Continuando a análise do esqueleto do último treino: 0 de ${R.length}…`); keepAwake(true); let ok = 0, n = 0; const touched = new Set(), dm = plaus().dMax;
+    for (const r of R.sort((a, b) => a.at - b.at)) { n++;
+      if (live) break; const hi = hist.findIndex(h => h.id === r.sess); if (hi < 0) { await esqDel(r.k); continue; }
+      const F = []; for (const f of r.frames || []) { try { const bm = await createImageBitmap(f.b); poseTs += 40; const q = P.detectForVideo(bm, poseTs), lm = q && q.landmarks && q.landmarks[0]; bm.close();
+          F.push({ t: f.t, lm: lm ? lm.map(z => ({ x: f.crop[0] + z.x * f.crop[2], y: f.crop[1] + z.y * f.crop[3], v: z.visibility == null ? 1 : z.visibility })) : null }); } catch (e) {} }
+      const m = bodyMetrics(F, r.t);
+      if (m) { const inMem = cur && cur.id === r.sess ? A.shots.find(x => Math.abs(x.t - r.t) < 0.25) : null;
+        if (inMem) { if (inMem.body && inMem.body.hf) m.h = inMem.body.h, m.hf = 1; else { m.hv = m.h; m.h = handRule(m.h, inMem.geo && inMem.geo.dist); } inMem.body = m; try { inMem.trk = poseTrk(F); } catch (e) {} ok++; }
+        else { const h = hist[hi], S = h.shots.slice(), xi = S.findIndex(x => Math.abs((+x[4] || 0) - r.t) < 0.25);
+          if (xi >= 0) { const x = S[xi].slice(), sh = unpack(x); if (sh.body && sh.body.hf) m.h = sh.body.h, m.hf = 1; else { m.hv = m.h; m.h = handRule(m.h, sh.geo && sh.geo.dist); }
+            sh.body = m; try { sh.trk = poseTrk(F); } catch (e) {} x[11] = m;
+            if (!(sh.geo && sh.geo.u) && !x[6]) { let g = null; try { g = shotGeo(sh); } catch (e) {} if (g && g.dist <= dm) { sh.geo = g; x[1] = +g.dist.toFixed(2); x[2] = +(g.dx != null ? g.dx : g.cx).toFixed(2); x[3] = +(g.dz != null ? g.dz : g.cy).toFixed(2); x[12] = g.cx != null ? [+g.cx.toFixed(2), +g.cy.toFixed(2)] : null; } }
+            try { const old = sh.mv; const nv = classifyShot(sh, null, -1e9); if (old) { if (old.u || !nv.ty) { nv.ty = old.ty; if (old.u) nv.u = 1; } const ballF = (old.fl || []).filter(f => ['cross', 'dcross', 'btl', 'btb', 'hes', 'pull', 'sem', 'hid', 'snatch', 'sham', 'pound', 'ins'].includes(f)); nv.fl = old.uf ? old.fl : [...new Set([...nv.fl, ...ballF])]; if (old.uf) nv.uf = 1; if (nv.nd == null) nv.nd = old.nd; if (nv.po == null) nv.po = old.po; if (nv.xt == null) nv.xt = old.xt; } x[14] = mvPack(nv); } catch (e) { console.error(e); }
+            S[xi] = x; hist[hi] = Object.assign({}, h, { shots: S }); touched.add(h.id); ok++; } } }
+      await esqDel(r.k); note(`Continuando a análise do esqueleto do último treino: ${n} de ${R.length}…`); await sleep(0); }
+    if (cur && touched.size === 0) { try { setFeet(); applyGeo(); classifyAll(); saveCur(); } catch (e) {} }
+    lsSave(); try { if (IDB.t) await idbFlush(); } catch (e) {}
+    if (col) for (const id of touched) { const h = hist.find(q => q.id === id); if (h) chain = chain.then(() => col.doc(id).set(h)).catch(() => {}); }
+    try { render(); renderHist(); } catch (e) {} keepAwake(false);
+    note(ok ? `✓ Análise do esqueleto concluída (${ok} arremessos): distâncias, salto, soltura e movimentos atualizados. As imagens foram apagadas.` : ''); setTimeout(() => note(''), 12000);
+  } finally { ESQ.run = false; }
+}
+setTimeout(() => esqResume().catch(e => console.error(e)), 6000);
+document.addEventListener('visibilitychange', () => { if (!document.hidden) setTimeout(() => esqResume().catch(e => console.error(e)), 3000); });
+addEventListener('online', () => setTimeout(() => esqResume().catch(() => {}), 2000));
 async function lpAfter() { // depois do treino: esqueleto em cada arremesso guardado
-  const L = LP.saved.splice(0); if (!L.length) return; const note = t => { const el = $('bodyNote'); el.textContent = t; el.hidden = !t; };
+  const L = LP.saved.splice(0); if (!L.length) return; const note = t => { const el = $('bodyNote'); el.textContent = t; el.hidden = !t; }; LP.after = true;
   note(`Treino salvo. Analisando os movimentos com o esqueleto: 0 de ${L.length}…`); keepAwake(true);
-  const P = await loadPose().catch(() => null); if (!P) { note('Não consegui carregar o reconhecimento do corpo (precisa de internet). O placar e as distâncias do treino estão salvos.'); keepAwake(false); return; }
+  const P = await loadPose().catch(() => null); if (!P) { LP.after = false; note('Sem internet para o reconhecimento do corpo agora. As imagens dos arremessos ficaram guardadas: a análise continua sozinha na próxima vez que você abrir o app com internet.'); keepAwake(false); return; }
   let ok = 0;
   for (let i = 0; i < L.length; i++) { const { sh, frames } = L[i]; const F = [];
     for (const f of frames) { try { const bm = await createImageBitmap(f.b); poseTs += 40; const r = P.detectForVideo(bm, poseTs), lm = r && r.landmarks && r.landmarks[0]; bm.close();
@@ -3850,8 +3887,9 @@ async function lpAfter() { // depois do treino: esqueleto em cada arremesso guar
     const m = bodyMetrics(F, sh.t); try { sh.trk = poseTrk(F); } catch (e) {}
     if (m) { if (sh.body && sh.body.hf) m.h = sh.body.h, m.hf = 1; else { m.hv = m.h; m.h = handRule(m.h, sh.geo && sh.geo.dist); } sh.body = m; ok++; }
     note(`Analisando os movimentos com o esqueleto: ${i + 1} de ${L.length}…`); await sleep(0);
-    if (i % 5 === 4) { try { setFeet(); applyGeo(); classifyAll(); render(); } catch (e) {} } }
+    if (i % 5 === 4) { try { setFeet(); applyGeo(); classifyAll(); render(); saveCur(); } catch (e) {} for (const x of L.slice(i - 4, i + 1)) if (x.k) esqDel(x.k); } }
   for (const fn of [setFeet, applyGeo, classifyAll, render, saveCur]) { try { fn(); } catch (e) { console.error(e); } }
+  try { if (IDB.t) await idbFlush(); } catch (e) {} for (const x of L) if (x.k) esqDel(x.k); LP.after = false; // salvo no treino: as imagens são apagadas
   for (const sh of A.shots) if (sh.vcL && sh.mv && sh.mv.fv) { mvdbAdd(sh.mv); delete sh.vcL; } try { revDraw(); } catch (e) {}
   keepAwake(false); note(ok ? `✓ Movimentos analisados em ${ok} de ${L.length} arremessos (mão, salto, soltura, tipo de arremesso e distância pelos pés).` : 'Não consegui ver o seu corpo nos arremessos: grave com você inteiro na imagem.');
   setTimeout(() => note(''), 12000);
