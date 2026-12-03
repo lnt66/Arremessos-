@@ -3096,10 +3096,37 @@ function mkAdj(ft) {
   }
   return ft;
 }
+// ---------- correção pelas linhas pintadas: a lente do celular entorta a imagem (mais nas bordas), e um plano só não acompanha.
+// Cada ponto que você tocou nos arcos de 2, 4 e 6 m (e na linha do lance livre) diz, naquela direção, onde a distância real cai.
+// Para o seu pé, o app interpola entre os arcos da mesma direção: em cima da linha pintada a distância sai exata.
+function rcTable() {
+  if (!MARKS || !MARKS.ref || !MARKS.Hi) return null; if (MARKS._rc !== undefined) return MARKS._rc; MARKS._rc = null;
+  const ang = q => Math.atan2(q[0], Math.max(0.05, q[1])) * 180 / Math.PI, T = [];
+  for (const [r, L] of MARKS.ref.arcs || []) { const P = L.map(p => hApply(MARKS.Hi, p[0], p[1])).filter(q => isFinite(q[0]) && isFinite(q[1])).map(q => [ang(q), Math.hypot(q[0], q[1])]).sort((a, b) => a[0] - b[0]); if (P.length >= 2) T.push({ r, P }); }
+  const ft = (MARKS.ref.ft || []).map(p => hApply(MARKS.Hi, p[0], p[1])).filter(q => isFinite(q[0]) && q[1] > 0);
+  if (ft.length >= 2) { const P = ft.map(q => [ang(q), q[1]]).sort((a, b) => a[0] - b[0]); T.push({ r: LM_FT, P, ftl: 1 }); }
+  if (!T.length) return null; T.sort((a, b) => a.r - b.r); MARKS._rc = T; return T;
+}
+function rcAt(e, a) { // raio "da imagem" do arco e na direção a (graus)
+  const P = e.P; if (e.ftl && (a < P[0][0] - 8 || a > P[P.length - 1][0] + 8)) return null; // a linha do lance livre é curta: só vale de frente
+  if (a <= P[0][0]) return P[0][1]; if (a >= P[P.length - 1][0]) return P[P.length - 1][1];
+  for (let i = 1; i < P.length; i++) if (a <= P[i][0]) { const u = (a - P[i - 1][0]) / Math.max(1e-6, P[i][0] - P[i - 1][0]); return P[i - 1][1] + u * (P[i][1] - P[i - 1][1]); }
+  return P[P.length - 1][1];
+}
+function radCorr(p) {
+  const T = rcTable(); if (!T) return p; const d = Math.hypot(p[0], p[1]); if (d < 0.05) return p;
+  const a = Math.atan2(p[0], Math.max(0.05, p[1])) * 180 / Math.PI, K = [[0, 0]];
+  const ca = Math.cos(a * Math.PI / 180); for (const e of T) { const m = rcAt(e, a); if (m != null && m > 0.3) K.push(e.ftl ? [m / ca, e.r / ca] : [m, e.r]); } if (K.length < 2) return p; K.sort((x, y) => x[0] - y[0]);
+  let r; if (d >= K[K.length - 1][0]) r = d * K[K.length - 1][1] / K[K.length - 1][0]; // além do último arco: mantém a proporção do último
+  else for (let i = 1; i < K.length; i++) if (d <= K[i][0]) { const u = (d - K[i - 1][0]) / Math.max(1e-6, K[i][0] - K[i - 1][0]); r = K[i - 1][1] + u * (K[i][1] - K[i - 1][1]); break; }
+  if (!(r > 0) || r / d < 0.85 || r / d > 1.15) return p; // correção grande demais: algo errado nas marcas, fica o plano
+  return [p[0] * r / d, p[1] * r / d];
+}
 function marksGeo(ft) { // ponto da imagem (0–1) -> chão em metros, com a origem embaixo do aro
   if (!MARKS || !MARKS.Hi) return null;
   ft = mkAdj(ft); if (!ft) return null;
-  const p = hApply(MARKS.Hi, ft[0], ft[1]); if (!isFinite(p[0]) || !isFinite(p[1])) return null;
+  let p = hApply(MARKS.Hi, ft[0], ft[1]); if (!isFinite(p[0]) || !isFinite(p[1])) return null;
+  try { p = radCorr(p); } catch (e) {}
   const dist = Math.hypot(p[0], p[1]); return dist < 20 ? { dx: p[0], dz: p[1], dist, cx: p[0], cy: p[1], mk: 1 } : null;
 }
 // câmera calculada pelas marcas: com ela, a cabeça (que nunca some no reflexo do chão molhado) também diz onde você está
@@ -3373,7 +3400,7 @@ function lineMarker(file, opt = {}) { // abre a tela de marcação; resolve true
     box.querySelector('#lmZo').onclick = () => { const r = V.getBoundingClientRect(); zoomAt(z / 1.6, r.width / 2, r.height / 2); };
     box.querySelector('#lmZ0').onclick = () => { z = 1; apply(); draw(); };
     const next = () => {
-      if (fit) { if (!fit.H) return; MARKS = { H: fit.H, Hi: fit.Hi, X: pts.v[0], rays: 3, cross: S.filter(s => s.r).reduce((t, s) => t + pts[s.k].length, 0), err: +(fit.rms * 100).toFixed(1), rad: R, hoop: hoopN ? { cx: hoopN.cx, y: hoopN.y, w: hoopN.w } : MY_MARKS.hoop, builtin: true, manual: true, date: new Date().toISOString() };
+      if (fit) { if (!fit.H) return; MARKS = { ref: { arcs: S.filter(s => s.r && pts[s.k].length >= s.min).map(s => [s.r, pts[s.k]]), ft: pts.ft.slice(), c: pts.c.slice() }, H: fit.H, Hi: fit.Hi, X: pts.v[0], rays: 3, cross: S.filter(s => s.r).reduce((t, s) => t + pts[s.k].length, 0), err: +(fit.rms * 100).toFixed(1), rad: R, hoop: hoopN ? { cx: hoopN.cx, y: hoopN.y, w: hoopN.w } : MY_MARKS.hoop, builtin: true, manual: true, date: new Date().toISOString() };
         store('arremessos-marcas', JSON.stringify(MARKS));
         if (hoopN) { const P2 = profile || { videos: 0, shots: 0, fixes: 0 }; P2.hoop = hoopN; P2.hoopFixed = true; P2.updated = new Date().toISOString(); profile = P2; saveProfile(); }
         z = 1; apply(); draw();
