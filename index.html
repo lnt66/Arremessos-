@@ -126,7 +126,7 @@ tr.cur td{background:#2b2012}
 .hb{display:flex;gap:6px;align-items:center;margin-top:6px;font-size:13px;color:var(--mute)}.hb button{min-height:34px;padding:0 10px;font-size:14px}.hb button.sel{background:var(--cyan);color:#041417;border-color:var(--cyan)}
 .tabs{position:sticky;top:0;z-index:20;display:flex;gap:4px;overflow-x:auto;background:var(--bg);padding:6px 0 8px;margin:0 0 10px;scrollbar-width:none}.tabs::-webkit-scrollbar{display:none}
 .tabs button{flex:0 0 auto;min-height:44px;padding:0 6px;font:700 13.5px Barlow,sans-serif;border-radius:22px;white-space:nowrap}.tabs button.on{background:var(--ball);border-color:var(--ball);color:#1a0c03}
-[data-tab]{display:none}body[data-t="treino"] [data-tab~="treino"],body[data-t="stats"] [data-tab~="stats"],body[data-t="hist"] [data-tab~="hist"],body[data-t="quadra"] [data-tab~="quadra"],body[data-t="ajustes"] [data-tab~="ajustes"],body[data-t="comp"] [data-tab~="comp"],body[data-t="trein"] [data-tab~="trein"],body[data-t="lesoes"] [data-tab~="lesoes"],body[data-t="tec"] [data-tab~="tec"],body[data-t="conq"] [data-tab~="conq"],body[data-t="perfil"] [data-tab~="perfil"],body[data-t="iverson"] [data-tab~="iverson"],body[data-t="jordan"] [data-tab~="jordan"],body[data-t="cassell"] [data-tab~="cassell"],body[data-t="aovivo"] [data-tab~="aovivo"]{display:block}
+[data-tab]{display:none}body[data-t="treino"] [data-tab~="treino"],body[data-t="stats"] [data-tab~="stats"],body[data-t="hist"] [data-tab~="hist"],body[data-t="quadra"] [data-tab~="quadra"],body[data-t="ajustes"] [data-tab~="ajustes"],body[data-t="comp"] [data-tab~="comp"],body[data-t="trein"] [data-tab~="trein"],body[data-t="coach"] [data-tab~="coach"],body[data-t="lesoes"] [data-tab~="lesoes"],body[data-t="tec"] [data-tab~="tec"],body[data-t="conq"] [data-tab~="conq"],body[data-t="perfil"] [data-tab~="perfil"],body[data-t="iverson"] [data-tab~="iverson"],body[data-t="jordan"] [data-tab~="jordan"],body[data-t="cassell"] [data-tab~="cassell"],body[data-t="aovivo"] [data-tab~="aovivo"]{display:block}
 .side{display:grid;gap:16px;align-content:start}body:not([data-t="treino"]) .grid{grid-template-columns:minmax(0,1fr)}
 .big.live{flex:1 1 100%;justify-content:center;min-height:52px;font-size:18px;color:#ff6b6b;border-color:#ff6b6b}.big.live.on{background:#ff4d4d;color:#fff;border-color:#ff4d4d}
 #calC{width:100%;height:auto;border-radius:10px;border:1px solid var(--line);touch-action:manipulation;background:#000}.calstep{font:700 16px/1.35 Barlow,sans-serif;color:var(--cyan);margin:8px 0}
@@ -195,7 +195,7 @@ tr.cur td{background:#2b2012}
 <body data-t="treino">
 <div class="wrap">
   <h1>Contador de <span>Arremessos</span></h1>
-  <nav class="tabs" id="tabs" aria-label="Seções"><button data-t="treino" class="on">Treino</button><button data-t="aovivo">Ao vivo</button><button data-t="perfil">Perfil</button><button data-t="stats">Estatísticas</button><button data-t="hist">Histórico</button><button data-t="trein">Treinos</button><button data-t="lesoes">Lesões</button><button data-t="iverson">Iverson</button><button data-t="jordan">Jordan</button><button data-t="cassell">Cassell</button><button data-t="tec">Técnica</button><button data-t="conq">Conquistas</button><button data-t="comp">NBA</button><button data-t="quadra">Quadra</button><button data-t="ajustes">Ajustes</button></nav>
+  <nav class="tabs" id="tabs" aria-label="Seções"><button data-t="treino" class="on">Treino</button><button data-t="aovivo">Ao vivo</button><button data-t="perfil">Perfil</button><button data-t="stats">Estatísticas</button><button data-t="hist">Histórico</button><button data-t="coach">Treinador</button><button data-t="trein">Treinos</button><button data-t="lesoes">Lesões</button><button data-t="iverson">Iverson</button><button data-t="jordan">Jordan</button><button data-t="cassell">Cassell</button><button data-t="tec">Técnica</button><button data-t="conq">Conquistas</button><button data-t="comp">NBA</button><button data-t="quadra">Quadra</button><button data-t="ajustes">Ajustes</button></nav>
   <div class="grid">
     <section data-tab="treino">
       <div class="stage" id="stage">
@@ -443,18 +443,10 @@ tr.cur td{background:#2b2012}
         <h2 id="ivTitle">Allen Iverson · The Answer</h2>
         <div id="ivBox"></div>
       </div>
-      <div class="card" data-tab="trein">
-        <h2>🎙 Treinador de técnica</h2>
-        <p class="note" style="margin-top:0">O app vira um treinador: a voz ensina o movimento ("faça um step back de 4 metros"), você faz, e o esqueleto analisa na hora. Depois de cada arremesso ele diz se o movimento saiu certo e uma correção de técnica (braço, joelhos, salto, ritmo, equilíbrio). Usa o esqueleto ao vivo, mesmo com a análise "depois" ligada.</p>
-        <label class="row">Repetições de cada movimento <select id="coN"><option>3</option><option selected>5</option><option>8</option><option>10</option></select></label>
-        <div class="btns"><button class="main" id="coAll" style="min-height:48px">▶ Aula completa</button><button id="coBase" style="min-height:48px">▶ Fundamentos do jumper</button><button class="main" id="coProg" style="min-height:48px">▶ Progressivo</button></div>
-        <h3>Aula no estilo de</h3>
-        <div class="chips" id="coPly"></div>
-        <h3>Um movimento só</h3>
-        <div class="chips" id="coOne" style="flex-wrap:wrap"></div>
-        <div id="coLast"></div>
-        <h3>Seus níveis e o seu melhor de cada movimento</h3>
-        <div id="coLvl"></div>
+      <div class="card" data-tab="coach">
+        <h2>🎙 Treinador</h2>
+        <div class="chips" id="coSub" style="flex-wrap:wrap"><button data-s="hoje">Hoje</button><button data-s="arr">Arremessos</button><button data-s="bola">Bola e pés</button><button data-s="fis">Físico</button><button data-s="evo">Progresso</button><button data-s="pgm">Programas</button></div>
+        <div id="coBox" style="margin-top:8px"></div>
         <p class="note">Sem gravação: o treinador não salva vídeo. A câmera lenta do fim da aula fica só na memória e some ao fechar.</p>
       </div>
       <div class="card" data-tab="trein">
@@ -2128,7 +2120,7 @@ function renderHistNow() {
   $('sessList').innerHTML = HL.length ? HL.map(h => { const p = pc(h.c, h.a), id = esc(h.id), open = openDet === h.id;
     return `<div class="sess"><div class="d">${h.coach ? '🎙 ' : ''}${esc(fmtD(h.date))}${h.coach ? ' · aula do treinador' + (coachInc() ? '' : ' (fora das estatísticas)') : ''}${cur && (h.ids || [h.id]).includes(cur.id) ? ' · atual' : ''}<small>${esc(h.src || '')} · ${+h.c || 0} de ${+h.a || 0}${h.fix ? ' · ' + (+h.fix) + ' corrigido' + (h.fix > 1 ? 's' : '') : ''}${(() => { const LL = lsLoadAll().filter(x => x.d === ymd(h.date)); return LL.length ? ' · <b style="color:#ff8a98">🩹 ' + LL.map(x => esc(lsNome(x)) + ' ' + x.i + '/10').join(', ') + '</b>' : ''; })()}${h.part && h.vt ? ' · <b style="color:#ffc531">parou em ' + fmtT(h.vt) + ' (mande o vídeo de novo para continuar)</b>' : ''}</small></div><div class="p">${p}</div><button data-o="${id}">${open ? 'Fechar' : 'Detalhes'}</button><button data-ls="${ymd(h.date)}">🩹 Lesão</button><button data-v="${id}">Mapa</button><button data-x="${id}">${delArm === h.id ? 'Confirmar apagar' : h.vids > 1 ? 'Apagar os ' + h.vids + ' vídeos' : 'Apagar treino'}</button>${open ? `<label class="row" style="flex:1 1 100%">Dia do treino <input type="date" data-dt="${esc(h.id)}" value="${ymd(h.date)}" style="font:16px Barlow,sans-serif;background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:8px;min-height:40px;padding:0 8px"></label>` : ''}${open && h.vids > 1 ? `<div class="vids" style="flex:1 1 100%"><h3 style="margin:8px 0 4px">Vídeos deste treino</h3>${h.ids.map(k => { const v = hist.find(x => x.id === k); if (!v) return ''; return `<div class="lr lr2"><span>${esc(new Date(v.date).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }))} · ${esc(v.src || 'vídeo')} · ${+v.c || 0} de ${+v.a || 0} <input type="date" data-dt="${esc(k)}" value="${ymd(v.date)}" title="mudar o dia só deste vídeo" style="font:14px Barlow,sans-serif;background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:8px;min-height:34px;padding:0 6px"></span><button data-x="${esc(k)}" class="danger" style="min-height:36px">${delArm === k ? 'Confirmar apagar' : 'Apagar este vídeo'}</button></div>`; }).join('')}</div>` : ''}${open ? sessDetail(h) : ''}</div>`; }).join('')
     : '<p class="note">Nenhum treino ' + (per ? 'neste período.' : 'salvo ainda.') + '</p>';
-  T0('stats', renderCoachStats); T0('trein', renderCoachStats);
+  T0('stats', renderCoachStats); T0('coach', renderCoach);
   const T = (t, f) => { if (tab === t) try { f(); } catch (e) { console.error(e); } }; T('iverson', () => { usePly('iv'); renderIverson(); }); T('jordan', () => { usePly('mj'); renderIverson(); }); T('cassell', () => { usePly('sc'); renderIverson(); });
   T('stats', () => renderEvo(H)); T('stats', renderFT); T('stats', renderLsStats); T('lesoes', renderHoje); T('stats', () => renderRecs(histDays(histS()))); T('stats', renderMvStats); T('tec', renderMvStats); T('stats', renderSeason); T('stats', renderGoals); T('comp', renderNBA); bkCheck(); T('tec', renderTec); try { if (document.body.dataset.t === 'conq') renderConq(); if (document.body.dataset.t === 'perfil') renderPerfil(); } catch (e) { console.error(e); }
   T('quadra', renderLearn);
@@ -5494,12 +5486,56 @@ const COACH = [
  { k: 'hes', n: 'Hesitação e pull-up', d: 'm', sd: 1, say: 'hesitação e pull-up de 4 metros', jump: 8, land: 1,
    teach: 'Venha driblando, freie de repente levantando o tronco como se fosse parar, e quando o marcador relaxar, suba para o arremesso.',
    ok: x => _cfl(x, 'hes'), miss: 'Não vi a hesitação: freie o drible e levante o tronco antes de subir.' },
+ { k: 'catch', c: 'arr', n: 'Catch and shoot', d: 'm', sd: 0, say: 'catch and shoot de 4 metros, na esquerda', jump: 10, noPause: 1, land: 1,
+   teach: 'Sem passador: jogue a bola para o alto com efeito para trás, deixe quicar uma vez e receba já com os joelhos dobrados e as mãos prontas. Recebeu, subiu: sem driblar e sem ajeitar.',
+   ok: x => _cty(x, 'catchshoot') || (_cfl(x, 'sem') && !_cty(x, 'pullup')), miss: 'Teve drible ou ajeitada: receba e suba direto.' },
+ { k: 'oneleg', c: 'arr', n: 'One leg jumper', d: 'm', sd: 2, say: 'one leg jumper de 4 metros, na direita', jump: 8,
+   teach: 'O arremesso do Dirk: suba com uma perna só, a do lado de dentro, a outra perna sobe dobrada à frente, e solte caindo um pouco para trás.',
+   ok: x => _cty(x, 'onelegjumper', 'oneleg') || _cfl(x, 'one'), miss: 'Saiu dos dois pés: suba só com uma perna.' },
+ { k: 'hop', c: 'pes', n: 'Hop step e jumper', d: 'm', sd: 1, say: 'hop step e jumper de 4 metros', jump: 10, land: 1,
+   teach: 'Do drible, dê um pulinho curto e caia com os dois pés juntos ao mesmo tempo, equilibrado, e suba para o arremesso.',
+   ok: x => _cfl(x, 'hop'), miss: 'Não vi o hop: caia com os dois pés juntos ao mesmo tempo.' },
+ { k: 's12', c: 'pes', n: 'Passada 1-2 e jumper', d: 'm', sd: 0, say: 'passada um-dois e jumper de 4 metros, na esquerda', jump: 10, land: 1,
+   teach: 'Do drible, pare em dois tempos: primeiro o pé de dentro, depois o de fora, já virando os ombros para a cesta, e suba.',
+   ok: x => _cfl(x, 's12'), miss: 'Não vi a passada 1-2: pise primeiro com o pé de dentro, depois com o de fora.' },
+ { k: 'pfgo', c: 'pes', n: 'Finta e um drible', d: 'm', sd: 1, say: 'finta, um drible e arremesso de 4 metros', jump: 8, land: 1,
+   teach: 'Finta forte com a bola acima da cabeça e os olhos na cesta, um drible longo para o lado e arremesse.',
+   ok: x => _cfl(x, 'pf') || _cfl(x, 'pgo'), miss: 'Não vi a finta: suba a bola até a testa, venda o arremesso.' },
+ { k: 'spin', c: 'cri', n: 'Giro e jumper', d: 'm', sd: 0, say: 'giro e jumper de 3 a 4 metros, na esquerda', jump: 8, land: 1,
+   teach: 'Ataque com o drible, gire de costas sobre o pé de dentro protegendo a bola com o corpo e suba assim que estiver de frente.',
+   ok: x => _cfl(x, 'spin'), miss: 'Não vi o giro: gire de costas sobre o pé de dentro.' },
+ { k: 'btl', c: 'cri', n: 'Entre as pernas e pull-up', d: 'm', sd: 1, say: 'entre as pernas e pull-up de 4 metros', jump: 8, land: 1,
+   teach: 'Base baixa e larga, bola entre as pernas de frente para trás, um drible de ataque e suba.',
+   ok: x => _cfl(x, 'btl'), miss: 'Não vi o entre as pernas: base larga e a bola passando baixo.' },
+ { k: 'snatch', c: 'cri', n: 'Snatch back', d: 'm', sd: 1, say: 'snatch back e jumper de 4 metros', jump: 8, land: 1,
+   teach: 'Ataque dois passos, puxe a bola para trás num drible só, com força, recue e arremesse equilibrado.',
+   ok: x => _cfl(x, 'snatch') || _cfl(x, 'esc'), miss: 'Não vi o drible para trás: puxe a bola com força, num só drible.' },
+ { k: 'dream', c: 'cos', n: 'Dream shake', d: 'p', sd: 1, say: 'dream shake perto da cesta', jump: 6,
+   teach: 'De costas, pivô para um lado com a finta, volte pelo outro e termine com arremesso curto ou bandeja.',
+   ok: x => _cfl(x, 'dream') || _cfl(x, 'piv'), miss: 'Não vi o pivô: finta para um lado e volte pelo outro.' },
+ { k: 'upunder', c: 'cos', n: 'Up and under', d: 'p', sd: 1, say: 'up and under perto da cesta', jump: 0,
+   teach: 'Finta de arremesso, o marcador sobe, passe com o pé de dentro por baixo dele e termine de perto.',
+   ok: x => _cty(x, 'upunder'), miss: 'Não vi o up and under: finta, passo cruzado por baixo e termina.' },
+ { k: 'hook', c: 'cos', n: 'Gancho', d: 'p', sd: 1, say: 'gancho de 2 metros', jump: 0,
+   teach: 'De lado para a cesta, ombro protegendo, braço sobe esticado por cima da cabeça e solta com o punho.',
+   ok: x => _cty(x, 'gancho', 'skyhook'), miss: 'Não saiu o gancho: de lado, braço esticado por cima da cabeça.' },
+ { k: 'layR', c: 'fin', n: 'Bandeja pela direita', d: 'b', sd: 1, say: 'bandeja pela direita', jump: 0, fin: 1, hand: 'D',
+   teach: 'Último passo com o pé esquerdo, joelho direito sobe, solte com a mão direita no quadrado da tabela.', ok: x => _cty(x, 'bandeja'), miss: 'Não reconheci a bandeja.' },
+ { k: 'layL', c: 'fin', n: 'Bandeja com a esquerda', d: 'b', sd: 1, say: 'bandeja pela esquerda, com a mão esquerda', jump: 0, fin: 1, hand: 'E',
+   teach: 'Pelo lado esquerdo: último passo com o pé direito, joelho esquerdo sobe, solte com a mão esquerda.', ok: x => _cty(x, 'bandeja'), miss: 'Não reconheci a bandeja.' },
+ { k: 'euro', c: 'fin', n: 'Euro step', d: 'b', sd: 1, say: 'euro step', jump: 0, fin: 1,
+   teach: 'Primeiro passo para um lado, segundo passo longo para o outro, protegendo a bola, e bandeja.', ok: x => _cfl(x, 'euro'), miss: 'Não vi o euro step: dois passos em direções diferentes.' },
+ { k: 'rev', c: 'fin', n: 'Bandeja reversa', d: 'b', sd: 1, say: 'bandeja reversa', jump: 0, fin: 1,
+   teach: 'Passe por baixo da cesta e solte do outro lado, usando o aro para proteger a bola.', ok: x => _cfl(x, 'rev'), miss: 'Não vi a reversa: passe por baixo do aro e solte do outro lado.' },
+ { k: 'scoop', c: 'fin', n: 'Scoop e finger roll', d: 'b', sd: 1, say: 'bandeja de scoop ou finger roll', jump: 0, fin: 1,
+   teach: 'Mão por baixo da bola, braço estendido, e role a bola pela ponta dos dedos até a tabela.', ok: x => _cfl(x, 'scoop') || _cfl(x, 'froll'), miss: 'Solte por baixo da bola, rolando pelos dedos.' },
  { k: 'll', n: 'Lance livre', d: 'll', sd: 1, say: 'lance livre', jump: 0, land: 1,
    teach: 'Dois pés na linha, respire, quique a bola do mesmo jeito sempre, dobre os joelhos e termine com o braço esticado.', ok: null }];
 const coachL = k => { const L = COACH.find(x => x.k === k); return L && L.base ? Object.assign({}, COACH.find(x => x.k === L.base), L) : L; };
 const COACH_DOM = () => ($('domH') && $('domH').value) || 'D';
 function coachTips(sh, L) { // um conserto (o mais importante) e um elogio
   const b = sh.body || {}, d = sh.geo && sh.geo.dist, F = [], G = [];
+  if (L.fin) { if (L.hand && b.h && b.h !== L.hand) F.push(['h', 'Finalize com a mão ' + (L.hand === 'D' ? 'direita' : 'esquerda') + '.']); else G.push('Boa finalização.'); return { fix: F[0] || null, good: G[0] || null }; }
   if (b.h && b.h !== COACH_DOM() && (d == null || d >= 2.5) && L.k !== 'floater') F.push(['h', 'Arremesse com a mão ' + (COACH_DOM() === 'D' ? 'direita' : 'esquerda') + '.']);
   if (b.e != null) { if (b.e < 148) F.push(['e', 'Estique o braço até o fim e deixe o punho cair, como a mão dentro do aro.']); else if (b.e >= 160) G.push('Braço bem esticado.'); }
   if (b.k != null && L.k !== 'floater') { if (b.k > 145) F.push(['k', 'Dobre mais os joelhos antes de subir: a força vem das pernas.']); else if (b.k <= 125) G.push('Boa dobra de joelhos.'); }
@@ -5582,22 +5618,221 @@ function coachReplay(clips) {
   draw();
   $('coRepX').onclick = () => { cancelAnimationFrame(raf); el.remove(); for (const c of clips) delete c.sh._clip; };
 }
+// ================= ABA TREINADOR =================
+const CO_CAT = { arr: 'Arremesso', cri: 'Criar com o drible', pes: 'Trabalho de pés', cos: 'De costas (poste)', fin: 'Finalização' };
+const coCat = L => L.c || ({ jumper: 'arr', jumperE: 'arr', fade: 'arr', ll: 'arr', pullup: 'cri', stepback: 'cri', sidestep: 'cri', cross: 'cri', hes: 'cri', jab: 'pes', turn: 'cos', floater: 'fin' })[L.k] || 'arr';
+const coVid = L => ytUrl(L.n + ' basketball tutorial');
+// exercícios sem arremesso: drible, pés, defesa, salto, força, mobilidade (cronômetro com voz)
+const DRILLS = [
+ { k: 'aq_joelho', c: 'aq', n: 'Corrida no lugar com joelho alto', sec: 40, rest: 10, teach: 'Corra no lugar subindo os joelhos até a altura do quadril, braços acompanhando.', cue: 'Mais rápido, joelhos lá em cima!' },
+ { k: 'aq_quadril', c: 'aq', n: 'Mobilidade de quadril e tornozelo', sec: 40, rest: 10, teach: 'Círculos de quadril para os dois lados, depois gire cada tornozelo apoiando a ponta do pé.', cue: 'Agora para o outro lado.' },
+ { k: 'aq_avanco', c: 'aq', n: 'Avanço com rotação', sec: 40, rest: 10, teach: 'Dê um passo à frente descendo o joelho de trás, gire o tronco para o lado da perna da frente, troque de perna.', cue: 'Tronco reto, joelho não passa da ponta do pé.' },
+ { k: 'aq_braco', c: 'aq', n: 'Círculos de braço e ombro', sec: 30, rest: 10, teach: 'Braços estendidos, círculos pequenos que vão crescendo, para frente e depois para trás.', cue: 'Agora para trás.' },
+ { k: 'aq_slide', c: 'aq', n: 'Deslocamento lateral leve', sec: 30, rest: 15, teach: 'Na linha de 4 metros, deslize de lado de uma ponta à outra, base baixa, sem cruzar os pés.', cue: 'Base baixa.' },
+ { k: 'dr_pound', c: 'dri', n: 'Pound dribble forte', sec: 30, rest: 15, sets: 2, teach: 'Drible com força na altura do joelho, com a mão direita. Na segunda série, com a esquerda.', cue: 'Mais forte! Bola batendo no chão com força.' },
+ { k: 'dr_cross', c: 'dri', n: 'Crossover baixo e rápido', sec: 30, rest: 15, teach: 'Base larga, troque a bola de mão na frente do corpo, abaixo do joelho, o mais rápido que conseguir.', cue: 'Mais baixo, mais rápido!' },
+ { k: 'dr_btl', c: 'dri', n: 'Entre as pernas', sec: 30, rest: 15, teach: 'Base larga, um pé à frente; passe a bola entre as pernas de frente para trás, troque o pé da frente a cada passagem.', cue: 'Olhos para a frente, não na bola.' },
+ { k: 'dr_btb', c: 'dri', n: 'Por trás das costas', sec: 30, rest: 15, teach: 'Leve a bola por trás das costas, batendo perto do calcanhar do outro lado, e continue.', cue: 'Empurre a bola, não só a mão.' },
+ { k: 'dr_combo', c: 'dri', n: 'Combo: crossover, entre as pernas, costas', sec: 40, rest: 20, teach: 'Uma sequência sem parar: crossover, entre as pernas, por trás das costas, e de novo.', cue: 'Ritmo! Sem olhar para a bola.' },
+ { k: 'dr_hes', c: 'dri', n: 'Hesitação no lugar', sec: 30, rest: 15, teach: 'Drible alto e devagar, levante o tronco como se fosse parar, e exploda com um drible baixo e rápido.', cue: 'Venda a parada, depois exploda.' },
+ { k: 'dr_fraca', c: 'dri', n: 'Mão fraca: alto e baixo', sec: 40, rest: 15, teach: 'Só com a mão esquerda: 5 dribles altos e 5 bem baixos, alternando.', cue: 'Só a esquerda, firme.' },
+ { k: 'dr_8', c: 'dri', n: 'Figura 8 entre as pernas', sec: 30, rest: 15, teach: 'Pernas afastadas, passe a bola driblando baixo em volta de cada perna, desenhando um 8.', cue: 'Mais baixo, dribles curtos.' },
+ { k: 'dr_olhos', c: 'dri', n: 'Drible olhando para cima', sec: 40, rest: 15, teach: 'Faça os dribles que quiser olhando para a tabela, nunca para a bola. Eu vou falar números: repita em voz alta.', cue: 'Sete! Dois! Cinco!' },
+ { k: 'pe_jab', c: 'pes', n: 'Série de jab step (sem bola ou com bola)', sec: 40, rest: 15, sets: 2, teach: 'Tripla ameaça. Jab e volta; jab e passa ao lado; jab e arremesso sem soltar. Pé de pivô parado o tempo todo.', cue: 'Pé de pivô colado no chão!' },
+ { k: 'pe_pivo', c: 'pes', n: 'Pivô frontal e reverso', sec: 40, rest: 15, teach: 'Na linha de 4 metros, gire sobre o pé de pivô para a frente e para trás, protegendo a bola com os cotovelos.', cue: 'Cotovelos para fora, base baixa.' },
+ { k: 'pe_sb', c: 'pes', n: 'Step back na sombra', sec: 30, rest: 15, sets: 2, teach: 'Sem arremessar: ataque, empurre com o pé da frente e caia para trás nos dois pés equilibrado, braços em posição de arremesso.', cue: 'Caia equilibrado, pés para a cesta.' },
+ { k: 'pe_ss', c: 'pes', n: 'Side step na sombra', sec: 30, rest: 15, teach: 'Passo largo para o lado com os dois pés, ombros sempre de frente para a cesta, e mãos prontas.', cue: 'Ombros quadrados para a cesta.' },
+ { k: 'pe_stop', c: 'pes', n: 'Parada 1-2 e jump stop', sec: 40, rest: 15, teach: 'Corra 3 passos, pare em dois tempos; corra de novo e pare com os dois pés juntos. Alternando.', cue: 'Pare sem balançar!' },
+ { k: 'pe_euro', c: 'pes', n: 'Euro step na sombra', sec: 30, rest: 15, teach: 'Sem bola ou com bola nas mãos: passo para um lado, passo longo para o outro, e suba como na bandeja.', cue: 'Segundo passo bem longo.' },
+ { k: 'ag_slide', c: 'agi', n: 'Deslize defensivo', sec: 30, rest: 20, sets: 2, teach: 'Base baixa, mãos ativas, deslize de lado entre a linha central e o arco, sem cruzar os pés nem levantar o corpo.', cue: 'Não suba! Base baixa.' },
+ { k: 'ag_linhas', c: 'agi', n: 'Corrida das linhas (2, 4 e 6 m)', sec: 40, rest: 30, sets: 2, teach: 'Da cesta: corra até a linha de 2 metros e volte, até a de 4 e volte, até a de 6 e volte. Toque a linha com a mão.', cue: 'Toque a linha e volte rápido!' },
+ { k: 'ag_closeout', c: 'agi', n: 'Close-out', sec: 30, rest: 20, teach: 'Corra da cesta até a linha de 4 metros e freie com passos curtos, mão alta como se marcasse o arremesso. Volte e repita.', cue: 'Passos curtos na freada, mão alta!' },
+ { k: 'ag_direcao', c: 'agi', n: 'Mudança de direção', sec: 30, rest: 20, teach: 'Corra três passos, plante o pé de fora e mude de direção rápido, em zigue-zague pela quadra.', cue: 'Plante e saia rápido!' },
+ { k: 'fs_agach', c: 'sal', n: 'Agachamento', sec: 40, rest: 20, sets: 2, teach: 'Pés na largura dos ombros, desça como se fosse sentar, joelhos na direção dos pés, e suba firme.', cue: 'Calcanhar no chão, peito aberto.' },
+ { k: 'fs_pogo', c: 'sal', n: 'Saltos curtos (pogo)', sec: 20, rest: 25, sets: 2, teach: 'Saltos curtos e rápidos só com os tornozelos, joelhos quase esticados, tocando pouco o chão.', cue: 'Rápido, como uma mola!', jump: 1 },
+ { k: 'fs_vert', c: 'sal', n: 'Salto vertical máximo', sec: 30, rest: 40, sets: 2, teach: 'Agache rápido, jogue os braços e salte o mais alto que puder. Caia macio, joelhos dobrados. Uns 5 saltos, com calma entre eles.', cue: 'Braços para cima! Caia macio.', jump: 1 },
+ { k: 'fs_lateral', c: 'sal', n: 'Saltos laterais na linha central', sec: 20, rest: 25, teach: 'Pés juntos, salte de um lado para o outro da linha central, rápido.', cue: 'Sem pisar na linha!', jump: 1 },
+ { k: 'fs_afundo', c: 'sal', n: 'Afundo alternado', sec: 40, rest: 20, teach: 'Passo grande à frente, desça até o joelho de trás quase tocar o chão, volte e troque de perna.', cue: 'Tronco reto.' },
+ { k: 'fs_pant', c: 'sal', n: 'Elevação de panturrilha', sec: 40, rest: 15, teach: 'Suba na ponta dos pés devagar, segure um segundo lá em cima e desça devagar.', cue: 'Devagar na descida.' },
+ { k: 'fs_prancha', c: 'sal', n: 'Prancha', sec: 30, rest: 20, sets: 2, teach: 'Apoie os antebraços e as pontas dos pés, corpo reto como uma tábua, abdômen firme.', cue: 'Quadril alinhado, não deixe cair.' },
+ { k: 'mb_pant', c: 'mob', n: 'Alongamento de panturrilha', sec: 30, rest: 5, sets: 2, teach: 'Mãos na tabela ou no muro, uma perna atrás esticada com o calcanhar no chão. Na segunda série, a outra perna.', cue: 'Respire fundo.' },
+ { k: 'mb_post', c: 'mob', n: 'Posterior da coxa', sec: 30, rest: 5, sets: 2, teach: 'Perna esticada à frente apoiada no calcanhar, incline o tronco reto para a frente. Depois a outra.', cue: 'Costas retas, sem forçar.' },
+ { k: 'mb_quadril', c: 'mob', n: 'Quadril (figura 4)', sec: 30, rest: 5, sets: 2, teach: 'Sentado ou deitado, cruze o tornozelo sobre o joelho da outra perna e puxe a perna de baixo em direção ao peito.', cue: 'Solte a respiração.' },
+ { k: 'mb_ombro', c: 'mob', n: 'Ombro e tríceps', sec: 30, rest: 5, sets: 2, teach: 'Braço cruzado na frente do peito; depois a mão nas costas, puxando o cotovelo por cima da cabeça. Troque de braço.', cue: 'Ombro relaxado.' },
+ { k: 'mb_punho', c: 'mob', n: 'Punhos e dedos', sec: 30, rest: 5, teach: 'Braço esticado, puxe os dedos para trás e depois para baixo, devagar; abra e feche as mãos.', cue: 'Devagar.' }];
+const DR_CAT = { aq: 'Aquecimento', dri: 'Drible parado', pes: 'Pés (sem arremessar)', agi: 'Agilidade e defesa', sal: 'Salto e força', mob: 'Alongamento e mobilidade' };
+const drLog = () => { try { return JSON.parse(store('arremessos-coach-drills') || '[]'); } catch (e) { return []; } };
+const coLegs = () => { try { hjLoad(); } catch (e) {} return !!(HJ && !HJ.ok && HJ.p && HJ.p.some(p => HJ_LOW.includes(p)) && +HJ.i >= 3); };
+let DR = null;
+function drillRun(items, title, onDone) { // cronômetro com voz: preparo, série, descanso
+  if (live) { msg('Pare o ao vivo antes.'); return; } const seq = [];
+  for (const it of items) { const L = DRILLS.find(d => d.k === it.k); if (!L) continue; const n = it.sets || L.sets || 1;
+    for (let i = 0; i < n; i++) { seq.push({ L, prep: 1, sec: i ? 4 : 7, i, n }); seq.push({ L, sec: L.sec, i, n }); if (L.rest) seq.push({ L, rest: 1, sec: L.rest }); } }
+  if (!seq.length) return; if (seq[seq.length - 1].rest) seq.pop();
+  const el = document.createElement('div'); el.id = 'drBox'; el.style.cssText = 'position:fixed;inset:0;z-index:70;background:#080a0e;color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:16px;text-align:center'; el.style.setProperty('display', 'flex', 'important');
+  el.innerHTML = `<small id="drT" style="opacity:.8">${esc(title || '')}</small><div id="drN" style="font-size:24px;font-weight:700;margin:8px 0"></div><div id="drC" style="font-size:96px;font-weight:700;line-height:1"></div><div id="drX" style="max-width:560px;margin:10px 0;font-size:17px"></div><small id="drNx" style="opacity:.7"></small>
+    <div class="btns" style="margin-top:14px"><button id="drP" style="min-height:52px;min-width:110px">⏸ Pausar</button><button id="drS" style="min-height:52px;min-width:110px">⏭ Pular</button><button id="drQ" style="min-height:52px;min-width:110px">✕ Parar</button></div>`;
+  (document.fullscreenElement || document.body).appendChild(el); keepAwake(true);
+  DR = { seq, i: -1, left: 0, paused: false, last: performance.now(), done: [] }; const sp = t => say(t, true);
+  const start = i => { DR.i = i; const g = seq[i]; if (!g) return finish(); DR.left = g.sec; DR.said = {}; const nx = seq.slice(i + 1).find(x => !x.rest && !x.prep && x.L !== g.L);
+    $('drN').textContent = g.rest ? 'Descanso' : g.prep ? 'Prepare-se: ' + g.L.n : g.L.n + (g.n > 1 ? ` · série ${g.i + 1} de ${g.n}` : ''); $('drX').textContent = g.rest ? '' : g.L.teach; $('drNx').textContent = nx ? 'Depois: ' + nx.L.n : '';
+    el.style.background = g.rest ? '#0d1a12' : g.prep ? '#1a1608' : '#08101a';
+    if (g.prep) sp(g.i ? `${g.L.n}, série ${g.i + 1}. Prepare-se.` : `${g.L.n}. ${g.L.teach}`); else if (g.rest) sp(`Descanse ${g.sec} segundos.`); else sp('Valendo!'); };
+  const finish = () => { clearInterval(DR.t); el.remove(); keepAwake(false); const L2 = drLog(); for (const d of DR.done) L2.push(d); store('arremessos-coach-drills', JSON.stringify(L2.slice(-1500))); sp(DR.done.length ? 'Bloco concluído. Muito bem!' : 'Parado.'); const ok = DR.done.length > 0; DR = null; try { renderCoach(); } catch (e) {} if (ok && onDone) onDone(); };
+  DR.t = setInterval(() => { if (!DR) return; const now = performance.now(), dt = (now - DR.last) / 1000; DR.last = now; if (DR.paused) return; DR.left -= dt; const g = seq[DR.i], L1 = Math.ceil(DR.left);
+    $('drC').textContent = Math.max(0, L1);
+    if (!g.rest && !g.prep) { if (!DR.said.mid && DR.left < g.sec / 2) { DR.said.mid = 1; sp(g.L.cue); } if (g.sec >= 25 && L1 === 10 && !DR.said.t10) { DR.said.t10 = 1; sp('Dez segundos.'); } }
+    if (L1 <= 3 && L1 >= 1 && !DR.said['c' + L1] && (g.prep || g.rest || g.sec >= 15)) { DR.said['c' + L1] = 1; sp(String(L1)); }
+    if (DR.left <= 0) { if (!g.rest && !g.prep) DR.done.push({ date: new Date().toISOString(), k: g.L.k, c: g.L.c, sec: g.sec }); start(DR.i + 1); } }, 200);
+  $('drP').onclick = () => { DR.paused = !DR.paused; $('drP').textContent = DR.paused ? '▶ Continuar' : '⏸ Pausar'; sp(DR.paused ? 'Pausado.' : 'Continuando.'); };
+  $('drS').onclick = () => start(DR.i + 1); $('drQ').onclick = () => finish(); start(0);
+}
+// ---------- teste de salto com a câmera (sem gravar): mede a subida do quadril pelo esqueleto
+async function jumpTest() {
+  if (live) { msg('Pare o ao vivo antes.'); return; }
+  const el = document.createElement('div'); el.id = 'jtBox'; el.style.cssText = 'position:fixed;inset:0;z-index:70;background:#000;color:#fff'; el.style.setProperty('display', 'block', 'important');
+  el.innerHTML = `<video id="jtV" playsinline muted style="width:100%;height:100%;object-fit:contain"></video><div id="jtM" style="position:absolute;left:0;right:0;top:10px;text-align:center;font-size:20px;font-weight:700;text-shadow:0 0 6px #000"></div><button id="jtX" style="position:absolute;right:10px;bottom:10px;min-height:48px">Fechar</button>`;
+  (document.fullscreenElement || document.body).appendChild(el); const M = t => { $('jtM').textContent = t; };
+  let st = null, stop = false; const end = () => { stop = true; try { st && st.getTracks().forEach(t => t.stop()); } catch (e) {} el.remove(); keepAwake(false); };
+  $('jtX').onclick = end;
+  try { st = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment', width: { ideal: 1280 }, height: { ideal: 720 } }, audio: false }); } catch (e) { M('Não consegui abrir a câmera.'); return; }
+  const v = $('jtV'); v.srcObject = st; await v.play().catch(() => {}); keepAwake(true);
+  M('Carregando o reconhecimento do corpo…'); const P = await loadPose().catch(() => null); if (!P) { M('Precisa de internet para o reconhecimento do corpo.'); return; }
+  const cv = document.createElement('canvas'), g = cv.getContext('2d'), T = []; const t0 = performance.now();
+  (async () => { while (!stop) { try { if (v.videoWidth) { cv.width = v.videoWidth; cv.height = v.videoHeight; g.drawImage(v, 0, 0); poseTs += 40; const r = P.detectForVideo(cv, poseTs), lm = r && r.landmarks && r.landmarks[0];
+          if (lm) { const ok = j => (lm[j].visibility == null ? 1 : lm[j].visibility) > 0.5; if (ok(23) && ok(24) && ok(11) && ok(12) && (ok(29) || ok(30))) T.push({ t: (performance.now() - t0) / 1000, hip: (lm[23].y + lm[24].y) / 2, sh: (lm[11].y + lm[12].y) / 2, heel: Math.max(lm[29].y, lm[30].y, lm[27].y, lm[28].y) }); } } } catch (e) {} await sleep(60); } })();
+  const med = a => a.slice().sort((x, y) => x - y)[a.length >> 1], R = [];
+  say('Teste de salto. Fique de corpo inteiro na imagem, parado. Vou contar três vezes. Em cada uma, salte o mais alto que puder e caia no mesmo lugar.', true); M('Fique de corpo inteiro na imagem'); await sleep(7000);
+  for (let a = 1; a <= 3 && !stop; a++) { M(`Salto ${a} de 3: parado…`); say(`Salto ${a}. Parado.`, true); await sleep(2600); const tc = (performance.now() - t0) / 1000; say('Três, dois, um, salte!', true); M('Salte!'); await sleep(3200);
+    const B = T.filter(q => q.t > tc - 2.2 && q.t < tc - 0.2), J = T.filter(q => q.t > tc + 0.5 && q.t < tc + 3.2); if (B.length < 4 || J.length < 3) { R.push(null); M('Não vi o corpo inteiro nesse.'); await sleep(1500); continue; }
+    const hip0 = med(B.map(q => q.hip)), len = med(B.map(q => q.heel - q.sh)), pxm = len / (CALK() * MYH()), up = (hip0 - Math.min(...J.map(q => q.hip))) / pxm * 100;
+    const cm = up > 4 && up < 110 ? Math.round(up) : null; R.push(cm); M(cm ? `Salto ${a}: ${cm} cm` : 'Não deu para medir esse.'); say(cm ? `${cm} centímetros.` : 'Não deu para medir.', true); await sleep(2500); }
+  const ok = R.filter(x => x != null); if (!stop) { if (ok.length) { const best = Math.max(...ok); let H = []; try { H = JSON.parse(store('arremessos-salto-teste') || '[]'); } catch (e) {} const prev = H.length ? Math.max(...H.map(h => h.best)) : null;
+      H.push({ date: new Date().toISOString(), best, all: R }); store('arremessos-salto-teste', JSON.stringify(H.slice(-200)));
+      M(`Melhor: ${best} cm${prev != null ? (best > prev ? ' · novo recorde!' : ` · recorde ${prev} cm`) : ''}`); say(`Melhor salto: ${best} centímetros.${prev != null && best > prev ? ' Novo recorde!' : ''}`, true); }
+    else M('Não consegui medir. Fique mais longe, com o corpo inteiro na imagem.'); }
+  try { renderCoach(); } catch (e) {}
+}
+// ---------- desenvolvimento: nível, acerto do movimento por aula, pontos fracos
+function coDev() {
+  const S = hist.filter(h => h.coach && h.cl).sort((a, b) => a.date < b.date ? -1 : 1), by = {};
+  for (const h of S) { const day = h.date.slice(0, 10); for (const x of h.cl) { const L = coachL(x.k), k = L ? (L.base || L.k) : x.k, o = by[k] = by[k] || { n: 0, c: 0, ok: 0, okn: 0, ses: {}, fix: {}, last: null }; o.n++; if (x.made) o.c++; if (x.mvOk != null) { o.okn++; if (x.mvOk) o.ok++; } if (x.fix) o.fix[x.fix] = (o.fix[x.fix] || 0) + 1; const q = o.ses[day] = o.ses[day] || [0, 0, 0, 0]; q[2]++; if (x.made) q[3]++; if (x.mvOk != null) { q[1]++; if (x.mvOk) q[0]++; } o.last = h.date; } }
+  return by;
+}
+function coWeak(by) { // onde o treinador vai insistir
+  const L = COACH.filter(x => !x.base && x.ok), arr = L.map(x => { const o = by[x.k]; return { L: x, o, r: o && o.okn >= 3 ? o.ok / o.okn : null, sh: o && o.n >= 3 ? o.c / o.n : null }; });
+  const weak = arr.filter(x => x.r != null).sort((a, b) => a.r - b.r || a.sh - b.sh).slice(0, 3).filter(x => x.r < 0.8);
+  const fresh = arr.filter(x => !x.o && ['arr', 'cri'].includes(coCat(x.L)));
+  const fix = {}; for (const o of Object.values(by)) for (const [k, v] of Object.entries(o.fix)) fix[k] = (fix[k] || 0) + v; const topFix = Object.entries(fix).sort((a, b) => b[1] - a[1])[0];
+  return { weak, fresh, topFix: topFix ? topFix[0] : null };
+}
+const FIX_DRILL = { k: ['fs_agach'], j: ['fs_vert', 'fs_pogo'], fd: ['pe_stop'], e: [], tp: [], pz: [], h: ['dr_fraca'] };
+const FIX_TXT = { h: 'mão certa', e: 'braço esticado', k: 'dobrar os joelhos', j: 'subir mais no salto', fd: 'cair no mesmo lugar', tp: 'soltar mais rápido', pz: 'soltar subindo' };
+// ---------- plano de hoje
+function coPlan() {
+  const by = coDev(), W = coWeak(by), legs = coLegs(), blocks = [];
+  blocks.push({ id: 'aq', t: 'drill', n: 'Aquecimento', min: 4, items: [{ k: 'aq_joelho' }, { k: 'aq_quadril' }, { k: 'aq_avanco' }, { k: 'aq_braco' }] });
+  const tech = [...new Set(W.weak.length ? W.weak.slice(0, 2).map(x => x.L.k) : W.fresh.length ? [W.fresh[0].L.k, (W.fresh[1] || {}).L ? W.fresh[1].L.k : 'pullup'] : ['jumper', 'pullup'])];
+  blocks.push({ id: 'tec', t: 'lesson', n: 'Técnica: ' + tech.map(k => coachL(k).n).join(' e '), why: W.weak.length ? 'onde o movimento ainda não sai certo' : 'para começar a sua base', min: 12, keys: tech, prog: 1 });
+  const dr = ['dr_pound', 'dr_cross', 'dr_btl', 'dr_btb', 'dr_combo', 'dr_hes', 'dr_fraca', 'dr_8', 'dr_olhos'], day = Math.floor(Date.now() / 864e5);
+  blocks.push({ id: 'dri', t: 'drill', n: 'Drible', min: 4, items: [{ k: 'dr_pound' }, { k: dr[1 + day % 8] }, { k: dr[1 + (day + 3) % 8] }] });
+  const pes = ['pe_jab', 'pe_pivo', 'pe_sb', 'pe_ss', 'pe_stop', 'pe_euro']; blocks.push({ id: 'pes', t: 'drill', n: 'Pés', min: 3, items: [{ k: pes[day % 6] }, { k: pes[(day + 2) % 6] }] });
+  const crt = COACH.filter(x => !x.base && x.ok && ['cri', 'pes'].includes(coCat(x))), cr = crt[day % crt.length].k;
+  if (!tech.includes(cr)) blocks.push({ id: 'cri', t: 'lesson', n: 'Movimento do dia: ' + coachL(cr).n, min: 6, keys: [cr], prog: 1 });
+  blocks.push({ id: 'fin', t: 'lesson', n: 'Finalização: ' + coachL(['layL', 'euro', 'floater', 'rev', 'scoop'][day % 5]).n, min: 4, keys: [['layL', 'euro', 'floater', 'rev', 'scoop'][day % 5]] });
+  blocks.push({ id: 'll', t: 'lesson', n: 'Lance livre (cansado, como no jogo)', min: 3, keys: ['ll'] });
+  if (!legs) { const fx = W.topFix && FIX_DRILL[W.topFix] && FIX_DRILL[W.topFix].length ? FIX_DRILL[W.topFix] : ['fs_agach', 'fs_vert']; blocks.push({ id: 'fis', t: 'drill', n: 'Físico' + (W.topFix && FIX_DRILL[W.topFix] && FIX_DRILL[W.topFix].length ? ' (para ' + FIX_TXT[W.topFix] + ')' : ''), min: 5, items: [...fx.map(k => ({ k })), { k: 'fs_prancha' }] }); }
+  blocks.push({ id: 'mob', t: 'drill', n: 'Alongamento', min: 4, items: [{ k: 'mb_pant' }, { k: 'mb_post' }, { k: 'mb_quadril' }, { k: 'mb_ombro' }] });
+  return { blocks, legs, W };
+}
+const coDone = () => { try { const o = JSON.parse(store('arremessos-coach-hoje') || 'null'); return o && o.d === ymd(new Date()) ? o.done : []; } catch (e) { return []; } };
+const coMark = id => { const d = coDone(); if (!d.includes(id)) d.push(id); store('arremessos-coach-hoje', JSON.stringify({ d: ymd(new Date()), done: d })); };
+// ---------- programas de várias semanas
+const CO_PGM = [
+ { id: 'jumper', n: 'Jumper perfeito', w: '3 semanas · 9 dias', o: 'Constrói o arremesso do zero: forma, pernas, ritmo, depois do drible e cansado.', days: [
+   [['l', ['jumper', 'll']], ['d', ['fs_agach', 'mb_ombro']]], [['l', ['jumper', 'jumperE', 'catch']], ['d', ['pe_stop']]], [['l', ['catch', 'll']], ['d', ['fs_vert', 'mb_pant']]],
+   [['l', ['pullup', 'jumper']], ['d', ['dr_pound', 'dr_cross']]], [['l', ['pullup', 'hop', 's12']]], [['l', ['jumperE', 'catch', 'll']], ['d', ['fs_pogo']]],
+   [['l', ['pullup', 'hes']], ['d', ['ag_closeout']]], [['l', ['jumper', 'pullup', 'catch'], 1]], [['l', ['jumper', 'jumperE', 'pullup', 'catch', 'll'], 1]]] },
+ { id: 'criador', n: 'Criador de arremessos', w: '3 semanas · 9 dias', o: 'Para chegar no arremesso sozinho: crossover, entre as pernas, hesitação, step back e side step.', days: [
+   [['d', ['dr_pound', 'dr_cross']], ['l', ['cross', 'pullup']]], [['d', ['dr_btl', 'dr_8']], ['l', ['btl']]], [['d', ['dr_hes']], ['l', ['hes', 'snatch']]],
+   [['d', ['pe_sb']], ['l', ['stepback']]], [['d', ['pe_ss']], ['l', ['sidestep']]], [['d', ['dr_combo']], ['l', ['cross', 'stepback'], 1]],
+   [['d', ['dr_btb', 'dr_fraca']], ['l', ['spin', 'btl']]], [['l', ['stepback', 'sidestep', 'hes'], 1]], [['l', ['cross', 'btl', 'hes', 'stepback', 'sidestep'], 1]]] },
+ { id: 'pes', n: 'Pés de pivô (Jordan e DeRozan)', w: '2 semanas · 6 dias', o: 'Jogo de pés: jab, finta, pivô, turnaround, fadeaway e jogo de costas.', days: [
+   [['d', ['pe_jab', 'pe_pivo']], ['l', ['jab', 'pfgo']]], [['d', ['pe_pivo']], ['l', ['turn', 'dream']]], [['l', ['fade', 'oneleg']], ['d', ['fs_afundo']]],
+   [['d', ['pe_jab']], ['l', ['jab', 'fade', 'upunder']]], [['l', ['turn', 'hook', 'dream'], 1]], [['l', ['jab', 'pfgo', 'turn', 'fade', 'oneleg'], 1]]] },
+ { id: 'final', n: 'Finalizador', w: '2 semanas · 6 dias', o: 'Bandejas com as duas mãos, euro step, reversa, scoop, floater e up and under.', days: [
+   [['d', ['pe_euro']], ['l', ['layR', 'layL']]], [['l', ['layL', 'euro']]], [['l', ['floater', 'scoop']], ['d', ['dr_fraca']]], [['l', ['rev', 'layL', 'euro']]], [['l', ['upunder', 'hook', 'floater']]], [['l', ['layL', 'euro', 'rev', 'scoop', 'floater'], 1]]] },
+ { id: 'explosao', n: 'Explosão (salto)', w: '4 semanas · 8 dias', o: 'Mais salto e pernas fortes, com teste de salto no começo e no fim.', days: [
+   [['t'], ['d', ['fs_agach', 'fs_pant', 'mb_pant']]], [['d', ['fs_pogo', 'fs_afundo', 'fs_prancha']]], [['d', ['fs_agach', 'fs_lateral', 'mb_post']]], [['d', ['fs_vert', 'fs_pant', 'fs_prancha']]],
+   [['d', ['fs_pogo', 'fs_agach', 'fs_lateral']]], [['d', ['fs_vert', 'fs_afundo', 'mb_quadril']]], [['d', ['fs_pogo', 'fs_vert', 'fs_prancha']]], [['t'], ['d', ['mb_pant', 'mb_post']]]] }];
+const coPgmSt = () => { try { return JSON.parse(store('arremessos-coach-pgm') || '{}'); } catch (e) { return {}; } };
+// ---------- a tela
+let CO_SUB = null;
 function renderCoach() {
-  const el = $('coOne'); if (!el) return; const n = () => +$('coN').value || 5;
-  el.innerHTML = COACH.filter(L => !L.base).map(L => `<button data-co="${L.k}">${esc(L.n)}</button>`).join('');
-  for (const b of el.children) b.onclick = () => progStart(coachProg([b.dataset.co], n(), null));
-  $('coAll').onclick = () => progStart(coachProg(['jumper', 'jumperE', 'pullup', 'stepback', 'sidestep', 'cross', 'jab', 'fade', 'floater', 'll'], n(), 'Treinador: aula completa'));
-  $('coBase').onclick = () => progStart(coachProg(['jumper', 'jumperE', 'll', 'pullup'], n(), 'Treinador: fundamentos do jumper'));
-  $('coProg').onclick = () => progStart(coachProg(['jumper', 'pullup', 'stepback', 'sidestep', 'cross', 'hes', 'fade'], n(), 'Treinador progressivo', true, 'Treino progressivo: cada movimento está no seu nível. Acertando o movimento 4 de 5, sobe de nível.'));
-  $('coPly').innerHTML = COACH_PLY.map(([nm]) => `<button data-p="${nm}">${nm}</button>`).join(''); for (const b of $('coPly').children) b.onclick = () => { const A2 = COACH_PLY.find(x => x[0] === b.dataset.p); progStart(coachProg(A2[1], n(), 'Treinador: aula do ' + A2[0], false, A2[2])); };
-  const Lv = coachLvls(), Rf = coachRefs();
-  $('coLvl').innerHTML = COACH.filter(L => !L.base && L.ok && L.d === 'm').map(L => { const lv = COACH_LV[Lv[L.k] || 0], r = Rf[L.k]; return `<div style="font-size:14px;margin:3px 0">${esc(L.n)}: <b>nível ${(Lv[L.k] || 0) + 1}</b> (${lv[0]} m ${SIDE_AT[lv[1]]})${r ? ` · seu melhor: cotovelo ${r.e != null ? r.e + '°' : '–'}, joelho ${r.k != null ? r.k + '°' : '–'}, salto ${r.j != null ? r.j + ' cm' : '–'}` : ''}</div>`; }).join('');
+  const box = $('coBox'); if (!box) return; if (!CO_SUB) CO_SUB = store('arremessos-coach-sub') || 'hoje';
+  for (const b of $('coSub').children) { b.classList.toggle('on', b.dataset.s === CO_SUB); b.onclick = () => { CO_SUB = b.dataset.s; store('arremessos-coach-sub', CO_SUB); renderCoach(); }; }
+  const nSel = `<label class="row">Repetições de cada movimento <select id="coN">${[3, 5, 8, 10].map(v => `<option ${v === (+store('arremessos-coach-n') || 5) ? 'selected' : ''}>${v}</option>`).join('')}</select></label>`;
+  const n = () => +($('coN') && $('coN').value) || +store('arremessos-coach-n') || 5, by = coDev(), Lv = coachLvls(), Rf = coachRefs(), pct = (a, b) => b ? Math.round(100 * a / b) + '%' : '–';
+  const lessonRow = L => { const o = by[L.k], lvl = L.ok && L.d === 'm' ? COACH_LV[Lv[L.k] || 0] : null;
+    return `<div style="border-bottom:1px solid #223;padding:6px 0"><div style="display:flex;align-items:center;gap:6px"><b style="flex:1">${esc(L.n)}</b><button data-go="${L.k}" style="min-height:40px">▶</button>${lvl ? `<button data-gp="${L.k}" style="min-height:40px" title="no seu nível">▶ nível ${(Lv[L.k] || 0) + 1}</button>` : ''}<button data-inf="${L.k}" style="min-height:40px">?</button></div>
+      <small style="opacity:.8">${o ? `${o.n} arremessos · cesta ${pct(o.c, o.n)}${o.okn ? ` · movimento certo ${pct(o.ok, o.okn)}` : ''}` : 'ainda não treinado'}${lvl ? ` · nível ${(Lv[L.k] || 0) + 1}: ${lvl[0]} m ${SIDE_AT[lvl[1]]}` : ''}</small>
+      <div data-infb="${L.k}" hidden style="font-size:14px;margin-top:4px">${esc(L.teach)}${L.miss ? `<br><i>Erro comum:</i> ${esc(L.miss)}` : ''}${Rf[L.k] ? `<br>Seu melhor: cotovelo ${Rf[L.k].e ?? '–'}°, joelho ${Rf[L.k].k ?? '–'}°, salto ${Rf[L.k].j ?? '–'} cm` : ''}<br><a href="${coVid(L)}" target="_blank" rel="noopener">▶ Vídeos mostrando</a></div></div>`; };
+  const drillRow = D => `<div style="border-bottom:1px solid #223;padding:6px 0"><div style="display:flex;align-items:center;gap:6px"><b style="flex:1">${esc(D.n)}</b><small>${(D.sets || 1) > 1 ? D.sets + ' × ' : ''}${D.sec}s</small><button data-dr="${D.k}" style="min-height:40px">▶</button><button data-dinf="${D.k}" style="min-height:40px">?</button></div><div data-dinfb="${D.k}" hidden style="font-size:14px;margin-top:4px">${esc(D.teach)}<br><a href="${ytUrl(D.n + ' basketball drill')}" target="_blank" rel="noopener">▶ Vídeos mostrando</a></div></div>`;
+  let h = '';
+  if (CO_SUB === 'hoje') { const P = coPlan(), done = coDone(), tot = P.blocks.reduce((t, b) => t + b.min, 0);
+    h = `<p class="note" style="margin-top:0">Plano montado pelo seu desenvolvimento${P.legs ? ' e pelo seu check-in de hoje (sem salto e sem corrida: perna com dor)' : ''}. Uns ${tot} minutos. Faça na ordem; cada bloco fica marcado quando termina.</p>${nSel}
+      ${P.W.topFix ? `<p class="note">O que o treinador mais tem corrigido em você: <b>${FIX_TXT[P.W.topFix]}</b>.</p>` : ''}
+      ${P.blocks.map((b, i) => `<div style="display:flex;align-items:center;gap:8px;border-bottom:1px solid #223;padding:8px 0"><span style="font-size:20px">${done.includes(b.id) ? '✅' : (i + 1) + '.'}</span><div style="flex:1"><b>${esc(b.n)}</b><br><small style="opacity:.8">${b.t === 'drill' ? b.items.map(x => (DRILLS.find(d => d.k === x.k) || {}).n).join(' · ') : 'com a câmera, esqueleto ao vivo'} · ~${b.min} min${b.why ? ' · ' + b.why : ''}</small></div><button data-blk="${i}" style="min-height:44px">▶</button></div>`).join('')}`; }
+  else if (CO_SUB === 'arr') { h = `${nSel}<div class="btns"><button class="main" id="coAll" style="min-height:48px">▶ Aula completa</button><button id="coBase" style="min-height:48px">▶ Fundamentos do jumper</button><button class="main" id="coProg" style="min-height:48px">▶ Progressivo</button></div>
+      <h3>Aula no estilo de</h3><div class="chips" id="coPly">${COACH_PLY.map(([nm]) => `<button data-p="${nm}">${nm}</button>`).join('')}</div>
+      ${Object.entries(CO_CAT).map(([c, nm]) => `<h3>${nm}</h3>` + COACH.filter(L => !L.base && coCat(L) === c).map(lessonRow).join('')).join('')}<div id="coLast"></div>`; }
+  else if (CO_SUB === 'bola' || CO_SUB === 'fis') { const cats = CO_SUB === 'bola' ? ['aq', 'dri', 'pes'] : ['agi', 'sal', 'mob'], legs = coLegs();
+    h = `<p class="note" style="margin-top:0">Cronômetro com voz: o treinador explica, conta o tempo, corrige no meio e avisa o descanso. Pode deixar o celular no chão ou no bolso.</p>${CO_SUB === 'fis' ? `<div class="btns"><button class="main" id="coJump" style="min-height:48px">📏 Teste de salto (câmera)</button></div>` : ''}
+      ${legs && CO_SUB === 'fis' ? '<p class="note" style="color:#ffb35c">⚠️ O seu check-in de hoje tem dor na perna: evite saltos e corridas (aba Lesões).</p>' : ''}
+      ${cats.map(c => `<div style="display:flex;align-items:center;gap:8px;margin-top:10px"><h3 style="flex:1;margin:0">${DR_CAT[c]}</h3><button data-cat="${c}" style="min-height:40px">▶ Bloco todo</button></div>` + DRILLS.filter(d => d.c === c).map(drillRow).join('')).join('')}`; }
+  else if (CO_SUB === 'evo') { const Lg = drLog(), wk = Date.now() - 7 * 864e5, mWk = {}; for (const d of Lg) if (new Date(d.date).getTime() >= wk) mWk[d.c] = (mWk[d.c] || 0) + d.sec / 60;
+    const days = new Set([...Lg.map(d => d.date.slice(0, 10)), ...hist.filter(x => x.coach).map(x => x.date.slice(0, 10))]); let streak = 0; for (let i = 0; i < 400; i++) { const d = new Date(Date.now() - i * 864e5).toISOString().slice(0, 10); if (days.has(d)) streak++; else if (i) break; }
+    let JT = []; try { JT = JSON.parse(store('arremessos-salto-teste') || '[]'); } catch (e) {} const W = coWeak(by);
+    const rows = COACH.filter(L => !L.base && L.ok).filter(L => by[L.k]).map(L => { const o = by[L.k], ses = Object.values(o.ses).slice(-6), ev = ses.filter(q => q[1]).map(q => Math.round(100 * q[0] / q[1])), f = Object.entries(o.fix).sort((a, b) => b[1] - a[1])[0];
+      const trend = ev.length >= 2 ? ev[ev.length - 1] - ev[0] : null;
+      return `<tr><td>${esc(L.n)}</td><td>${L.d === 'm' ? (Lv[L.k] || 0) + 1 : '–'}</td><td>${pct(o.c, o.n)}</td><td>${o.okn ? pct(o.ok, o.okn) : '–'}</td><td>${ev.length >= 2 ? `<small>${ev.join('→')}</small> ${trend > 0 ? '📈' : trend < 0 ? '📉' : ''}` : '–'}</td><td>${f ? FIX_TXT[f[0]] : '✓'}</td></tr>`; }).join('');
+    h = `<div style="display:grid;grid-template-columns:repeat(3,1fr);gap:6px">
+        <div style="background:#141a22;border-radius:10px;padding:8px;text-align:center"><b style="font-size:22px">${streak}</b><br><small>dias seguidos</small></div>
+        <div style="background:#141a22;border-radius:10px;padding:8px;text-align:center"><b style="font-size:22px">${hist.filter(x => x.coach).length}</b><br><small>aulas com câmera</small></div>
+        <div style="background:#141a22;border-radius:10px;padding:8px;text-align:center"><b style="font-size:22px">${Math.round(Lg.reduce((t, d) => t + d.sec, 0) / 60)}</b><br><small>min de exercícios</small></div></div>
+      <h3>Onde o treinador vai insistir</h3>${W.weak.length ? W.weak.map(x => `<div style="display:flex;align-items:center;gap:6px;margin:4px 0"><span style="flex:1"><b>${esc(x.L.n)}</b>: movimento certo em ${Math.round(100 * x.r)}%</span><button data-gp="${x.L.k}" style="min-height:40px">▶ treinar</button></div>`).join('') : '<p class="note">Faça algumas aulas para o treinador achar os seus pontos fracos.</p>'}
+      ${W.topFix ? `<p class="note">Correção mais frequente: <b>${FIX_TXT[W.topFix]}</b>.${FIX_DRILL[W.topFix] && FIX_DRILL[W.topFix].length ? ` Exercício que ajuda: ${FIX_DRILL[W.topFix].map(k => DRILLS.find(d => d.k === k).n).join(', ')}.` : ''}</p>` : ''}
+      <h3>Por movimento</h3>${rows ? `<div class="scroll"><table class="wk rt"><thead><tr><th>Movimento</th><th>Nível</th><th>Cesta</th><th>Mov. certo</th><th>Últimas aulas</th><th>Treinar</th></tr></thead><tbody>${rows}</tbody></table></div>` : '<p class="note">Ainda sem aulas com a câmera.</p>'}
+      <h3>Exercícios na última semana</h3>${Object.keys(DR_CAT).map(c => `<div style="display:flex;justify-content:space-between;font-size:14px"><span>${DR_CAT[c]}</span><b>${Math.round(mWk[c] || 0)} min</b></div>`).join('')}
+      <h3>Teste de salto</h3>${JT.length ? `<div class="evo">${JT.slice(-12).map(j => `<div title="${j.best} cm"><span>${j.best}</span><i style="height:${Math.min(100, j.best)}%;background:#3fd0e0"></i></div>`).join('')}</div><p class="note">Melhor: <b>${Math.max(...JT.map(j => j.best))} cm</b> · último: ${JT[JT.length - 1].best} cm. É a subida do quadril: compare sempre com você mesmo.</p>` : '<p class="note">Faça o teste em Físico → 📏 Teste de salto.</p>'}`; }
+  else if (CO_SUB === 'pgm') { const PS = coPgmSt();
+    h = `${nSel}` + CO_PGM.map(p => { const d = PS[p.id] || 0, done = d >= p.days.length, day = p.days[Math.min(d, p.days.length - 1)];
+      return `<div style="border:1px solid #223;border-radius:12px;padding:10px;margin:8px 0"><div style="display:flex;align-items:center;gap:6px"><b style="flex:1">${esc(p.n)}</b><small>${esc(p.w)}</small></div><small style="opacity:.85">${esc(p.o)}</small>
+        <div class="ivbar" style="margin:6px 0"><i style="width:${Math.round(100 * d / p.days.length)}%"></i></div><small>${done ? '✅ Concluído!' : `Dia ${d + 1} de ${p.days.length}: ` + day.map(x => x[0] === 't' ? 'teste de salto' : x[0] === 'l' ? x[1].map(k => coachL(k).n).join(', ') : x[1].map(k => (DRILLS.find(q => q.k === k) || {}).n).join(', ')).join(' + ')}</small>
+        <div class="btns">${done ? `<button data-pr="${p.id}" style="min-height:40px">Recomeçar</button>` : `${day.map((x, i) => `<button data-pd="${p.id}" data-pi="${i}" style="min-height:44px">▶ ${x[0] === 't' ? 'Teste de salto' : x[0] === 'l' ? 'Aula' + (x[2] ? ' (nível)' : '') : 'Exercícios'}</button>`).join('')}<button data-pok="${p.id}" style="min-height:44px">✓ Concluí o dia</button>`}</div></div>`; }).join(''); }
+  box.innerHTML = h;
+  const nn = $('coN'); if (nn) nn.onchange = () => store('arremessos-coach-n', nn.value);
+  const go = (keys, name, prog, intro, onEnd) => progStart(coachProg(keys, n(), name, prog, intro));
+  for (const b of box.querySelectorAll('[data-go]')) b.onclick = () => go([b.dataset.go], null);
+  for (const b of box.querySelectorAll('[data-gp]')) b.onclick = () => go([b.dataset.gp], 'Treinador: ' + coachL(b.dataset.gp).n + ' (nível)', true);
+  for (const b of box.querySelectorAll('[data-inf]')) b.onclick = () => { const x = box.querySelector(`[data-infb="${b.dataset.inf}"]`); x.hidden = !x.hidden; };
+  for (const b of box.querySelectorAll('[data-dinf]')) b.onclick = () => { const x = box.querySelector(`[data-dinfb="${b.dataset.dinf}"]`); x.hidden = !x.hidden; };
+  for (const b of box.querySelectorAll('[data-dr]')) b.onclick = () => drillRun([{ k: b.dataset.dr }], (DRILLS.find(d => d.k === b.dataset.dr) || {}).n);
+  for (const b of box.querySelectorAll('[data-cat]')) b.onclick = () => drillRun(DRILLS.filter(d => d.c === b.dataset.cat).map(d => ({ k: d.k })), DR_CAT[b.dataset.cat]);
+  if ($('coJump')) $('coJump').onclick = () => jumpTest();
+  if ($('coAll')) $('coAll').onclick = () => go(['jumper', 'jumperE', 'pullup', 'stepback', 'sidestep', 'cross', 'jab', 'fade', 'floater', 'll'], 'Treinador: aula completa');
+  if ($('coBase')) $('coBase').onclick = () => go(['jumper', 'jumperE', 'll', 'pullup'], 'Treinador: fundamentos do jumper');
+  if ($('coProg')) $('coProg').onclick = () => go(['jumper', 'pullup', 'stepback', 'sidestep', 'cross', 'hes', 'fade'], 'Treinador progressivo', true, 'Treino progressivo: cada movimento está no seu nível. Acertando o movimento 4 de 5, sobe de nível.');
+  for (const b of box.querySelectorAll('#coPly [data-p]')) b.onclick = () => { const A2 = COACH_PLY.find(x => x[0] === b.dataset.p); go(A2[1], 'Treinador: aula do ' + A2[0], false, A2[2]); };
+  for (const b of box.querySelectorAll('[data-blk]')) b.onclick = () => { const P = coPlan(), B = P.blocks[+b.dataset.blk]; if (!B) return;
+    if (B.t === 'drill') drillRun(B.items, B.n, () => coMark(B.id)); else { coMark(B.id); go(B.keys, 'Treinador: ' + B.n, !!B.prog); } };
+  for (const b of box.querySelectorAll('[data-pd]')) b.onclick = () => { const p = CO_PGM.find(x => x.id === b.dataset.pd), d = coPgmSt()[p.id] || 0, x = p.days[d][+b.dataset.pi];
+    if (x[0] === 't') jumpTest(); else if (x[0] === 'd') drillRun(x[1].map(k => ({ k })), p.n + ' · dia ' + (d + 1)); else go(x[1], p.n + ' · dia ' + (d + 1), !!x[2]); };
+  for (const b of box.querySelectorAll('[data-pok]')) b.onclick = () => { const S2 = coPgmSt(); S2[b.dataset.pok] = (S2[b.dataset.pok] || 0) + 1; store('arremessos-coach-pgm', JSON.stringify(S2)); say('Dia concluído!', true); renderCoach(); };
+  for (const b of box.querySelectorAll('[data-pr]')) b.onclick = () => { const S2 = coPgmSt(); S2[b.dataset.pr] = 0; store('arremessos-coach-pgm', JSON.stringify(S2)); renderCoach(); };
   let last = null; try { last = JSON.parse(store('arremessos-coach-last') || 'null'); } catch (e) {}
-  if (!last || !last.log || !last.log.length) { $('coLast').innerHTML = ''; return; }
-  const by = {}; for (const x of last.log) { const o = by[x.k] = by[x.k] || { a: 0, c: 0, ok: 0, okn: 0, fix: {} }; o.a++; if (x.made) o.c++; if (x.mvOk != null) { o.okn++; if (x.mvOk) o.ok++; } if (x.fix) o.fix[x.fix] = (o.fix[x.fix] || 0) + 1; }
-  const tipTxt = { h: 'mão certa', e: 'braço esticado', k: 'dobrar joelhos', j: 'subir mais', fd: 'cair no lugar', tp: 'soltar mais rápido', pz: 'soltar subindo' };
-  $('coLast').innerHTML = `<h3>Última aula (${esc(new Date(last.date).toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' }))})</h3>` + Object.entries(by).map(([k, o]) => { const L = coachL(k), f = Object.entries(o.fix).sort((a, c) => c[1] - a[1])[0];
-    return `<div style="margin:4px 0">${esc(L ? L.n + (L.sd === 0 ? ' (esq.)' : '') : k)}: <b>${o.c}/${o.a}</b>${o.okn ? ` · movimento certo ${o.ok}/${o.okn}` : ''}${f ? ` · <span style="color:#ffb35c">treinar: ${tipTxt[f[0]]}</span>` : ''}</div>`; }).join('');
+  if ($('coLast') && last && last.log && last.log.length) { const b2 = {}; for (const x of last.log) { const o = b2[x.k] = b2[x.k] || { a: 0, c: 0, ok: 0, okn: 0 }; o.a++; if (x.made) o.c++; if (x.mvOk != null) { o.okn++; if (x.mvOk) o.ok++; } }
+    $('coLast').innerHTML = `<h3>Última aula</h3>` + Object.entries(b2).map(([k, o]) => `<div style="font-size:14px">${esc((coachL(k) || { n: k }).n)}: <b>${o.c}/${o.a}</b>${o.okn ? ` · movimento certo ${o.ok}/${o.okn}` : ''}</div>`).join(''); }
 }
 try { renderCoach(); } catch (e) { console.error(e); }
 function progShot(sh) {
