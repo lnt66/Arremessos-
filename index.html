@@ -2012,7 +2012,7 @@ function snapshotCur() {
   const PV = cur.prev || [], pe = PV.length ? Math.max(...PV.map(x => +x[4] || 0)) + 1.2 : -1, S = A.shots.filter(s => s.t > pe); // na emenda, o mesmo arremesso não conta duas vezes
   return { id: cur.id, date: cur.date, src: cur.src, dur: Math.round(cur.dur || (cur.src === 'Ao vivo' && cur.t0 ? (Date.now() - cur.t0) / 1000 : 0)), a: S.length + PV.length, c: S.filter(s => s.made).length + PV.filter(x => x[0]).length, fix: S.filter(s => s.fixed).length, cam: +$('cam').value || 7,
     fname: cur.fname, fsize: cur.fsize, part: cur.part ? 1 : 0, vt: cur.part ? +(anaVt || 0).toFixed(1) : undefined,
-    shots: PV.concat(S.map(s => [s.made ? 1 : 0, s.geo ? +s.geo.dist.toFixed(2) : null, s.geo ? +s.geo.dx.toFixed(2) : null, s.geo ? +s.geo.dz.toFixed(2) : null, +(+s.t || 0).toFixed(1), s.fixed ? 1 : 0, s.manual ? 1 : 0, s.f ? [s.f.cross, s.f.xin, s.f.emerge, s.f.slow, s.f.net, s.f.size, s.f.rebound, s.f.dwell, s.f.vx || 0].map(v => +(+v || 0).toFixed(3)) : null, s.p == null ? null : +s.p.toFixed(3), s.rev ? 1 : 0, s.doubt ? 1 : 0, s.body || null, s.geo && s.geo.cx != null ? [+s.geo.cx.toFixed(2), +s.geo.cy.toFixed(2)] : null, s.arc || null, s.mv ? [s.mv.ty || '', (s.mv.fl || []).join(','), s.mv.nd == null ? -1 : s.mv.nd, s.mv.po == null ? -1 : s.mv.po, s.mv.u ? 1 : 0, s.mv.pose || 0, s.mv.mk || null, s.mv.uf ? 1 : 0, s.mv.xt != null ? s.mv.xt : null, s.mv.fv || null, s.mv.cf || null] : null])) };
+    shots: PV.concat(S.map(s => [s.made ? 1 : 0, s.geo ? +s.geo.dist.toFixed(2) : null, s.geo ? +s.geo.dx.toFixed(2) : null, s.geo ? +s.geo.dz.toFixed(2) : null, +(+s.t || 0).toFixed(1), s.fixed ? 1 : 0, s.manual ? 1 : 0, s.f ? [s.f.cross, s.f.xin, s.f.emerge, s.f.slow, s.f.net, s.f.size, s.f.rebound, s.f.dwell, s.f.vx || 0].map(v => +(+v || 0).toFixed(3)) : null, s.p == null ? null : +s.p.toFixed(3), s.rev ? 1 : 0, s.doubt ? 1 : 0, s.body || null, s.geo && s.geo.cx != null ? (s.geo.u ? [+s.geo.cx.toFixed(2), +s.geo.cy.toFixed(2), 1] : [+s.geo.cx.toFixed(2), +s.geo.cy.toFixed(2)]) : null, s.arc || null, s.mv ? [s.mv.ty || '', (s.mv.fl || []).join(','), s.mv.nd == null ? -1 : s.mv.nd, s.mv.po == null ? -1 : s.mv.po, s.mv.u ? 1 : 0, s.mv.pose || 0, s.mv.mk || null, s.mv.uf ? 1 : 0, s.mv.xt != null ? s.mv.xt : null, s.mv.fv || null, s.mv.cf || null] : null])) };
 }
 function saveCur() {
   if (!cur || demo || !A.shots.length) return;
@@ -2046,7 +2046,7 @@ function saneShot(x) { // arremesso guardado no histórico (lista compacta)
   return o;
 }
 function saneHist() { let ch = 0; hist = hist.map(h => { if (!h || !Array.isArray(h.shots)) return h; let d = 0; const S = h.shots.map(x => { const y = saneShot(x); if (y !== x) d++; return y; }); if (!d) return h; ch += d; return { ...h, shots: S }; }); return ch; }
-const unpack = x => ({ made: !!x[0], geo: x[1] == null ? null : Object.assign({ dist: x[1], dx: x[2], dz: x[3] }, x[12] ? { cx: x[12][0], cy: x[12][1] } : {}), t: x[4] || 0, fixed: !!x[5], manual: !!x[6], fv: x[7] || null, p: x[8], rev: !!x[9], doubt: !!x[10], body: x[11] || null, arc: x[13] || null, mv: x[14] ? { ty: x[14][0] || null, fl: x[14][1] ? x[14][1].split(',') : [], nd: x[14][2] < 0 ? null : x[14][2], po: x[14][3] < 0 ? null : x[14][3], u: !!x[14][4], pose: x[14][5], mk: x[14][6] || null, uf: x[14][7] ? 1 : 0, xt: x[14][8] != null ? x[14][8] : null, fv: x[14][9] || null, cf: x[14][10] || null } : null });
+const unpack = x => ({ made: !!x[0], geo: x[1] == null ? null : Object.assign({ dist: x[1], dx: x[2], dz: x[3] }, x[12] ? { cx: x[12][0], cy: x[12][1], u: x[12][2] ? 1 : 0 } : {}), t: x[4] || 0, fixed: !!x[5], manual: !!x[6], fv: x[7] || null, p: x[8], rev: !!x[9], doubt: !!x[10], body: x[11] || null, arc: x[13] || null, mv: x[14] ? { ty: x[14][0] || null, fl: x[14][1] ? x[14][1].split(',') : [], nd: x[14][2] < 0 ? null : x[14][2], po: x[14][3] < 0 ? null : x[14][3], u: !!x[14][4], pose: x[14][5], mk: x[14][6] || null, uf: x[14][7] ? 1 : 0, xt: x[14][8] != null ? x[14][8] : null, fv: x[14][9] || null, cf: x[14][10] || null } : null });
 const pc = (c, a) => a ? Math.round(100 * c / a) + '%' : '–';
 function zonesHTML(list) {
   const Z = ZN.map(n => ({ n, a: 0, c: 0 }));
@@ -3401,7 +3401,7 @@ function floorGeo0(ft) {
   const dx = X - Xh, dz = Dh - Z, d = Math.hypot(dx, dz);
   return d < 20 ? { dx, dz, dist: d } : null;
 }
-function applyGeo() { const dm = plaus().dMax; for (const s of A.shots) { const g = shotGeo(s); if (g && g.dist <= dm) s.geo = g; else if (s.geo && !(s.geo.dist <= dm)) s.geo = null;
+function applyGeo() { const dm = plaus().dMax; for (const s of A.shots) { if (s.geo && s.geo.u) continue; const g = shotGeo(s); if (g && g.dist <= dm) s.geo = g; else if (s.geo && !(s.geo.dist <= dm)) s.geo = null;
   if (s.body && !s.body.hf && s.body.hv) { const nh = handRule(s.body.hv, s.geo && s.geo.dist); if (nh !== s.body.h) s.body = Object.assign({}, s.body, { h: nh }); } } } // a mão segue a distância final // distância impossível para a quadra: anulada
 // lugar do arremesso: pelos pés; se a cabeça (nariz ou topo do corpo) discordar muito, vale a cabeça, que não some no reflexo nem sai da imagem
 function shotGeo(s) {
@@ -3901,27 +3901,41 @@ function vcCmd(raw) {
   if (!live || mk) return; if (window.speechSynthesis && speechSynthesis.speaking) return; // não confunde com a voz do próprio app
   const t = vcN(raw), S = A.shots, said = S.filter(x => liveSaid.some(u => Math.abs(u - x.t) < 1)), s = said[said.length - 1]; if (!s) return; const i = S.indexOf(s);
   const ok = txt => { $('hudL').innerHTML = `<span style="color:var(--cyan)">🎙 ${txt}</span>`; if ($('spk').checked) say(txt, true); render(); saveCur(); hudUpdate(); };
+  if (/\b(conta|faltou|nao contou)\b/.test(t) && /\b(cesta|acertei|erro|errei)\b/.test(t)) { const mk2 = /\b(cesta|acertei)\b/.test(t), tn = (performance.now() - startT) / 1000; const j = A.addManual(mk2, tn), ns = A.shots[j];
+    try { const b = A.plBox(tn - 2, tn); if (b) { ns.foot = [(b[0] + b[2]) / 2 / 480, b[3] / (proc.height || 270)]; const g = shotGeo(ns); if (g) ns.geo = g; } } catch (e) {}
+    liveSaid.push(ns.t); return ok(`Incluído: ${mk2 ? 'cesta' : 'erro'}${ns.geo ? ', ' + fmtM(ns.geo.dist) : ''}.`); }
   if (/\b(anula|anular|apaga|cancela|nao foi)\b/.test(t)) { VC.del.push(s.t); A.remove(i); liveSaid = liveSaid.filter(u => Math.abs(u - s.t) >= 1); return ok('Anulado.'); }
   if (/\bfoi\b/.test(t)) { const k = vcMove(t.split(/\bfoi\b/).pop()); if (k) { s.mv = Object.assign({ fl: [] }, s.mv || {}, { ty: k, u: 1 }); s.vcL = 1; if (s.mv.fv) mvdbAdd(s.mv); return ok('Anotado: ' + MVT[k] + '.'); } }
   if (/\b(errei|erro|errou|nao entrou|fora)\b/.test(t)) { A.review(i, false); return ok('Corrigido: erro.'); }
   if (/\b(acertei|cesta|entrou|caiu)\b/.test(t)) { A.review(i, true); return ok('Corrigido: cesta.'); }
 }
 // ---------- revisão rápida ao terminar: todos os arremessos numa tela, toque para corrigir — cada correção ensina o banco de movimentos
+// ---------- lugar escolhido por você (revisão rápida / voz): vale mais que o automático
+const UG_OPT = [['', 'Automático'], ['b', 'Bandeja'], ['2_0', '2 m esquerda'], ['2_1', '2 m frente'], ['2_2', '2 m direita'], ['4_0', '4 m esquerda'], ['4_1', '4 m frente'], ['4_2', '4 m direita'], ['ll', 'Lance livre (4,2 m)'], ['6_0', '6 m esquerda'], ['6_1', '6 m frente'], ['6_2', '6 m direita']];
+function ugGeo(k) { if (!k) return null; let d, a; if (k === 'b') { d = 0.6; a = 0; } else if (k === 'll') { d = 4.2; a = 0; } else { const [m, sd] = k.split('_'); d = +m; a = [-45, 0, 45][+sd]; }
+  const r = a * Math.PI / 180, cx = +(d * Math.sin(r)).toFixed(2), cy = +(d * Math.cos(r)).toFixed(2); return { dist: d, cx, cy, dx: cx, dz: cy, u: 1, uk: k }; }
+function ugKey(s) { const g = s.geo; if (!g || !g.u) return ''; if (g.uk) return g.uk; const d = g.dist; if (d < 1.2) return 'b'; if (Math.abs(d - 4.2) < 0.05 && Math.abs(g.cx) < 0.1) return 'll';
+  const m = d < 3 ? 2 : d < 5 ? 4 : 6, sd = sideIdx(toCourt(g)); return m + '_' + sd; }
+function ugSet(s, k) { if (!k) { s.geo = null; try { applyGeo(); } catch (e) {} } else s.geo = ugGeo(k); }
 function revOpen() { if (!A.shots.length) return; let el = $('qrBox'); if (!el) { el = document.createElement('div'); el.id = 'qrBox'; el.style.cssText = 'position:fixed;inset:0;z-index:60;background:rgba(10,14,20,.98);overflow:auto;padding:10px 12px 40px;color:#fff'; el.style.setProperty('display', 'block', 'important'); (document.fullscreenElement || document.body).appendChild(el); } revDraw(); }
 function revDraw() {
   const el = $('qrBox'); if (!el) return; const S = A.shots, c = S.filter(x => x.made).length;
   el.innerHTML = `<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;position:sticky;top:-10px;background:#0a0e14;padding:8px 0;z-index:2"><b>🔎 Revisão rápida · ${c}/${S.length}</b><button id="revX" class="primary" style="min-height:44px">✓ Concluir</button></div>
   <small style="color:var(--mute)">Toque em Cesta/Erro para trocar. Escolha o movimento certo ou toque ✓ se estiver certo — cada um ensina o app.${LP.saved && LP.saved.length ? ' Os movimentos ainda estão sendo analisados…' : ''}</small>` +
+  `<div style="display:flex;gap:6px;margin-top:8px"><button id="revAddC" style="min-height:44px;flex:1">＋ Cesta que não contou</button><button id="revAddE" style="min-height:44px;flex:1">＋ Erro que não contou</button></div>` +
   S.map((s, i) => { const mv = s.mv || {}, doubt = !mv.u && (mv.cf === 'baixa' || mv.cf === 'novo');
     return `<div data-i="${i}" style="margin:8px 0;padding:8px;border:1px solid ${doubt ? '#a07800' : '#334'};border-radius:10px">
     <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap"><b>#${s.n}</b><span>${s.geo && s.geo.dist != null ? fmtM(s.geo.dist) : '—'}</span>
     <button data-a="m" style="min-height:40px;background:${s.made ? '#1f5e38' : '#6b1f1f'}">${s.made ? '✓ Cesta' : '✕ Erro'}</button>
     <button data-a="del" style="min-height:40px">${revDel === i ? 'Apagar?' : '🗑'}</button>${doubt ? '<span class="fx" style="background:#7a5a00">❓ confira</span>' : ''}</div>
+    <div style="display:flex;align-items:center;gap:6px;margin-top:6px">📍 <select data-a="ug" style="min-height:40px;flex:1;max-width:70%">${UG_OPT.map(([k, n]) => `<option value="${k}" ${ugKey(s) === k ? 'selected' : ''}>${k ? n : 'Automático' + (s.geo && !s.geo.u ? ' (' + fmtM(s.geo.dist) + ' ' + SIDES[sideIdx(toCourt(s.geo))] + ')' : '')}</option>`).join('')}</select>${s.geo && s.geo.u ? '<small style="color:var(--ok)">✓ corrigido</small>' : ''}</div>
     <div style="display:flex;align-items:center;gap:6px;margin-top:6px"><select data-a="ty" style="min-height:40px;flex:1;max-width:70%"><option value="">${mv.pose ? '– movimento' : 'sem o corpo'}</option>${Object.entries(MVT).map(([k, v]) => `<option value="${k}" ${mv.ty === k ? 'selected' : ''}>${v}</option>`).join('')}</select>
     ${mv.u ? '<small style="color:var(--ok)">✓ conferido</small>' : mv.ty ? '<button data-a="ok" style="min-height:40px">✓ Certo</button>' : ''}</div></div>`; }).join('');
   $('revX').onclick = () => { el.remove(); revDel = null; render(); saveCur(); };
+  for (const [id, mk] of [['revAddC', true], ['revAddE', false]]) $(id).onclick = () => { const t = S.length ? S[S.length - 1].t + 1 : 1; A.addManual(mk, t); saveCur(); revDraw(); el.scrollTop = el.scrollHeight; msg('Incluído no fim da lista: escolha o lugar dele (📍).'); };
   for (const box of el.querySelectorAll('[data-i]')) { const i = +box.dataset.i, s = S[i];
     box.querySelector('[data-a=m]').onclick = () => { A.review(i, !s.made); saveCur(); revDraw(); };
+    box.querySelector('[data-a=ug]').onchange = e => { ugSet(s, e.target.value); render(); saveCur(); revDraw(); };
     box.querySelector('[data-a=del]').onclick = () => { if (revDel !== i) { revDel = i; return revDraw(); } revDel = null; A.remove(i); saveCur(); revDraw(); };
     box.querySelector('[data-a=ty]').onchange = e => { s.mv = Object.assign({ fl: [] }, s.mv || {}, { ty: e.target.value || null, u: 1 }); mvdbAdd(s.mv); saveCur(); revDraw(); };
     const okb = box.querySelector('[data-a=ok]'); if (okb) okb.onclick = () => { s.mv = Object.assign({}, s.mv, { u: 1, uf: 1 }); mvdbAdd(s.mv); saveCur(); revDraw(); }; }
