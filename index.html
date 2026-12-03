@@ -3935,11 +3935,16 @@ async function calibRun() {
   for (let n = 0; n < 12 && live; n++) { try { g.drawImage(vid, 0, 0, cv.width, cv.height); if (NIGHT.g > 1.05) nightAdd(g, cv, cv.width, cv.height); poseTs += 40;
       const r = P.detectForVideo(cv, poseTs), lm = r && r.landmarks && r.landmarks[0];
       if (lm) { const q = j => ({ x: lm[j].x * W, y: lm[j].y * Hh, v: lm[j].visibility == null ? 1 : lm[j].visibility });
-        if (q(11).v > 0.5 && q(12).v > 0.5 && (q(29).v > 0.4 || q(30).v > 0.4)) R.push({ h: Math.max(q(29).y, q(30).y, q(27).y, q(28).y) - (q(11).y + q(12).y) / 2, x: (q(27).x + q(28).x) / 2 }); } } catch (e) {}
+        if (q(11).v > 0.5 && q(12).v > 0.5 && (q(29).v > 0.4 || q(30).v > 0.4)) R.push({ h: Math.max(q(29).y, q(30).y, q(27).y, q(28).y) - (q(11).y + q(12).y) / 2, x: (q(27).x + q(28).x) / 2, y: Math.max(q(29).y, q(30).y, q(27).y, q(28).y) }); } } catch (e) {}
     await sleep(250); }
   if (R.length < 5) return done('Não vi seu corpo inteiro: calibração pulada, uso o padrão.');
-  const hs = R.map(r => r.h).sort((a, b) => a - b), hm = hs[Math.floor(hs.length / 2)], k = hm / (FNORM * W / dS * MYH());
-  if (A.hoop && Math.abs(R[0].x - A.hoop.cx * W) > W * 0.12) return done('Você não estava na linha central: calibração pulada.');
+  const med = a => a.slice().sort((x, y) => x - y)[Math.floor(a.length / 2)], hm = med(R.map(r => r.h)), fx = med(R.map(r => r.x)), fy = med(R.map(r => r.y));
+  // onde você está de verdade: pelas linhas marcadas (o pé vai para o chão), senão pelo aro
+  let dReal = dS, fPx = FNORM * W, where = null; try { where = marksGeo([fx / W, fy / Hh]); } catch (e) {}
+  if (where) { const off = Math.hypot(where.cx, where.cy - 4); if (off > 1) return done(`Vi você a ${fmtM(where.dist)} da cesta, ${SIDE_AT[sideIdx(toCourt(where))]}: fique no cruzamento do arco de 4 metros com a linha central. Calibração pulada.`);
+    let c = null; try { c = mkCam(); } catch (e) {} if (c && c.pos) { const dd = Math.hypot(c.pos[0] - where.cx, c.pos[1] - where.cy); if (dd > 1.5 && dd < 20) { dReal = dd; fPx = c.f * W / 480; } } }
+  else if (A.hoop && A.hoop.cx != null && Math.abs(fx - A.hoop.cx) > W * 0.15) return done('Você parecia fora da linha central: calibração pulada.');
+  const k = hm / (fPx / dReal * MYH());
   if (!(k > 0.76 && k < 0.87)) return done('A medida saiu estranha: calibração pulada, uso o padrão.');
   let L = []; try { L = JSON.parse(store('arremessos-calib') || 'null').L || []; } catch (e) {} L.push(+k.toFixed(4)); L = L.slice(-5); const km = L.slice().sort((a, b) => a - b)[Math.floor(L.length / 2)];
   store('arremessos-calib', JSON.stringify({ k: km, L, date: new Date().toISOString() })); done('Calibrado ✓');
