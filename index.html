@@ -447,10 +447,15 @@ tr.cur td{background:#2b2012}
         <h2>🎙 Treinador de técnica</h2>
         <p class="note" style="margin-top:0">O app vira um treinador: a voz ensina o movimento ("faça um step back de 4 metros"), você faz, e o esqueleto analisa na hora. Depois de cada arremesso ele diz se o movimento saiu certo e uma correção de técnica (braço, joelhos, salto, ritmo, equilíbrio). Usa o esqueleto ao vivo, mesmo com a análise "depois" ligada.</p>
         <label class="row">Repetições de cada movimento <select id="coN"><option>3</option><option selected>5</option><option>8</option><option>10</option></select></label>
-        <div class="btns"><button class="main" id="coAll" style="min-height:48px">▶ Aula completa</button><button id="coBase" style="min-height:48px">▶ Fundamentos do jumper</button></div>
+        <div class="btns"><button class="main" id="coAll" style="min-height:48px">▶ Aula completa</button><button id="coBase" style="min-height:48px">▶ Fundamentos do jumper</button><button class="main" id="coProg" style="min-height:48px">▶ Progressivo</button></div>
+        <h3>Aula no estilo de</h3>
+        <div class="chips" id="coPly"></div>
         <h3>Um movimento só</h3>
         <div class="chips" id="coOne" style="flex-wrap:wrap"></div>
         <div id="coLast"></div>
+        <h3>Seus níveis e o seu melhor de cada movimento</h3>
+        <div id="coLvl"></div>
+        <p class="note">Sem gravação: o treinador não salva vídeo. A câmera lenta do fim da aula fica só na memória e some ao fechar.</p>
       </div>
       <div class="card" data-tab="trein">
         <h2>Treinos guiados ao vivo</h2>
@@ -3864,6 +3869,7 @@ async function lpShot(sh) { // roda o esqueleto nos recortes do arremesso
   const F = []; for (const f of Fr) { try { poseTs += 40; const r = P.detectForVideo(f.c, poseTs), lm = r && r.landmarks && r.landmarks[0];
       F.push({ t: f.t, lm: lm ? lm.map(q => ({ x: f.crop[0] + q.x * f.crop[2], y: f.crop[1] + q.y * f.crop[3], v: q.visibility == null ? 1 : q.visibility })) : null }); } catch (e) {} await sleep(0); }
   const m = bodyMetrics(F, sh.t); try { sh.trk = poseTrk(F); } catch (e) {}
+  if (PROG && PROG.p && PROG.p.coach) { try { sh._clip = Fr.map((f, i) => { const w = 200, h = Math.max(16, Math.round(w * f.c.height / f.c.width)), c2 = document.createElement('canvas'); c2.width = w; c2.height = h; c2.getContext('2d').drawImage(f.c, 0, 0, w, h); return { t: f.t, c: c2, crop: f.crop, lm: F[i] && F[i].t === f.t ? F[i].lm : (F.find(q => q.t === f.t) || {}).lm || null }; }); } catch (e) {} }
   if (!m) return false; if (sh.body && sh.body.hf) m.h = sh.body.h, m.hf = 1; else { m.hv = m.h; m.h = handRule(m.h, sh.geo && sh.geo.dist); } sh.body = m; LP.ok++;
   try { setFeet(); applyGeo(); classifyAll(); } catch (e) {} return true;
 }
@@ -4224,7 +4230,7 @@ $('recV').checked = store('arremessos-gravar') !== '0'; $('recV').onchange = e =
 // ---- gravação do treino ao vivo: no fim, um toque salva na galeria do celular
 let REC = null, recParts = [];
 function recStart(st) {
-  REC = null; if (!$('recV').checked || !st || !('MediaRecorder' in window)) return;
+  REC = null; if ((PROG && PROG.p && PROG.p.coach) || !$('recV').checked || !st || !('MediaRecorder' in window)) return;
   const mime = ['video/mp4;codecs=avc1', 'video/mp4', 'video/webm;codecs=vp9', 'video/webm'].find(m => { try { return MediaRecorder.isTypeSupported(m); } catch (e) { return false; } }); if (!mime) return;
   try { const r = new MediaRecorder(st, { mimeType: mime, videoBitsPerSecond: 2.5e6 }), ch = []; r.ondataavailable = e => { if (e.data && e.data.size) ch.push(e.data); }; r.start(4000); REC = { r, ch, mime, t: new Date() }; } catch (e) { REC = null; }
 }
@@ -5434,7 +5440,7 @@ const COACH = [
    teach: 'Venha driblando, dois dribles fortes, pare de uma vez com os dois pés e suba direto para o arremesso, sem driblar de novo.',
    ok: x => _cty(x, 'pullup') || _cfl(x, 'pull'), miss: 'Faltou o drible antes: dois dribles, pare e suba.' },
  { k: 'stepback', n: 'Step back', d: 'm', sd: 1, say: 'step back de 4 metros', jump: 6,
-   teach: 'Comece a uns 3 metros. Dê um drible atacando a cesta, empurre forte com o pé da frente para trás, caia nos dois pés equilibrado, já virado para a cesta, e arremesse a 4 metros.',
+   teach: 'Comece um passo à frente do ponto. Dê um drible atacando a cesta, empurre forte com o pé da frente para trás, caia nos dois pés equilibrado no ponto, já virado para a cesta, e arremesse.',
    ok: x => _cty(x, 'stepback', 'sidestepback'), miss: 'Não reconheci o step back: empurre forte com o pé da frente e caia nos dois pés para trás.' },
  { k: 'sidestep', n: 'Side step', d: 'm', sd: 0, say: 'side step de 4 metros, na esquerda', jump: 6,
    teach: 'Um drible para um lado, passo largo para o lado com os dois pés, ombros de frente para a cesta, e arremesse.',
@@ -5451,6 +5457,12 @@ const COACH = [
  { k: 'floater', n: 'Floater', d: 'p', sd: 1, say: 'floater de 2 metros', jump: 0,
    teach: 'Ataque o garrafão, salte antes de chegar embaixo da cesta e solte a bola alta, com uma mão e a ponta dos dedos.',
    ok: x => _cty(x, 'floater'), miss: 'Não reconheci o floater: solte mais cedo e mais alto, com uma mão.' },
+ { k: 'turn', n: 'Turnaround', d: 'm', sd: 1, say: 'turnaround de 3 metros, de costas para a cesta', jump: 10, dm: 3,
+   teach: 'Fique de costas para a cesta, a uns 3 metros. Sinta o marcador com o ombro, gire o corpo para o lado livre sobre o pé de pivô e suba para o arremesso.',
+   ok: x => _cty(x, 'turnaround') || _cfl(x, 'piv'), miss: 'Não vi o giro: comece de costas e gire sobre o pé de pivô antes de subir.' },
+ { k: 'hes', n: 'Hesitação e pull-up', d: 'm', sd: 1, say: 'hesitação e pull-up de 4 metros', jump: 8, land: 1,
+   teach: 'Venha driblando, freie de repente levantando o tronco como se fosse parar, e quando o marcador relaxar, suba para o arremesso.',
+   ok: x => _cfl(x, 'hes'), miss: 'Não vi a hesitação: freie o drible e levante o tronco antes de subir.' },
  { k: 'll', n: 'Lance livre', d: 'll', sd: 1, say: 'lance livre', jump: 0, land: 1,
    teach: 'Dois pés na linha, respire, quique a bola do mesmo jeito sempre, dobre os joelhos e termine com o braço esticado.', ok: null }];
 const coachL = k => { const L = COACH.find(x => x.k === k); return L && L.base ? Object.assign({}, COACH.find(x => x.k === L.base), L) : L; };
@@ -5466,6 +5478,22 @@ function coachTips(sh, L) { // um conserto (o mais importante) e um elogio
   if (b.pz != null && L.noPause && b.pz > 0.2) F.push(['pz', 'Não pare lá em cima: solte ainda subindo.']);
   return { fix: F[0] || null, good: G[0] || null };
 }
+// ---------- o seu melhor arremesso de cada movimento: a referência para comparar
+const coachRefs = () => { try { return JSON.parse(store('arremessos-coach-ref') || '{}'); } catch (e) { return {}; } };
+const coachQ = b => (b.e != null ? Math.min(b.e, 175) : 150) / 175 + (b.k != null ? Math.max(0, 160 - b.k) / 60 : 0.4) + (b.j != null ? Math.min(b.j, 60) / 60 : 0.3) + (b.fd != null ? Math.max(0, 0.4 - b.fd) : 0.2) + (b.tp != null ? Math.max(0, 1 - b.tp) : 0.3);
+function coachRefCmp(sh, L) { // diz a maior diferença para o seu melhor
+  const R = coachRefs()[L.base || L.k], b = sh.body; if (!R || !b) return null; const D = [];
+  if (b.e != null && R.e != null && R.e - b.e >= 8) D.push([(R.e - b.e) / 8, `cotovelo ${Math.round(R.e - b.e)} graus mais dobrado que no seu melhor`]);
+  if (b.k != null && R.k != null && b.k - R.k >= 10) D.push([(b.k - R.k) / 10, `joelho ${Math.round(b.k - R.k)} graus menos dobrado que no seu melhor`]);
+  if (b.j != null && R.j != null && R.j - b.j >= 6) D.push([(R.j - b.j) / 6, `salto ${Math.round(R.j - b.j)} centímetros mais baixo que no seu melhor`]);
+  if (b.tp != null && R.tp != null && b.tp - R.tp >= 0.15) D.push([(b.tp - R.tp) / 0.15, 'soltura mais lenta que no seu melhor']);
+  D.sort((a, c) => c[0] - a[0]); return D[0] ? D[0][1] : null;
+}
+function coachRefUpd(sh, L, mvOk) { const b = sh.body; if (!b || !sh.made || mvOk === false) return false; const k = L.base || L.k, Rf = coachRefs(), q = coachQ(b);
+  if (Rf[k] && Rf[k].q >= q) return false; Rf[k] = { q: +q.toFixed(3), e: b.e, k: b.k, j: b.j, tp: b.tp, fd: b.fd, date: new Date().toISOString() }; store('arremessos-coach-ref', JSON.stringify(Rf)); return true; }
+// ---------- nível de cada movimento (treino progressivo): sobe quando acerta o movimento 4 de 5
+const COACH_LV = [[3, 1], [4, 1], [4, 0], [4, 2], [5, 0], [5, 1], [6, 1], [6, 0]];
+const coachLvls = () => { try { return JSON.parse(store('arremessos-coach-nivel') || '{}'); } catch (e) { return {}; } };
 function coachShot(sh) {
   const P = PROG, st = P.p.st[P.i], R = P.res[P.i], L = coachL(st.ck) || COACH[0], b = sh.body;
   let mvOk = null; if (L.ok && (b || (sh.mv && sh.mv.pose))) { try { mvOk = !!L.ok(sh); } catch (e) {} }
@@ -5474,16 +5502,54 @@ function coachShot(sh) {
   P.log = P.log || []; P.log.push({ k: L.k, made: sh.made, mvOk, fix: T && T.fix ? T.fix[0] : null, e: b && b.e, kn: b && b.k, j: b && b.j });
   let t = sh.made ? 'Cesta.' : 'Errou.';
   if (mvOk === false) t += ' ' + L.miss; else if (mvOk) t += ' ' + L.n + ' certo.';
-  if (!b) t += ' Não consegui ver seu corpo inteiro nesse.'; else if (T.fix) t += ' ' + T.fix[1]; else if (T.good) t += ' ' + T.good + ' Isso mesmo.';
+  const cmp = b ? coachRefCmp(sh, L) : null, nb = coachRefUpd(sh, L, mvOk);
+  if (!b) t += ' Não consegui ver seu corpo inteiro nesse.'; else if (T.fix) t += ' ' + T.fix[1]; else if (nb) t += ' Esse foi o seu melhor ' + L.n.toLowerCase() + ' até hoje!'; else if (cmp) t += ' Comparado: ' + cmp + '.'; else if (T.good) t += ' ' + T.good + ' Isso mesmo.';
+  // câmera lenta: guarda só os 3 melhores e os 3 piores da aula (na memória; nada é gravado)
+  if (sh._clip) { const sc = (sh.made ? 2 : 0) + (mvOk ? 2 : mvOk === false ? -1 : 0) + (T && !T.fix ? 1 : 0) + (b && b.e >= 155 ? 0.5 : 0); P.clips = P.clips || []; P.clips.push({ sh, sc, n: L.n, made: sh.made, fix: T && T.fix ? T.fix[1] : null, i: P.a });
+    if (P.clips.length > 6) { P.clips.sort((a, c) => c.sc - a.sc); const drop = P.clips.splice(3, P.clips.length - 6); for (const d of drop) delete d.sh._clip; } }
   if (R.a < st.n) { pgSay(t, false); progHud(); return; }
   const top = Object.entries(R.tips).sort((a, c) => c[1] - a[1])[0], tipTxt = { h: 'usar a mão certa', e: 'esticar o braço até o fim', k: 'dobrar mais os joelhos', j: 'subir mais no salto', fd: 'cair no mesmo lugar', tp: 'soltar mais rápido', pz: 'soltar subindo, sem parar no alto' };
   t += ` ${L.n}: ${R.c} de ${R.a}${L.ok ? `, movimento certo em ${R.mv || 0}` : ''}.${top && top[1] >= 2 ? ' Para treinar depois: ' + tipTxt[top[0]] + '.' : ''}`;
+  if (P.p.prog && L.ok) { const Lv = coachLvls(), k = L.base || L.k, cur = Lv[k] || 0, ratio = (R.mv || 0) / R.a;
+    if (ratio >= 0.8 && cur < COACH_LV.length - 1) { Lv[k] = cur + 1; t += ` Subiu de nível! Na próxima, ${L.n.toLowerCase()} a ${COACH_LV[cur + 1][0]} metros${COACH_LV[cur + 1][1] !== 1 ? ' ' + SIDE_AT[COACH_LV[cur + 1][1]] : ''}.`; }
+    else if (ratio < 0.4 && cur > 0) { Lv[k] = cur - 1; t += ' Vamos voltar um nível para firmar o movimento.'; }
+    store('arremessos-coach-nivel', JSON.stringify(Lv)); }
   if (P.i + 1 < P.p.st.length) { P.i++; const ns = P.p.st[P.i]; t += ' Próximo. ' + ns.cue; pgSay(t, false); progHud(); return; }
-  pgSay(t + ' Fim da aula.', false); try { store('arremessos-coach-last', JSON.stringify({ date: new Date().toISOString(), log: P.log })); } catch (e) {} progEnd(false); try { renderCoach(); } catch (e) {}
+  const clips = (P.clips || []).slice(); if (clips.length) setTimeout(() => { try { coachReplay(clips); } catch (e) { console.error(e); } }, 5000);
+  pgSay(t + ' Fim da aula.' + (clips.length ? ' Já vou mostrar os seus melhores e piores em câmera lenta.' : ''), false); try { store('arremessos-coach-last', JSON.stringify({ date: new Date().toISOString(), log: P.log })); } catch (e) {} progEnd(false); try { renderCoach(); } catch (e) {}
 }
-function coachProg(keys, n, name) {
-  const st = keys.map(k => { const L = coachL(k), x = SK(L.sd, L.d, n, `Faça ${n === 1 ? 'um' : n} ${L.say}. ${L.teach}`); x.ck = k; return x; });
-  return { sk: 1, coach: 1, id: 'coach-' + (keys.length > 1 ? name : keys[0]), name: name || ('Treinador: ' + coachL(keys[0]).n), desc: 'Aula com o treinador de técnica.', mode: 'count', st };
+function coachProg(keys, n, name, prog, intro) {
+  const Lv = coachLvls();
+  const st = keys.map((k, i) => { const L = coachL(k); let x;
+    if (prog && L.ok && L.d === 'm') { const lv = COACH_LV[Lv[L.base || L.k] || 0]; let sd = lv[1]; if (sd === 2 && lv[0] > 4.5) sd = 0; // direita só até 4,5 m
+      x = SK(sd, null, n, `Faça ${n} ${L.n.toLowerCase()} de ${lv[0]} metros, ${SIDE_AT[sd]}. ${L.teach}`); x.dm = lv[0]; }
+    else { x = SK(L.sd, L.dm ? null : L.d, n, `Faça ${n === 1 ? 'um' : n} ${L.say}. ${L.teach}`); if (L.dm) x.dm = L.dm; }
+    if (i === 0 && intro) x.cue = intro + ' ' + x.cue; x.ck = k; return x; });
+  return { sk: 1, coach: 1, prog: prog ? 1 : 0, id: 'coach-' + (keys.length > 1 ? name : keys[0]) + (prog ? '-prog' : ''), name: name || ('Treinador: ' + coachL(keys[0]).n), desc: 'Aula com o treinador de técnica.', mode: 'count', st };
+}
+const COACH_PLY = [['Jordan', ['fade', 'turn', 'pullup', 'cross', 'jab'], 'Aula do Jordan: fadeaway, turnaround, pull-up, o crossover do último arremesso e o jab step.'],
+  ['Cassell', ['pullup', 'jumper', 'fade', 'hes', 'floater'], 'Aula do Cassell: o pull-up do cotovelo, jumper, fadeaway, hesitação e floater.'],
+  ['Iverson', ['cross', 'hes', 'pullup', 'stepback', 'floater'], 'Aula do Iverson: crossover, hesitação, pull-up, step back e floater.']];
+// ---------- câmera lenta do fim da aula: 3 melhores e 3 piores, com o esqueleto desenhado; nada é salvo, some ao fechar
+const SKL = [[11, 12], [11, 13], [13, 15], [12, 14], [14, 16], [11, 23], [12, 24], [23, 24], [23, 25], [25, 27], [24, 26], [26, 28], [27, 31], [28, 32]];
+function coachReplay(clips) {
+  const C = clips.filter(c => c.sh._clip && c.sh._clip.length >= 6); if (!C.length) return; C.sort((a, b) => b.sc - a.sc);
+  const best = C.slice(0, Math.min(3, Math.ceil(C.length / 2))), worst = C.slice(best.length).reverse().slice(0, 3);
+  const el = document.createElement('div'); el.id = 'coRep'; el.style.cssText = 'position:fixed;inset:0;z-index:70;background:rgba(8,10,14,.98);overflow:auto;padding:10px 12px 40px;color:#fff'; el.style.setProperty('display', 'block', 'important');
+  const card = (c, i, tag) => `<div style="display:inline-block;vertical-align:top;margin:6px;width:200px"><canvas data-r="${tag}${i}" width="200" height="${c.sh._clip[0].c.height}" style="border-radius:8px;background:#000;width:200px"></canvas><div style="font-size:13px">${esc(c.n)} · ${c.made ? '✓ cesta' : '✕ erro'}${c.fix ? `<br><small style="color:#ffb35c">${esc(c.fix)}</small>` : ''}</div></div>`;
+  el.innerHTML = `<div style="display:flex;justify-content:space-between;align-items:center;position:sticky;top:-10px;background:#080a0e;padding:8px 0"><b>🎞 Câmera lenta (4× mais devagar)</b><button id="coRepX" class="primary" style="min-height:44px">Fechar</button></div>
+    <h3>Os melhores</h3>${best.map((c, i) => card(c, i, 'b')).join('')}${worst.length ? `<h3>Para corrigir</h3>${worst.map((c, i) => card(c, i, 'w')).join('')}` : ''}<p class="note">Nada disso foi gravado: some quando você fechar.</p>`;
+  (document.fullscreenElement || document.body).appendChild(el);
+  const play = [...best.map((c, i) => ['b' + i, c]), ...worst.map((c, i) => ['w' + i, c])].map(([tag, c]) => ({ cv: el.querySelector(`[data-r="${tag}"]`), fr: c.sh._clip }));
+  const t0 = performance.now(); let raf = 0;
+  const draw = () => { const el2 = $('coRep'); if (!el2) return; const now = (performance.now() - t0) / 1000 / 4;
+    for (const p of play) { const F = p.fr, T0 = F[0].t, dur = F[F.length - 1].t - T0 + 0.6, tt = T0 + (now % dur); let f = F[0]; for (const q of F) if (q.t <= tt) f = q;
+      const g = p.cv.getContext('2d'); g.drawImage(f.c, 0, 0, p.cv.width, p.cv.height);
+      if (f.lm) { const X = q => (q.x - f.crop[0]) / f.crop[2] * p.cv.width, Y = q => (q.y - f.crop[1]) / f.crop[3] * p.cv.height; g.lineWidth = 2; g.strokeStyle = '#3fd0e0';
+        for (const [a, b] of SKL) { const A1 = f.lm[a], B1 = f.lm[b]; if (!A1 || !B1 || A1.v < 0.3 || B1.v < 0.3) continue; g.beginPath(); g.moveTo(X(A1), Y(A1)); g.lineTo(X(B1), Y(B1)); g.stroke(); } } }
+    raf = requestAnimationFrame(draw); };
+  draw();
+  $('coRepX').onclick = () => { cancelAnimationFrame(raf); el.remove(); for (const c of clips) delete c.sh._clip; };
 }
 function renderCoach() {
   const el = $('coOne'); if (!el) return; const n = () => +$('coN').value || 5;
@@ -5491,6 +5557,10 @@ function renderCoach() {
   for (const b of el.children) b.onclick = () => progStart(coachProg([b.dataset.co], n(), null));
   $('coAll').onclick = () => progStart(coachProg(['jumper', 'jumperE', 'pullup', 'stepback', 'sidestep', 'cross', 'jab', 'fade', 'floater', 'll'], n(), 'Treinador: aula completa'));
   $('coBase').onclick = () => progStart(coachProg(['jumper', 'jumperE', 'll', 'pullup'], n(), 'Treinador: fundamentos do jumper'));
+  $('coProg').onclick = () => progStart(coachProg(['jumper', 'pullup', 'stepback', 'sidestep', 'cross', 'hes', 'fade'], n(), 'Treinador progressivo', true, 'Treino progressivo: cada movimento está no seu nível. Acertando o movimento 4 de 5, sobe de nível.'));
+  $('coPly').innerHTML = COACH_PLY.map(([nm]) => `<button data-p="${nm}">${nm}</button>`).join(''); for (const b of $('coPly').children) b.onclick = () => { const A2 = COACH_PLY.find(x => x[0] === b.dataset.p); progStart(coachProg(A2[1], n(), 'Treinador: aula do ' + A2[0], false, A2[2])); };
+  const Lv = coachLvls(), Rf = coachRefs();
+  $('coLvl').innerHTML = COACH.filter(L => !L.base && L.ok && L.d === 'm').map(L => { const lv = COACH_LV[Lv[L.k] || 0], r = Rf[L.k]; return `<div style="font-size:14px;margin:3px 0">${esc(L.n)}: <b>nível ${(Lv[L.k] || 0) + 1}</b> (${lv[0]} m ${SIDE_AT[lv[1]]})${r ? ` · seu melhor: cotovelo ${r.e != null ? r.e + '°' : '–'}, joelho ${r.k != null ? r.k + '°' : '–'}, salto ${r.j != null ? r.j + ' cm' : '–'}` : ''}</div>`; }).join('');
   let last = null; try { last = JSON.parse(store('arremessos-coach-last') || 'null'); } catch (e) {}
   if (!last || !last.log || !last.log.length) { $('coLast').innerHTML = ''; return; }
   const by = {}; for (const x of last.log) { const o = by[x.k] = by[x.k] || { a: 0, c: 0, ok: 0, okn: 0, fix: {} }; o.a++; if (x.made) o.c++; if (x.mvOk != null) { o.okn++; if (x.mvOk) o.ok++; } if (x.fix) o.fix[x.fix] = (o.fix[x.fix] || 0) + 1; }
