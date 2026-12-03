@@ -126,7 +126,7 @@ tr.cur td{background:#2b2012}
 .hb{display:flex;gap:6px;align-items:center;margin-top:6px;font-size:13px;color:var(--mute)}.hb button{min-height:34px;padding:0 10px;font-size:14px}.hb button.sel{background:var(--cyan);color:#041417;border-color:var(--cyan)}
 .tabs{position:sticky;top:0;z-index:20;display:flex;gap:4px;overflow-x:auto;background:var(--bg);padding:6px 0 8px;margin:0 0 10px;scrollbar-width:none}.tabs::-webkit-scrollbar{display:none}
 .tabs button{flex:0 0 auto;min-height:44px;padding:0 6px;font:700 13.5px Barlow,sans-serif;border-radius:22px;white-space:nowrap}.tabs button.on{background:var(--ball);border-color:var(--ball);color:#1a0c03}
-[data-tab]{display:none}body[data-t="treino"] [data-tab~="treino"],body[data-t="stats"] [data-tab~="stats"],body[data-t="hist"] [data-tab~="hist"],body[data-t="quadra"] [data-tab~="quadra"],body[data-t="ajustes"] [data-tab~="ajustes"],body[data-t="comp"] [data-tab~="comp"],body[data-t="trein"] [data-tab~="trein"],body[data-t="coach"] [data-tab~="coach"],body[data-t="lesoes"] [data-tab~="lesoes"],body[data-t="tec"] [data-tab~="tec"],body[data-t="conq"] [data-tab~="conq"],body[data-t="perfil"] [data-tab~="perfil"],body[data-t="iverson"] [data-tab~="iverson"],body[data-t="jordan"] [data-tab~="jordan"],body[data-t="cassell"] [data-tab~="cassell"],body[data-t="aovivo"] [data-tab~="aovivo"]{display:block}
+[data-tab]{display:none}body[data-t="treino"] [data-tab~="treino"],body[data-t="stats"] [data-tab~="stats"],body[data-t="hist"] [data-tab~="hist"],body[data-t="quadra"] [data-tab~="quadra"],body[data-t="ajustes"] [data-tab~="ajustes"],body[data-t="comp"] [data-tab~="comp"],body[data-t="trein"] [data-tab~="trein"],body[data-t="coach"] [data-tab~="coach"],body[data-t="lesoes"] [data-tab~="lesoes"],body[data-t="tec"] [data-tab~="tec"],body[data-t="conq"] [data-tab~="conq"],body[data-t="perfil"] [data-tab~="perfil"],body[data-t="iverson"] [data-tab~="iverson"],body[data-t="jordan"] [data-tab~="jordan"],body[data-t="cassell"] [data-tab~="cassell"],body[data-t="livingston"] [data-tab~="livingston"],body[data-t="aovivo"] [data-tab~="aovivo"]{display:block}
 .side{display:grid;gap:16px;align-content:start}body:not([data-t="treino"]) .grid{grid-template-columns:minmax(0,1fr)}
 .big.live{flex:1 1 100%;justify-content:center;min-height:52px;font-size:18px;color:#ff6b6b;border-color:#ff6b6b}.big.live.on{background:#ff4d4d;color:#fff;border-color:#ff4d4d}
 #calC{width:100%;height:auto;border-radius:10px;border:1px solid var(--line);touch-action:manipulation;background:#000}.calstep{font:700 16px/1.35 Barlow,sans-serif;color:var(--cyan);margin:8px 0}
@@ -195,7 +195,7 @@ tr.cur td{background:#2b2012}
 <body data-t="treino">
 <div class="wrap">
   <h1>Contador de <span>Arremessos</span></h1>
-  <nav class="tabs" id="tabs" aria-label="Seções"><button data-t="treino" class="on">Treino</button><button data-t="aovivo">Ao vivo</button><button data-t="perfil">Perfil</button><button data-t="stats">Estatísticas</button><button data-t="hist">Histórico</button><button data-t="coach">Treinador</button><button data-t="trein">Treinos</button><button data-t="lesoes">Lesões</button><button data-t="iverson">Iverson</button><button data-t="jordan">Jordan</button><button data-t="cassell">Cassell</button><button data-t="tec">Técnica</button><button data-t="conq">Conquistas</button><button data-t="comp">NBA</button><button data-t="quadra">Quadra</button><button data-t="ajustes">Ajustes</button></nav>
+  <nav class="tabs" id="tabs" aria-label="Seções"><button data-t="treino" class="on">Treino</button><button data-t="aovivo">Ao vivo</button><button data-t="perfil">Perfil</button><button data-t="stats">Estatísticas</button><button data-t="hist">Histórico</button><button data-t="coach">Treinador</button><button data-t="trein">Treinos</button><button data-t="lesoes">Lesões</button><button data-t="iverson">Iverson</button><button data-t="jordan">Jordan</button><button data-t="cassell">Cassell</button><button data-t="livingston">Livingston</button><button data-t="tec">Técnica</button><button data-t="conq">Conquistas</button><button data-t="comp">NBA</button><button data-t="quadra">Quadra</button><button data-t="ajustes">Ajustes</button></nav>
   <div class="grid">
     <section data-tab="treino">
       <div class="stage" id="stage">
@@ -439,7 +439,7 @@ tr.cur td{background:#2b2012}
         <h2>Dicas para você</h2>
         <div id="tcTips"></div>
       </div>
-      <div class="card" data-tab="iverson jordan cassell">
+      <div class="card" data-tab="iverson jordan cassell livingston">
         <h2 id="ivTitle">Allen Iverson · The Answer</h2>
         <div id="ivBox"></div>
       </div>
@@ -2121,7 +2121,7 @@ function renderHistNow() {
     return `<div class="sess"><div class="d">${h.coach ? '🎙 ' : ''}${esc(fmtD(h.date))}${h.coach ? ' · aula do treinador' + (coachInc() ? '' : ' (fora das estatísticas)') : ''}${cur && (h.ids || [h.id]).includes(cur.id) ? ' · atual' : ''}<small>${esc(h.src || '')} · ${+h.c || 0} de ${+h.a || 0}${h.fix ? ' · ' + (+h.fix) + ' corrigido' + (h.fix > 1 ? 's' : '') : ''}${(() => { const LL = lsLoadAll().filter(x => x.d === ymd(h.date)); return LL.length ? ' · <b style="color:#ff8a98">🩹 ' + LL.map(x => esc(lsNome(x)) + ' ' + x.i + '/10').join(', ') + '</b>' : ''; })()}${h.part && h.vt ? ' · <b style="color:#ffc531">parou em ' + fmtT(h.vt) + ' (mande o vídeo de novo para continuar)</b>' : ''}</small></div><div class="p">${p}</div><button data-o="${id}">${open ? 'Fechar' : 'Detalhes'}</button><button data-ls="${ymd(h.date)}">🩹 Lesão</button><button data-v="${id}">Mapa</button><button data-x="${id}">${delArm === h.id ? 'Confirmar apagar' : h.vids > 1 ? 'Apagar os ' + h.vids + ' vídeos' : 'Apagar treino'}</button>${open ? `<label class="row" style="flex:1 1 100%">Dia do treino <input type="date" data-dt="${esc(h.id)}" value="${ymd(h.date)}" style="font:16px Barlow,sans-serif;background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:8px;min-height:40px;padding:0 8px"></label>` : ''}${open && h.vids > 1 ? `<div class="vids" style="flex:1 1 100%"><h3 style="margin:8px 0 4px">Vídeos deste treino</h3>${h.ids.map(k => { const v = hist.find(x => x.id === k); if (!v) return ''; return `<div class="lr lr2"><span>${esc(new Date(v.date).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }))} · ${esc(v.src || 'vídeo')} · ${+v.c || 0} de ${+v.a || 0} <input type="date" data-dt="${esc(k)}" value="${ymd(v.date)}" title="mudar o dia só deste vídeo" style="font:14px Barlow,sans-serif;background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:8px;min-height:34px;padding:0 6px"></span><button data-x="${esc(k)}" class="danger" style="min-height:36px">${delArm === k ? 'Confirmar apagar' : 'Apagar este vídeo'}</button></div>`; }).join('')}</div>` : ''}${open ? sessDetail(h) : ''}</div>`; }).join('')
     : '<p class="note">Nenhum treino ' + (per ? 'neste período.' : 'salvo ainda.') + '</p>';
   T0('stats', renderCoachStats); T0('coach', renderCoach);
-  const T = (t, f) => { if (tab === t) try { f(); } catch (e) { console.error(e); } }; T('iverson', () => { usePly('iv'); renderIverson(); }); T('jordan', () => { usePly('mj'); renderIverson(); }); T('cassell', () => { usePly('sc'); renderIverson(); });
+  const T = (t, f) => { if (tab === t) try { f(); } catch (e) { console.error(e); } }; T('iverson', () => { usePly('iv'); renderIverson(); }); T('jordan', () => { usePly('mj'); renderIverson(); }); T('cassell', () => { usePly('sc'); renderIverson(); }); T('livingston', () => { usePly('sl'); renderIverson(); });
   T('stats', () => renderEvo(H)); T('stats', renderFT); T('stats', renderLsStats); T('lesoes', renderHoje); T('stats', () => renderRecs(histDays(histS()))); T('stats', renderMvStats); T('tec', renderMvStats); T('stats', renderSeason); T('stats', renderGoals); T('comp', renderNBA); bkCheck(); T('tec', renderTec); try { if (document.body.dataset.t === 'conq') renderConq(); if (document.body.dataset.t === 'perfil') renderPerfil(); } catch (e) { console.error(e); }
   T('quadra', renderLearn);
 }
@@ -5143,7 +5143,7 @@ const AI01 = [[1, '10:01', 0], [1, '4:40', 19], [1, '3:12', 16], [1, '1:44', 19]
 // o jogo de 2001 não guarda de que lado foi cada arremesso: a direita (onde a sua quadra tem menos espaço) só nos arremessos de até 4,5 m
 const AI01_SD = [null, 0, 2, 0, 1, null, 0, 1, 2, null, 1, 0, null, null, 2, 1, 0, 0];
 function ai01Steps() {
-  const Q = q => q === 6 ? '2ª prorrogação' : q === 5 ? 'prorrogação' : q + 'º quarto', st = [], f2 = v => v.toFixed(1).replace('.', ',');
+  const Q = q => !q ? '' : q === 6 ? '2ª prorrogação' : q === 5 ? 'prorrogação' : q + 'º quarto', st = [], f2 = v => v.toFixed(1).replace('.', ',');
   AI01.forEach(([q, clk, ft, three], i) => {
     const rim = !ft, dm = rim ? null : Math.min(6.6, ft * 0.3048 * 6 / 7.24); // a linha de 3 da NBA (7,24 m) vira a sua de 6 m
     const sd = AI01_SD[i], x = SK(rim ? null : sd, rim ? 'b' : null, 1, '');
@@ -5164,14 +5164,14 @@ const pkey = x => 'arremessos-' + CURP + '-' + x, HG = () => PLY[CURP].hg;
 const _mv = x => x.mv || { fl: [], ty: null }, _fl = (x, f) => _mv(x).fl.includes(f), _d = x => x.geo && x.geo.dist != null ? x.geo.dist : null, _ty = (x, ...T) => T.includes(_mv(x).ty);
 const _pull = x => _ty(x, 'pullup') || _fl(x, 'pull'), _in = (x, a, b) => { const d = _d(x); return d != null && d >= a && d <= b; };
 function hgSteps(G) { // jogo histórico genérico: [quarto, relógio, pés (0 = no aro), 3 = bola de três, frase] ou ['L', quarto, quantos lances livres]
-  const Q = q => q === 6 ? '2ª prorrogação' : q === 5 ? 'prorrogação' : q + 'º quarto', f2 = v => v.toFixed(1).replace('.', ','), st = [], fg = G.filter(g => g[0] !== 'L').length; let n = 0, side = 0;
+  const Q = q => !q ? '' : q === 6 ? '2ª prorrogação' : q === 5 ? 'prorrogação' : q + 'º quarto', f2 = v => v.toFixed(1).replace('.', ','), st = [], fg = G.filter(g => g[0] !== 'L').length; let n = 0, side = 0;
   for (const g of G) {
-    if (g[0] === 'L') { const k = g[2]; for (let j = 0; j < k; j++) { const y = SK(null, 'll', 1, ''); y.pts = 1; y.q = Q(g[1]); y.gname = `lance livre ${j + 1} de ${k}`; y.cue = j ? 'Próximo lance livre.' : `${g[3] ? g[3] + ' ' : ''}Lance livre, ${Q(g[1])}.`; st.push(y); } continue; }
+    if (g[0] === 'L') { const k = g[2]; for (let j = 0; j < k; j++) { const y = SK(null, 'll', 1, ''); y.pts = 1; y.q = Q(g[1]); y.gname = `lance livre ${j + 1} de ${k}`; y.cue = j ? 'Próximo lance livre.' : `${g[3] ? g[3] + ' ' : ''}Lance livre${g[1] ? ', ' + Q(g[1]) : ''}.`; st.push(y); } continue; }
     const [q, clk, ft, three, lab] = g, rim = !ft, dm = rim ? null : Math.min(6.6, ft * 0.3048 * 6 / 7.24); // a linha de 3 da NBA (7,24 m) vira a sua de 6 m
     let sd = rim ? null : side++ % 3; if (sd === 2 && dm > 4.5) sd = 0; // na sua quadra a direita só vai até 4,5 m
     const x = SK(sd, rim ? 'b' : null, 1, ''); x.dm = dm; x.pts = three ? 3 : 2; x.q = Q(q) + (clk ? ' ' + clk : ''); n++;
     x.gname = rim ? 'bandeja' : `${three ? 'bola de três, ' : ''}${f2(dm)} metros ${SIDE_AT[sd]}`;
-    x.cue = `${lab ? lab + ' ' : ''}Cesta ${n} de ${fg}, ${x.q}: ${x.gname}.`; st.push(x); }
+    x.cue = `${lab ? lab + ' ' : ''}Cesta ${n} de ${fg}${x.q ? ', ' + x.q : ''}: ${x.gname}.`; st.push(x); }
   return st;
 }
 // Michael Jordan: Finais de 1998, Jogo 6 (Bulls 87 x 86 Jazz), "o último arremesso": 45 pontos, 15 de 35 e 12 de 15 nos lances livres.
@@ -5248,7 +5248,40 @@ const IV_SC = [
    how: ['Ataque o meio', 'Salte antes de chegar embaixo', 'Solte alto com uma mão'],
    m: x => _ty(x, 'floater') || _fl(x, 'run'), ck: [['Floater', x => _ty(x, 'floater')], ['Curta (1,5–3,5 m)', x => _in(x, 1.5, 3.5)]],
    dr: '5 de cada lado entrando', d: 'p', q: ['floater tutorial', 'Sam Cassell floater', 'Sam Cassell runner'], pt: 'floater como fazer' }];
-const IV_TIP2 = { 'Do lance livre (4–5,3 m)': 'termine o crossover na altura da linha de lance livre', 'Sem drible': 'receba e arremesse sem driblar', 'Finta ou side step': 'comece com a finta ou o passo ao lado', 'Floater': 'solte a bola alta antes de chegar embaixo', 'Do cotovelo (3,5–5,3 m)': 'arremesse do cotovelo do garrafão: 3,5 a 5,3 m', 'Poucos dribles (1-3)': 'chegue no arremesso com no máximo 3 dribles', 'Poucos dribles (1-2)': 'um ou dois dribles fortes e já sobe',
+// Shaun Livingston: Finais de 2016, Jogo 1 (Warriors 104 x 89 Cavaliers): 20 pontos, 8 de 10 e 4 de 4 nos lances livres, recorde dele em playoffs.
+// Distâncias do play-by-play da ESPN (a primeira cesta não tem distância: curta). Os 2 últimos pontos foram lances livres.
+const SL16 = [[0, '', 8, 0, 'Arremesso curto.'], [0, '', 16, 0, 'Jumper de 16 pés: a especialidade dele.'], [0, '', 16, 0, 'De novo de 16 pés.'], [0, '', 11, 0, 'Jumper curto.'], [0, '', 0, 0, 'Bandeja.'], ['L', 0, 2],
+  [0, '', 14, 0, 'Jumper por cima do marcador.'], [0, '', 11, 0, 'Turnaround curto.'], [0, '', 15, 0, 'Jumper da linha de lance livre.'], ['L', 0, 2, 'Os dois últimos pontos para fechar os 20:']];
+const IV_SL = [
+ { k: 'sl_elbow', bo: 1, n: 'Jumper do cotovelo por cima', o: 'A arma dele: recebe perto do cotovelo, a 4–5 m, de frente ou de costas, e sobe por cima do marcador menor, braço lá no alto.',
+   how: ['Receba no cotovelo, pés prontos', 'Se o marcador colar, um passo para trás', 'Suba reto e solte no ponto mais alto, braço esticado'],
+   m: x => _in(x, 3.5, 5.3) && _ty(x, 'jumper', 'catchshoot', 'pullup', 'turnaround', 'parado'), ck: [['Do cotovelo (3,5–5,3 m)', x => _in(x, 3.5, 5.3)], ['Equilibrado (sem cair para trás)', x => !_fl(x, 'fade')], ['Soltura alta e rápida (≤ 0,5 s)', x => x.body && x.body.tp != null && x.body.tp <= 0.5]],
+   dr: '5 do cotovelo esquerdo, 5 do direito, 5 da linha de lance livre', d: 'm', q: ['Shaun Livingston midrange', 'Shaun Livingston elbow jumper', 'Shaun Livingston highlights'], pt: 'arremesso do cotovelo' },
+ { k: 'sl_turn', bo: 1, n: 'Turnaround do poste médio', o: 'Armador de 2,01 m: leva o marcador para perto do garrafão, de costas, gira e arremessa por cima.',
+   how: ['De costas a 3–4 m, sinta o marcador', 'Gire para o lado livre sobre o pé de pivô', 'Suba e solte alto'],
+   m: x => _ty(x, 'turnaround') || _fl(x, 'piv'), ck: [['Turnaround ou pivô', x => _ty(x, 'turnaround') || _fl(x, 'piv')], ['Curta-média (2–4,5 m)', x => _in(x, 2, 4.5)], ['Salto bom (≥ 25 cm)', x => x.body && x.body.j != null && x.body.j >= 25]],
+   dr: '5 girando para cada lado', d: 'm', q: ['Shaun Livingston post up', 'Shaun Livingston turnaround', 'guard post up turnaround tutorial'], pt: 'turnaround do poste' },
+ { k: 'sl_catch', bo: 1, n: 'Recebe e arremessa da linha', o: 'Sem drible: recebe da linha de lance livre e sobe na hora.',
+   how: ['Mãos e pés prontos antes da bola', 'Recebeu, subiu', 'Mesmo ritmo sempre'],
+   m: x => _ty(x, 'catchshoot', 'parado', 'jumper') && !_pull(x) && _in(x, 3.5, 5.3), ck: [['Sem drible', x => !_pull(x)], ['Do cotovelo (3,5–5,3 m)', x => _in(x, 3.5, 5.3)], ['Equilibrado (sem cair para trás)', x => !_fl(x, 'fade')]],
+   dr: '10 da linha de lance livre recebendo', d: 'm', q: ['catch and shoot midrange drill', 'Shaun Livingston jumper', 'Shaun Livingston shooting form'], pt: 'arremesso recebendo' },
+ { k: 'sl_pull', n: 'Pull-up de um drible', o: 'Um drible só para o lado e sobe: rápido, sem enrolar.',
+   how: ['Um drible forte', 'Pare de uma vez', 'Suba e solte'],
+   m: x => _pull(x) && x.mv.nd != null && x.mv.nd <= 1, ck: [['Pull-up', _pull], ['Um drible', x => x.mv.nd != null && x.mv.nd <= 2], ['Média distância (3–5 m)', x => _in(x, 3, 5)]],
+   dr: '5 de cada lado', d: 'm', need: 'pull', q: ['one dribble pull up tutorial', 'Shaun Livingston pull up', 'Shaun Livingston midrange'], pt: 'pull up de um drible' },
+ { k: 'sl_fade', n: 'Fadeaway curto', o: 'Perto da linha de fundo ou do garrafão, cai um pouco para trás para fugir do toco.',
+   how: ['Pare com os dois pés', 'Suba caindo um pouco para trás', 'Solte alto'],
+   m: x => _ty(x, 'fadeaway', 'oneleg') || _fl(x, 'fade'), ck: [['Caindo para trás', x => _ty(x, 'fadeaway', 'oneleg') || _fl(x, 'fade')], ['Curta (2,5–4,5 m)', x => _in(x, 2.5, 4.5)]],
+   dr: '5 de cada lado', d: 'm', q: ['short fadeaway tutorial', 'Shaun Livingston fadeaway', 'Shaun Livingston post fadeaway'], pt: 'fadeaway curto' },
+ { k: 'sl_pf', n: 'Finta e passada', o: 'Finta o arremesso, o marcador pula, um passo ou drible e arremesso curto.',
+   how: ['Finta com a bola no alto', 'Passo ou drible para o lado', 'Arremesse'],
+   m: x => _fl(x, 'pf') || _fl(x, 'pgo'), ck: [['Finta', x => _fl(x, 'pf') || _fl(x, 'pgo')], ['Média distância (3–5 m)', x => _in(x, 3, 5)]],
+   dr: '5 de cada lado', d: 'm', q: ['pump fake jumper tutorial', 'Shaun Livingston pump fake', 'Shaun Livingston moves'], pt: 'finta e arremesso' },
+ { k: 'sl_float', n: 'Floater de braço longo', o: 'Perto do garrafão, solta a bola alta e cedo, aproveitando o braço longo.',
+   how: ['Ataque o meio', 'Salte antes de chegar embaixo', 'Solte alto com uma mão'],
+   m: x => _ty(x, 'floater'), ck: [['Floater', x => _ty(x, 'floater')], ['Curta (1,5–3,5 m)', x => _in(x, 1.5, 3.5)]],
+   dr: '5 de cada lado', d: 'p', q: ['floater tutorial', 'Shaun Livingston floater', 'Shaun Livingston layups'], pt: 'floater' }];
+const IV_TIP2 = { 'Do lance livre (4–5,3 m)': 'termine o crossover na altura da linha de lance livre', 'Sem drible': 'receba e arremesse sem driblar', 'Finta ou side step': 'comece com a finta ou o passo ao lado', 'Floater': 'solte a bola alta antes de chegar embaixo', 'Soltura alta e rápida (≤ 0,5 s)': 'suba e solte rápido, no ponto mais alto', 'Do cotovelo (3,5–5,3 m)': 'arremesse do cotovelo do garrafão: 3,5 a 5,3 m', 'Poucos dribles (1-3)': 'chegue no arremesso com no máximo 3 dribles', 'Poucos dribles (1-2)': 'um ou dois dribles fortes e já sobe',
   'Média distância (3–5 m)': 'arremesse de 3 a 5 m', 'Drible para trás': 'puxe a bola para trás num drible só, com força', 'Entre as pernas ou crossover': 'comece com o entre as pernas ou um crossover baixo',
   'Curta (1,5–3,5 m)': 'solte o floater a 1,5–3,5 m, antes de chegar embaixo', 'Caindo ou girando': 'gire ou caia um pouco para trás ao soltar', 'Curta (2,5–4,5 m)': 'faça perto: 2,5 a 4,5 m',
   'Finta': 'venda a finta: bola no alto e olhos na cesta', 'Um drible': 'depois da finta, só um drible', 'Finger roll ou scoop': 'solte com a ponta dos dedos (finger roll) ou por baixo (scoop)',
@@ -5268,6 +5301,14 @@ const PLY = {
       ['🔥', 'Cestinha', '40 cestas num só treino', st => st.best / 40], ['🧩', 'Repertório completo', 'Fazer todas as jogadas dele pelo menos 5 vezes', st => st.cov / IV.length], ['🏆', 'Desafios', '4 desafios da semana completos', st => st.ch / 4]],
     hg: { name: 'Finais de 1998', short: 'Finais 1998', btn: 'Finais de 1998: os 45 pontos e o último arremesso', sub: 'As 15 cestas e 12 lances livres dele no Jogo 6, na ordem do jogo', pts: 45, need: 50,
       desc: 'Os 45 pontos do Jordan no Jogo 6 de 1998, cesta por cesta, até o último arremesso. Você só passa para a próxima quando acerta.', intro: 'Finais de 1998, Jogo 6. Refaça os 45 pontos do Jordan, cesta por cesta, até o último arremesso. Só passa acertando.', steps: () => hgSteps(MJ98) } },
+  sl: { name: 'Livingston', title: 'Shaun Livingston · o mestre dos 4 metros', nba: 'livinsh01', yrs: '2005–2019', IV: IV_SL,
+    facts: ['2,01 m: armador alto, arremessa por cima', '3 títulos da NBA com os Warriors (2015, 2017 e 2018)', '37% dos arremessos de 3 a 4,9 m: o maior da base', 'Só 2% de bolas de três', 'Voltou de uma lesão gravíssima no joelho (2007)'],
+    badges: [['🎯', '4 metros', 'Índice Livingston de 50%', st => st.idx / 50], ['💍', 'Três anéis', 'Índice Livingston de 80%', st => st.idx / 80], BADGE('📐', 'Cotovelo', 'sl_elbow', 150, 'jumper do cotovelo'),
+      BADGE('🔄', 'Poste médio', 'sl_turn', 40, 'turnaround'), BADGE('🤲', 'Recebe e sobe', 'sl_catch', 80, 'arremesso recebendo'), BADGE('⚡', 'Um drible', 'sl_pull', 40, 'pull-up de um drible'),
+      BADGE('🌀', 'Fadeaway', 'sl_fade', 30, 'fadeaway curto'), BADGE('💧', 'Floater', 'sl_float', 30, 'floater'),
+      ['🔥', 'Cestinha', '40 cestas num só treino', st => st.best / 40], ['🧩', 'Repertório completo', 'Fazer todas as jogadas dele pelo menos 5 vezes', st => st.cov / IV.length], ['🏆', 'Desafios', '4 desafios da semana completos', st => st.ch / 4]],
+    hg: { name: 'Finais de 2016', short: 'Finais 2016', btn: 'Finais de 2016, Jogo 1: os 20 pontos', sub: '8 cestas e 4 lances livres, quase todas de 3 a 5 m', pts: 20, need: 14,
+      desc: 'Os 20 pontos do Livingston no Jogo 1 das Finais de 2016, cesta por cesta. Você só passa para a próxima quando acerta.', intro: 'Finais de 2016, Jogo 1. Refaça os 20 pontos do Livingston, cesta por cesta, quase todas da sua linha de 4 metros. Só passa acertando.', steps: () => hgSteps(SL16) } },
   sc: { name: 'Cassell', title: 'Sam Cassell · o pull-up do cotovelo', nba: 'cassesa01', yrs: '1997–2008', IV: IV_SC,
     facts: ['1,91 m e 83 kg: o físico mais parecido com o seu', '3 títulos da NBA (Rockets 1994 e 1995, Celtics 2008)', 'All-Star em 2004', '15,7 pontos e 6 assistências por jogo na carreira', 'Vivia de 3 a 5 m da cesta'],
     badges: [['🧠', 'Sam I Am', 'Índice Cassell de 50%', st => st.idx / 50], ['💍', 'Três anéis', 'Índice Cassell de 80%', st => st.idx / 80], BADGE('📐', 'Cotovelo', 'sc_pull', 150, 'pull-up do cotovelo'),
@@ -5379,7 +5420,7 @@ async function ivClipsRun() { // depois da análise: guarda os lances das jogada
     // guarda no máximo 120 lances: saem os mais antigos que não são cestas
     const allC = await clipAll(); if (allC.length > 120) { const del = allC.sort((a, b) => (a.made - b.made) || (a.date < b.date ? -1 : 1)).slice(0, allC.length - 120); for (const c of del) await clipDel(c.id); }
     $('bodyNote').textContent = '🎬 Seus melhores lances das jogadas do ' + PN + ' foram guardados (aba ' + PN + ').'; setTimeout(() => { $('bodyNote').hidden = true; }, 8000);
-    if (['iverson', 'jordan', 'cassell'].includes(document.body.dataset.t)) ivClipsShow();
+    if (['iverson', 'jordan', 'cassell', 'livingston'].includes(document.body.dataset.t)) ivClipsShow();
   } catch (e) { console.error(e); } finally { clipBusy = false; }
 }
 async function ivClipsShow() {
@@ -5596,7 +5637,8 @@ function coachProg(keys, n, name, prog, intro) {
 }
 const COACH_PLY = [['Jordan', ['fade', 'turn', 'pullup', 'cross', 'jab'], 'Aula do Jordan: fadeaway, turnaround, pull-up, o crossover do último arremesso e o jab step.'],
   ['Cassell', ['pullup', 'jumper', 'fade', 'hes', 'floater'], 'Aula do Cassell: o pull-up do cotovelo, jumper, fadeaway, hesitação e floater.'],
-  ['Iverson', ['cross', 'hes', 'pullup', 'stepback', 'floater'], 'Aula do Iverson: crossover, hesitação, pull-up, step back e floater.']];
+  ['Iverson', ['cross', 'hes', 'pullup', 'stepback', 'floater'], 'Aula do Iverson: crossover, hesitação, pull-up, step back e floater.'],
+  ['Livingston', ['jumper', 'catch', 'turn', 'pullup', 'fade'], 'Aula do Livingston: o jumper dos 4 metros, recebe e arremessa, turnaround, pull-up de um drible e fadeaway curto.']];
 // ---------- câmera lenta do fim da aula: 3 melhores e 3 piores, com o esqueleto desenhado; nada é salvo, some ao fechar
 const SKL = [[11, 12], [11, 13], [13, 15], [12, 14], [14, 16], [11, 23], [12, 24], [23, 24], [23, 25], [25, 27], [24, 26], [26, 28], [27, 31], [28, 32]];
 function coachReplay(clips) {
