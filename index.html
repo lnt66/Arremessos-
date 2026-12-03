@@ -444,6 +444,15 @@ tr.cur td{background:#2b2012}
         <div id="ivBox"></div>
       </div>
       <div class="card" data-tab="trein">
+        <h2>🎙 Treinador de técnica</h2>
+        <p class="note" style="margin-top:0">O app vira um treinador: a voz ensina o movimento ("faça um step back de 4 metros"), você faz, e o esqueleto analisa na hora. Depois de cada arremesso ele diz se o movimento saiu certo e uma correção de técnica (braço, joelhos, salto, ritmo, equilíbrio). Usa o esqueleto ao vivo, mesmo com a análise "depois" ligada.</p>
+        <label class="row">Repetições de cada movimento <select id="coN"><option>3</option><option selected>5</option><option>8</option><option>10</option></select></label>
+        <div class="btns"><button class="main" id="coAll" style="min-height:48px">▶ Aula completa</button><button id="coBase" style="min-height:48px">▶ Fundamentos do jumper</button></div>
+        <h3>Um movimento só</h3>
+        <div class="chips" id="coOne" style="flex-wrap:wrap"></div>
+        <div id="coLast"></div>
+      </div>
+      <div class="card" data-tab="trein">
         <h2>Treinos guiados ao vivo</h2>
         <p class="note" style="margin-top:0">Escolha um treino: o app abre a câmera, o treinador fala onde você deve ficar, conta cada arremesso, confere a sua posição pelos pés e avisa quando mudar de lugar.</p>
         <div class="progs" id="progs"></div>
@@ -3847,7 +3856,7 @@ function lpGrab() {
   const k = vid.videoWidth / 480, sc = Math.min(1, (AV.esqModo === 'vivo' ? 320 : 448) / Math.max(crop[2] * k, crop[3] * k)), c = document.createElement('canvas'); c.width = Math.max(16, Math.round(crop[2] * k * sc)); c.height = Math.max(16, Math.round(crop[3] * k * sc));
   const g = c.getContext('2d'); g.drawImage(vid, crop[0] * k, crop[1] * k, crop[2] * k, crop[3] * k, 0, 0, c.width, c.height);
   if (NIGHT.g > 1.05) nightAdd(g, c, c.width, c.height); // à noite, clareia o recorte também
-  LP.buf.push({ t: now, crop, c }); const keepS = AV.esqModo === 'vivo' ? 4.5 : 3.4; while (LP.buf.length && LP.buf[0].t < now - keepS) LP.buf.shift();
+  LP.buf.push({ t: now, crop, c }); const keepS = AV.esqModo === 'vivo' || (PROG && PROG.p && PROG.p.coach) ? 4.5 : 3.4; while (LP.buf.length && LP.buf[0].t < now - keepS) LP.buf.shift();
 }
 async function lpShot(sh) { // roda o esqueleto nos recortes do arremesso
   if (!LP.on) return false; const P = await loadPose().catch(() => null); if (!P) { LP.fail++; return false; }
@@ -4343,7 +4352,7 @@ async function liveStart() {
   vid.srcObject = stream; vid.removeAttribute('src'); live = true;
   await vid.play().catch(() => {}); recParts = []; recBar(); recStart(stream);
   try { wakeL = await navigator.wakeLock.request('screen'); } catch (e) { wakeL = null; }
-  LP.buf = []; LP.saved = []; LP.q = []; LP.busy = false; LP.ok = 0; LP.fail = 0; LP.on = AV.esq !== false; if (LP.on) loadPose().catch(() => {}); const lpT = setInterval(() => { if (!live) { clearInterval(lpT); setTimeout(() => { LP.buf = []; }, 1500); return; } try { lpGrab(); } catch (e) {} }, AV.esqModo === 'vivo' ? 83 : 50);
+  LP.buf = []; LP.saved = []; LP.q = []; LP.busy = false; LP.ok = 0; LP.fail = 0; LP.on = AV.esq !== false || !!(PROG && PROG.p && PROG.p.coach); if (LP.on) loadPose().catch(() => {}); const lpT = setInterval(() => { if (!live) { clearInterval(lpT); setTimeout(() => { LP.buf = []; }, 1500); return; } try { lpGrab(); } catch (e) {} }, AV.esqModo === 'vivo' ? 83 : 50);
   SNAP.buf = []; SNAP.touchAt = 0; const snapT = setInterval(() => { if (!live) return clearInterval(snapT); try { snapGrab(); } catch (e) {} }, 400);
   window.__calDone = 0; vcStart(); GATE = { aro: false, lin: false, ask: false, bad: 0 }; try { gateHide(); } catch (e) {} talkMem = { recD: null, recS: null, lastInc: 0, lastDica: 0 }; NIGHT.g = 1; const nightT = setInterval(() => { if (!live) { clearInterval(nightT); vid.style.filter = ''; return; } try { nightTick(); vid.style.filter = nightFilter() === 'none' ? '' : nightFilter(); } catch (e) {} }, 2000); setTimeout(camLight, 3500);
   window.__ancOk = 0; A.setProfile(liveProfile()); prep(); cur.src = 'Ao vivo'; liveSaid = []; liveEnding = false; calStart(); vid.playbackRate = 1;
@@ -4379,7 +4388,7 @@ async function liveStart() {
       if (liveSaid.some(t => Math.abs(t - sh.t) < 1)) continue;
       if (!gateOpen()) { const ix = A.shots.indexOf(sh); if (ix >= 0) A.remove(ix); continue; } // sem aro e linhas confirmados, não conta
       liveSaid.push(sh.t); flash(sh.made); if ($('bip').checked) beep(sh.made);
-      if (PROG) { try { setFeet(); applyGeo(); classifyAll(); } catch (e) {} const shP = A.shots.find(x => x.t === sh.t) || sh; if (LP.on && AV.esqModo === 'vivo' && PROG.p && PROG.p.st[PROG.i] && PROG.p.st[PROG.i].iv) lpQueue(shP, () => progShot(shP)); else { if (LP.on) { if (AV.esqModo === 'vivo') lpQueue(shP); else lpKeep(shP); } progShot(shP); } continue; }
+      if (PROG) { try { setFeet(); applyGeo(); classifyAll(); } catch (e) {} const shP = A.shots.find(x => x.t === sh.t) || sh; if (LP.on && PROG.p && PROG.p.st[PROG.i] && (PROG.p.coach || (AV.esqModo === 'vivo' && PROG.p.st[PROG.i].iv))) lpQueue(shP, () => progShot(shP)); else { if (LP.on) { if (AV.esqModo === 'vivo') lpQueue(shP); else lpKeep(shP); } progShot(shP); } continue; }
       const c = S.filter(x => x.made && x.t <= sh.t).length, a = S.filter(x => x.t <= sh.t).length;
       const needBody = AV.say.mov || AV.say.mao || AV.say.salto || AV.say.solt || AV.say.msalto || AV.say.msolt || AV.say.dica;
       const lpNow = LP.on && AV.esqModo === 'vivo'; if (LP.on && !lpNow) lpKeep(sh); // guarda as fotos; o esqueleto roda depois do treino
@@ -5414,12 +5423,89 @@ function progBegin() { // chamado quando o aro está pronto
   progHud();
 }
 function progWhere(sh) { const g = sh.geo; if (!g) return null; const c = toCourt(g); return { side: sideIdx(c), d: g.dist }; }
+// ================= TREINADOR DE TÉCNICA: a voz ensina, você faz, o esqueleto confere e corrige =================
+const _cmv = x => x.mv || { fl: [], ty: null }, _cty = (x, ...T) => T.includes(_cmv(x).ty), _cfl = (x, f) => (_cmv(x).fl || []).includes(f);
+const COACH = [
+ { k: 'jumper', n: 'Jumper', d: 'm', sd: 1, say: 'jumper de 4 metros, de frente', jump: 12, noPause: 1, land: 1,
+   teach: 'Pés na largura dos ombros, apontados para a cesta. Dobre os joelhos, suba reto e solte a bola no ponto mais alto, com o braço esticado e o punho caindo. Caia no mesmo lugar.',
+   ok: x => _cty(x, 'jumper', 'catchshoot', 'pullup', 'parado') && !_cfl(x, 'fade'), miss: 'Não saiu um jumper limpo: suba reto, sem cair para trás.' },
+ { k: 'jumperE', base: 'jumper', n: 'Jumper', d: 'm', sd: 0, say: 'jumper de 4 metros, na esquerda', jump: 12, noPause: 1, land: 1, teach: 'Mesmo jumper, agora pela esquerda: vire os pés para a cesta antes de subir.' },
+ { k: 'pullup', n: 'Pull-up', d: 'm', sd: 1, say: 'pull-up de 4 metros: dois dribles e arremesso', jump: 10, land: 1,
+   teach: 'Venha driblando, dois dribles fortes, pare de uma vez com os dois pés e suba direto para o arremesso, sem driblar de novo.',
+   ok: x => _cty(x, 'pullup') || _cfl(x, 'pull'), miss: 'Faltou o drible antes: dois dribles, pare e suba.' },
+ { k: 'stepback', n: 'Step back', d: 'm', sd: 1, say: 'step back de 4 metros', jump: 6,
+   teach: 'Comece a uns 3 metros. Dê um drible atacando a cesta, empurre forte com o pé da frente para trás, caia nos dois pés equilibrado, já virado para a cesta, e arremesse a 4 metros.',
+   ok: x => _cty(x, 'stepback', 'sidestepback'), miss: 'Não reconheci o step back: empurre forte com o pé da frente e caia nos dois pés para trás.' },
+ { k: 'sidestep', n: 'Side step', d: 'm', sd: 0, say: 'side step de 4 metros, na esquerda', jump: 6,
+   teach: 'Um drible para um lado, passo largo para o lado com os dois pés, ombros de frente para a cesta, e arremesse.',
+   ok: x => _cty(x, 'sidestep', 'sidestepback'), miss: 'Não reconheci o side step: passo largo para o lado antes de subir.' },
+ { k: 'cross', n: 'Crossover e pull-up', d: 'm', sd: 1, say: 'crossover e pull-up de 4 metros', jump: 8, land: 1,
+   teach: 'Drible baixo e rápido de uma mão para a outra na frente do corpo, um drible de ataque e suba para o arremesso.',
+   ok: x => _cfl(x, 'cross') || _cfl(x, 'dcross') || _cfl(x, 'btl'), miss: 'Não vi o crossover: troque a bola de mão baixo e rápido antes de subir.' },
+ { k: 'jab', n: 'Jab step', d: 'm', sd: 2, say: 'jab step e arremesso de 4 metros, na direita', jump: 8, land: 1,
+   teach: 'Bola na tripla ameaça, pé de pivô firme. Pisada curta e rápida para a frente com o outro pé, volte e arremesse sem driblar.',
+   ok: x => _cfl(x, 'jab'), miss: 'Não vi o jab step: pisada curta e firme para a frente, depois volte e suba.' },
+ { k: 'fade', n: 'Fadeaway', d: 'm', sd: 1, say: 'fadeaway de 3 a 4 metros', jump: 8,
+   teach: 'Pare com os dois pés, suba jogando o corpo um pouco para trás e solte no alto, braço esticado. A força do braço é um pouco maior que no jumper.',
+   ok: x => _cty(x, 'fadeaway', 'oneleg') || _cfl(x, 'fade'), miss: 'Não caiu para trás: no fadeaway o corpo vai um pouco para trás na subida.' },
+ { k: 'floater', n: 'Floater', d: 'p', sd: 1, say: 'floater de 2 metros', jump: 0,
+   teach: 'Ataque o garrafão, salte antes de chegar embaixo da cesta e solte a bola alta, com uma mão e a ponta dos dedos.',
+   ok: x => _cty(x, 'floater'), miss: 'Não reconheci o floater: solte mais cedo e mais alto, com uma mão.' },
+ { k: 'll', n: 'Lance livre', d: 'll', sd: 1, say: 'lance livre', jump: 0, land: 1,
+   teach: 'Dois pés na linha, respire, quique a bola do mesmo jeito sempre, dobre os joelhos e termine com o braço esticado.', ok: null }];
+const coachL = k => { const L = COACH.find(x => x.k === k); return L && L.base ? Object.assign({}, COACH.find(x => x.k === L.base), L) : L; };
+const COACH_DOM = () => ($('domH') && $('domH').value) || 'D';
+function coachTips(sh, L) { // um conserto (o mais importante) e um elogio
+  const b = sh.body || {}, d = sh.geo && sh.geo.dist, F = [], G = [];
+  if (b.h && b.h !== COACH_DOM() && (d == null || d >= 2.5) && L.k !== 'floater') F.push(['h', 'Arremesse com a mão ' + (COACH_DOM() === 'D' ? 'direita' : 'esquerda') + '.']);
+  if (b.e != null) { if (b.e < 148) F.push(['e', 'Estique o braço até o fim e deixe o punho cair, como a mão dentro do aro.']); else if (b.e >= 160) G.push('Braço bem esticado.'); }
+  if (b.k != null && L.k !== 'floater') { if (b.k > 145) F.push(['k', 'Dobre mais os joelhos antes de subir: a força vem das pernas.']); else if (b.k <= 125) G.push('Boa dobra de joelhos.'); }
+  if (b.j != null && L.jump) { if (b.j < L.jump) F.push(['j', 'Suba mais: salte e solte lá em cima.']); else if (b.j >= L.jump + 12) G.push(`Salto de ${b.j} centímetros, ótimo.`); }
+  if (b.fd != null && L.land) { if (b.fd > 0.3) F.push(['fd', 'Caia no mesmo lugar em que saltou: equilíbrio.']); else if (b.fd < 0.12) G.push('Equilíbrio perfeito na queda.'); }
+  if (b.tp != null) { if (b.tp > 0.8) F.push(['tp', 'Solte mais rápido, num movimento só, do joelho até a mão.']); else if (b.tp <= 0.5) G.push('Soltura rápida.'); }
+  if (b.pz != null && L.noPause && b.pz > 0.2) F.push(['pz', 'Não pare lá em cima: solte ainda subindo.']);
+  return { fix: F[0] || null, good: G[0] || null };
+}
+function coachShot(sh) {
+  const P = PROG, st = P.p.st[P.i], R = P.res[P.i], L = coachL(st.ck) || COACH[0], b = sh.body;
+  let mvOk = null; if (L.ok && (b || (sh.mv && sh.mv.pose))) { try { mvOk = !!L.ok(sh); } catch (e) {} }
+  R.a++; P.a++; if (sh.made) { R.c++; P.c++; } if (mvOk) R.mv = (R.mv || 0) + 1; if (mvOk === false) R.mvx = (R.mvx || 0) + 1;
+  const T = b ? coachTips(sh, L) : null; R.tips = R.tips || {}; if (T && T.fix) R.tips[T.fix[0]] = (R.tips[T.fix[0]] || 0) + 1;
+  P.log = P.log || []; P.log.push({ k: L.k, made: sh.made, mvOk, fix: T && T.fix ? T.fix[0] : null, e: b && b.e, kn: b && b.k, j: b && b.j });
+  let t = sh.made ? 'Cesta.' : 'Errou.';
+  if (mvOk === false) t += ' ' + L.miss; else if (mvOk) t += ' ' + L.n + ' certo.';
+  if (!b) t += ' Não consegui ver seu corpo inteiro nesse.'; else if (T.fix) t += ' ' + T.fix[1]; else if (T.good) t += ' ' + T.good + ' Isso mesmo.';
+  if (R.a < st.n) { pgSay(t, false); progHud(); return; }
+  const top = Object.entries(R.tips).sort((a, c) => c[1] - a[1])[0], tipTxt = { h: 'usar a mão certa', e: 'esticar o braço até o fim', k: 'dobrar mais os joelhos', j: 'subir mais no salto', fd: 'cair no mesmo lugar', tp: 'soltar mais rápido', pz: 'soltar subindo, sem parar no alto' };
+  t += ` ${L.n}: ${R.c} de ${R.a}${L.ok ? `, movimento certo em ${R.mv || 0}` : ''}.${top && top[1] >= 2 ? ' Para treinar depois: ' + tipTxt[top[0]] + '.' : ''}`;
+  if (P.i + 1 < P.p.st.length) { P.i++; const ns = P.p.st[P.i]; t += ' Próximo. ' + ns.cue; pgSay(t, false); progHud(); return; }
+  pgSay(t + ' Fim da aula.', false); try { store('arremessos-coach-last', JSON.stringify({ date: new Date().toISOString(), log: P.log })); } catch (e) {} progEnd(false); try { renderCoach(); } catch (e) {}
+}
+function coachProg(keys, n, name) {
+  const st = keys.map(k => { const L = coachL(k), x = SK(L.sd, L.d, n, `Faça ${n === 1 ? 'um' : n} ${L.say}. ${L.teach}`); x.ck = k; return x; });
+  return { sk: 1, coach: 1, id: 'coach-' + (keys.length > 1 ? name : keys[0]), name: name || ('Treinador: ' + coachL(keys[0]).n), desc: 'Aula com o treinador de técnica.', mode: 'count', st };
+}
+function renderCoach() {
+  const el = $('coOne'); if (!el) return; const n = () => +$('coN').value || 5;
+  el.innerHTML = COACH.filter(L => !L.base).map(L => `<button data-co="${L.k}">${esc(L.n)}</button>`).join('');
+  for (const b of el.children) b.onclick = () => progStart(coachProg([b.dataset.co], n(), null));
+  $('coAll').onclick = () => progStart(coachProg(['jumper', 'jumperE', 'pullup', 'stepback', 'sidestep', 'cross', 'jab', 'fade', 'floater', 'll'], n(), 'Treinador: aula completa'));
+  $('coBase').onclick = () => progStart(coachProg(['jumper', 'jumperE', 'll', 'pullup'], n(), 'Treinador: fundamentos do jumper'));
+  let last = null; try { last = JSON.parse(store('arremessos-coach-last') || 'null'); } catch (e) {}
+  if (!last || !last.log || !last.log.length) { $('coLast').innerHTML = ''; return; }
+  const by = {}; for (const x of last.log) { const o = by[x.k] = by[x.k] || { a: 0, c: 0, ok: 0, okn: 0, fix: {} }; o.a++; if (x.made) o.c++; if (x.mvOk != null) { o.okn++; if (x.mvOk) o.ok++; } if (x.fix) o.fix[x.fix] = (o.fix[x.fix] || 0) + 1; }
+  const tipTxt = { h: 'mão certa', e: 'braço esticado', k: 'dobrar joelhos', j: 'subir mais', fd: 'cair no lugar', tp: 'soltar mais rápido', pz: 'soltar subindo' };
+  $('coLast').innerHTML = `<h3>Última aula (${esc(new Date(last.date).toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' }))})</h3>` + Object.entries(by).map(([k, o]) => { const L = coachL(k), f = Object.entries(o.fix).sort((a, c) => c[1] - a[1])[0];
+    return `<div style="margin:4px 0">${esc(L ? L.n + (L.sd === 0 ? ' (esq.)' : '') : k)}: <b>${o.c}/${o.a}</b>${o.okn ? ` · movimento certo ${o.ok}/${o.okn}` : ''}${f ? ` · <span style="color:#ffb35c">treinar: ${tipTxt[f[0]]}</span>` : ''}</div>`; }).join('');
+}
+try { renderCoach(); } catch (e) { console.error(e); }
 function progShot(sh) {
   if (!PROG || !PROG.started || PROG.done) return;
   const P = PROG, st = P.p.st[P.i], R = P.res[P.i], w = progWhere(sh);
   let ok = true;
   if ($('pgPos').checked && w && P.p.mode !== 'time') { const dOk = st.dm != null ? Math.abs(w.d - st.dm) <= 0.8 : !st.d || (st.d === 'll' ? isFT(sh) : (w.d >= DIST[st.d][0] - 0.4 && w.d <= DIST[st.d][1] + 0.4)), sOk = st.sd == null || w.side === st.sd; ok = dOk && sOk; }
   if (!ok) { R.out++; P.out++; pgSay(`Fora do lugar: você estava ${w.side != null ? SIDE_AT[w.side] : ''}, a ${w.d.toFixed(1).replace('.', ',')} metros.${st.sd != null && w.side !== st.sd ? ' Vá ' + SIDE_TO[st.sd] + '.' : ''}${st.dm != null ? ` O ponto é a ${st.dm.toFixed(1).replace('.', ',')} metros${st.sd != null ? ' ' + SIDE_AT[st.sd] : ''}.` : ''}${st.d && (w.d < DIST[st.d][0] || w.d > DIST[st.d][1]) ? (w.d < DIST[st.d][0] ? ' Mais longe da cesta.' : ' Mais perto da cesta.') : ''}`, false); progHud(); return; }
+  if (P.p.coach) { coachShot(sh); return; }
   if (st.need && $('pgPos').checked && sh.mv && (sh.mv.fl || []).some(f => f === 'pull' || f === 'sem') && !sh.mv.fl.includes(st.need)) { R.out++; P.out++; pgSay(st.need === 'pull' ? 'Não contou: faltou o drible antes.' : 'Não contou: este é sem drible.', false); progHud(); return; }
   let ivN = null; if (st.iv && sh.mv) { const m = IV.find(x => x.k === st.iv); // jogada do Iverson: só conta se o app reconhecer a jogada
     if (m && (sh.mv.pose || m.bo)) { let ok = false; try { ok = m.m(sh); } catch (e) {}
