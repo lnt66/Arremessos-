@@ -504,6 +504,11 @@ tr.cur td{background:#2b2012}
         <div id="hjBox"></div>
       </div>
       <div class="card" data-tab="stats">
+        <h2>🎙 Aulas do treinador</h2>
+        <label class="row"><input type="checkbox" id="coInc"> Somar as aulas do treinador nas estatísticas gerais</label>
+        <div id="coStats"></div>
+      </div>
+      <div class="card" data-tab="stats">
         <h2>🩹 Lesões e dores</h2>
         <div id="lsStats"></div>
       </div>
@@ -1625,7 +1630,7 @@ function extra(S) {
    <div><small>Esquerda</small><b>${side(0)}</b></div><div><small>Centro</small><b>${side(1)}</b></div><div><small>Direita</small><b>${side(2)}</b></div><div><small>Distância média</small><b>${dm(S)}</b></div>${handBoxes(S)}` : '';
 }
 function court() {
-  const list = viewSess ? viewSess.shots.map(unpack) : mapMode === 'all' ? hist.flatMap(h => (h.shots || []).map(unpack)) : A.shots;
+  const list = viewSess ? viewSess.shots.map(unpack) : mapMode === 'all' ? histS().flatMap(h => (h.shots || []).map(unpack)) : A.shots;
   for (const b of $('mapMode').children) b.classList.toggle('on', !viewSess && b.dataset.m === mapMode);
   for (const b of $('mapView').children) b.classList.toggle('on', b.dataset.v === mapView);
   $('viewing').classList.toggle('show', !!viewSess);
@@ -2024,7 +2029,7 @@ function recDate(m, file) { // dia e hora em que o vídeo foi gravado (não quan
 }
 function snapshotCur() {
   const PV = cur.prev || [], pe = PV.length ? Math.max(...PV.map(x => +x[4] || 0)) + 1.2 : -1, S = A.shots.filter(s => s.t > pe); // na emenda, o mesmo arremesso não conta duas vezes
-  return { id: cur.id, date: cur.date, src: cur.src, dur: Math.round(cur.dur || (cur.src === 'Ao vivo' && cur.t0 ? (Date.now() - cur.t0) / 1000 : 0)), a: S.length + PV.length, c: S.filter(s => s.made).length + PV.filter(x => x[0]).length, fix: S.filter(s => s.fixed).length, cam: +$('cam').value || 7,
+  return { id: cur.id, date: cur.date, src: cur.coach ? '🎙 ' + (cur.aula || 'Aula do treinador') : cur.src, coach: cur.coach ? 1 : undefined, cl: cur.cl ? cur.cl.slice(-400) : undefined, dur: Math.round(cur.dur || (cur.src === 'Ao vivo' && cur.t0 ? (Date.now() - cur.t0) / 1000 : 0)), a: S.length + PV.length, c: S.filter(s => s.made).length + PV.filter(x => x[0]).length, fix: S.filter(s => s.fixed).length, cam: +$('cam').value || 7,
     fname: cur.fname, fsize: cur.fsize, part: cur.part ? 1 : 0, vt: cur.part ? +(anaVt || 0).toFixed(1) : undefined,
     shots: PV.concat(S.map(s => [s.made ? 1 : 0, s.geo ? +s.geo.dist.toFixed(2) : null, s.geo ? +s.geo.dx.toFixed(2) : null, s.geo ? +s.geo.dz.toFixed(2) : null, +(+s.t || 0).toFixed(1), s.fixed ? 1 : 0, s.manual ? 1 : 0, s.f ? [s.f.cross, s.f.xin, s.f.emerge, s.f.slow, s.f.net, s.f.size, s.f.rebound, s.f.dwell, s.f.vx || 0].map(v => +(+v || 0).toFixed(3)) : null, s.p == null ? null : +s.p.toFixed(3), s.rev ? 1 : 0, s.doubt ? 1 : 0, s.body || null, s.geo && s.geo.cx != null ? (s.geo.u ? [+s.geo.cx.toFixed(2), +s.geo.cy.toFixed(2), 1] : [+s.geo.cx.toFixed(2), +s.geo.cy.toFixed(2)]) : null, s.arc || null, s.mv ? [s.mv.ty || '', (s.mv.fl || []).join(','), s.mv.nd == null ? -1 : s.mv.nd, s.mv.po == null ? -1 : s.mv.po, s.mv.u ? 1 : 0, s.mv.pose || 0, s.mv.mk || null, s.mv.uf ? 1 : 0, s.mv.xt != null ? s.mv.xt : null, s.mv.fv || null, s.mv.cf || null] : null])) };
 }
@@ -2083,13 +2088,13 @@ function sessDetail(h) {
 const dayKey = d => { const t = new Date(d); return t.getFullYear() + '-' + (t.getMonth() + 1) + '-' + t.getDate(); };
 let DAYS = {};
 function histDays(H) { const m = new Map();
-  for (const h of H.slice().sort((a, b) => a.date < b.date ? -1 : 1)) { const k = dayKey(h.date), g = m.get(k);
+  for (const h of H.slice().sort((a, b) => a.date < b.date ? -1 : 1)) { const k = dayKey(h.date) + (h.coach ? '-aula' : ''), g = m.get(k);
     if (!g) m.set(k, { ...h, id: h.id, ids: [h.id], vids: 1, shots: (h.shots || []).slice() });
-    else { g.a = (+g.a || 0) + (+h.a || 0); g.c = (+g.c || 0) + (+h.c || 0); g.dur = (g.dur || 0) + (h.dur || 0); g.fix = (+g.fix || 0) + (+h.fix || 0); g.shots = g.shots.concat(h.shots || []); g.ids.push(h.id); g.vids++; if (h.part) { g.part = 1; g.vt = h.vt; } g.id = 'dia-' + k; g.src = g.vids + ' vídeos'; } }
+    else { g.a = (+g.a || 0) + (+h.a || 0); g.c = (+g.c || 0) + (+h.c || 0); g.dur = (g.dur || 0) + (h.dur || 0); g.fix = (+g.fix || 0) + (+h.fix || 0); g.shots = g.shots.concat(h.shots || []); g.ids.push(h.id); g.vids++; if (h.part) { g.part = 1; g.vt = h.vt; } g.id = 'dia-' + k; g.src = h.coach ? g.vids + ' aulas do treinador' : g.vids + ' vídeos'; } }
   const L = [...m.values()]; for (const d of L) DAYS[d.id] = d; return L; }
 const findSess = id => hist.find(h => h.id === id) || DAYS[id] || null;
 function renderFT() {
-  const D = histDays(hist), L = D.flatMap(h => (h.shots || []).map(x => ({ ...unpack(x), date: h.date }))).filter(x => { try { return isFTshot(x); } catch (e) { return false; } });
+  const D = histDays(histS()), L = D.flatMap(h => (h.shots || []).map(x => ({ ...unpack(x), date: h.date }))).filter(x => { try { return isFTshot(x); } catch (e) { return false; } });
   const pc = (c, a) => a ? Math.round(100 * c / a) + '%' : '–', el = $('ftSt');
   if (!L.length) { el.innerHTML = '<p class="note">Nenhum lance livre ainda. Só conta com os <b>dois pés em cima da linha branca</b> (4,2 m) e <b>parado</b> na hora do arremesso, sem salto nem passada. Precisa da leitura do corpo ligada.</p>'; return; }
   const c = L.filter(x => x.made).length; let run = 0, best = 0; for (const x of L) { run = x.made ? run + 1 : 0; best = Math.max(best, run); }
@@ -2107,8 +2112,8 @@ let rhT = null, rhLast = 0;
 function renderHist() { clearTimeout(rhT); const busy = running && (fast || live), wait = busy ? Math.max(0, 20000 - (performance.now() - rhLast)) : 200; rhT = setTimeout(renderHistNow, wait); }
 function renderHistNow() {
   clearTimeout(rhT); rhLast = performance.now(); const tab = document.body.dataset.t;
-  const all = histDays(hist).sort((a, b) => a.date < b.date ? 1 : -1);
-  const H = per ? all.filter(h => Date.now() - new Date(h.date) < per * 864e5) : all;
+  const allL = histDays(hist).sort((a, b) => a.date < b.date ? 1 : -1), all = histDays(histS()).sort((a, b) => a.date < b.date ? 1 : -1);
+  const HL = per ? allL.filter(h => Date.now() - new Date(h.date) < per * 864e5) : allL, H = per ? all.filter(h => Date.now() - new Date(h.date) < per * 864e5) : all;
   for (const b of $('per').children) b.classList.toggle('on', +b.dataset.p === per);
   const ta = H.reduce((n, h) => n + (h.a || 0), 0), tc = H.reduce((n, h) => n + (h.c || 0), 0);
   $('hT').textContent = H.length; $('hA').textContent = ta; $('hC').textContent = tc; $('hP').textContent = pc(tc, ta);
@@ -2120,19 +2125,45 @@ function renderHistNow() {
   $('evo').innerHTML = last.length ? '<div class="evo">' + last.map(h => { const p = h.a ? Math.round(100 * h.c / h.a) : 0; return `<div title="${+h.c || 0}/${+h.a || 0}"><span>${p}%</span><i style="height:${p}%"></i></div>`; }).join('') + '</div><div class="evol">' + last.map(h => `<span>${esc(new Date(h.date).toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' }))}</span>`).join('') + '</div>'
     : '<p class="note">Aparece depois do primeiro treino.</p>';
   $('zones').innerHTML = zonesHTML(shots);
-  $('sessList').innerHTML = H.length ? H.map(h => { const p = pc(h.c, h.a), id = esc(h.id), open = openDet === h.id;
-    return `<div class="sess"><div class="d">${esc(fmtD(h.date))}${cur && (h.ids || [h.id]).includes(cur.id) ? ' · atual' : ''}<small>${esc(h.src || '')} · ${+h.c || 0} de ${+h.a || 0}${h.fix ? ' · ' + (+h.fix) + ' corrigido' + (h.fix > 1 ? 's' : '') : ''}${(() => { const LL = lsLoadAll().filter(x => x.d === ymd(h.date)); return LL.length ? ' · <b style="color:#ff8a98">🩹 ' + LL.map(x => esc(lsNome(x)) + ' ' + x.i + '/10').join(', ') + '</b>' : ''; })()}${h.part && h.vt ? ' · <b style="color:#ffc531">parou em ' + fmtT(h.vt) + ' (mande o vídeo de novo para continuar)</b>' : ''}</small></div><div class="p">${p}</div><button data-o="${id}">${open ? 'Fechar' : 'Detalhes'}</button><button data-ls="${ymd(h.date)}">🩹 Lesão</button><button data-v="${id}">Mapa</button><button data-x="${id}">${delArm === h.id ? 'Confirmar apagar' : h.vids > 1 ? 'Apagar os ' + h.vids + ' vídeos' : 'Apagar treino'}</button>${open ? `<label class="row" style="flex:1 1 100%">Dia do treino <input type="date" data-dt="${esc(h.id)}" value="${ymd(h.date)}" style="font:16px Barlow,sans-serif;background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:8px;min-height:40px;padding:0 8px"></label>` : ''}${open && h.vids > 1 ? `<div class="vids" style="flex:1 1 100%"><h3 style="margin:8px 0 4px">Vídeos deste treino</h3>${h.ids.map(k => { const v = hist.find(x => x.id === k); if (!v) return ''; return `<div class="lr lr2"><span>${esc(new Date(v.date).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }))} · ${esc(v.src || 'vídeo')} · ${+v.c || 0} de ${+v.a || 0} <input type="date" data-dt="${esc(k)}" value="${ymd(v.date)}" title="mudar o dia só deste vídeo" style="font:14px Barlow,sans-serif;background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:8px;min-height:34px;padding:0 6px"></span><button data-x="${esc(k)}" class="danger" style="min-height:36px">${delArm === k ? 'Confirmar apagar' : 'Apagar este vídeo'}</button></div>`; }).join('')}</div>` : ''}${open ? sessDetail(h) : ''}</div>`; }).join('')
+  $('sessList').innerHTML = HL.length ? HL.map(h => { const p = pc(h.c, h.a), id = esc(h.id), open = openDet === h.id;
+    return `<div class="sess"><div class="d">${h.coach ? '🎙 ' : ''}${esc(fmtD(h.date))}${h.coach ? ' · aula do treinador' + (coachInc() ? '' : ' (fora das estatísticas)') : ''}${cur && (h.ids || [h.id]).includes(cur.id) ? ' · atual' : ''}<small>${esc(h.src || '')} · ${+h.c || 0} de ${+h.a || 0}${h.fix ? ' · ' + (+h.fix) + ' corrigido' + (h.fix > 1 ? 's' : '') : ''}${(() => { const LL = lsLoadAll().filter(x => x.d === ymd(h.date)); return LL.length ? ' · <b style="color:#ff8a98">🩹 ' + LL.map(x => esc(lsNome(x)) + ' ' + x.i + '/10').join(', ') + '</b>' : ''; })()}${h.part && h.vt ? ' · <b style="color:#ffc531">parou em ' + fmtT(h.vt) + ' (mande o vídeo de novo para continuar)</b>' : ''}</small></div><div class="p">${p}</div><button data-o="${id}">${open ? 'Fechar' : 'Detalhes'}</button><button data-ls="${ymd(h.date)}">🩹 Lesão</button><button data-v="${id}">Mapa</button><button data-x="${id}">${delArm === h.id ? 'Confirmar apagar' : h.vids > 1 ? 'Apagar os ' + h.vids + ' vídeos' : 'Apagar treino'}</button>${open ? `<label class="row" style="flex:1 1 100%">Dia do treino <input type="date" data-dt="${esc(h.id)}" value="${ymd(h.date)}" style="font:16px Barlow,sans-serif;background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:8px;min-height:40px;padding:0 8px"></label>` : ''}${open && h.vids > 1 ? `<div class="vids" style="flex:1 1 100%"><h3 style="margin:8px 0 4px">Vídeos deste treino</h3>${h.ids.map(k => { const v = hist.find(x => x.id === k); if (!v) return ''; return `<div class="lr lr2"><span>${esc(new Date(v.date).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }))} · ${esc(v.src || 'vídeo')} · ${+v.c || 0} de ${+v.a || 0} <input type="date" data-dt="${esc(k)}" value="${ymd(v.date)}" title="mudar o dia só deste vídeo" style="font:14px Barlow,sans-serif;background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:8px;min-height:34px;padding:0 6px"></span><button data-x="${esc(k)}" class="danger" style="min-height:36px">${delArm === k ? 'Confirmar apagar' : 'Apagar este vídeo'}</button></div>`; }).join('')}</div>` : ''}${open ? sessDetail(h) : ''}</div>`; }).join('')
     : '<p class="note">Nenhum treino ' + (per ? 'neste período.' : 'salvo ainda.') + '</p>';
+  T0('stats', renderCoachStats); T0('trein', renderCoachStats);
   const T = (t, f) => { if (tab === t) try { f(); } catch (e) { console.error(e); } }; T('iverson', () => { usePly('iv'); renderIverson(); }); T('jordan', () => { usePly('mj'); renderIverson(); }); T('cassell', () => { usePly('sc'); renderIverson(); });
-  T('stats', () => renderEvo(H)); T('stats', renderFT); T('stats', renderLsStats); T('lesoes', renderHoje); T('stats', () => renderRecs(histDays(hist))); T('stats', renderMvStats); T('tec', renderMvStats); T('stats', renderSeason); T('stats', renderGoals); T('comp', renderNBA); bkCheck(); T('tec', renderTec); try { if (document.body.dataset.t === 'conq') renderConq(); if (document.body.dataset.t === 'perfil') renderPerfil(); } catch (e) { console.error(e); }
+  T('stats', () => renderEvo(H)); T('stats', renderFT); T('stats', renderLsStats); T('lesoes', renderHoje); T('stats', () => renderRecs(histDays(histS()))); T('stats', renderMvStats); T('tec', renderMvStats); T('stats', renderSeason); T('stats', renderGoals); T('comp', renderNBA); bkCheck(); T('tec', renderTec); try { if (document.body.dataset.t === 'conq') renderConq(); if (document.body.dataset.t === 'perfil') renderPerfil(); } catch (e) { console.error(e); }
   T('quadra', renderLearn);
+}
+// ---------- aulas do treinador: estatística separada, e a opção de somar (ou não) nas gerais
+function coachInc() { return store('arremessos-coach-inc') !== '0'; }
+function histS() { return coachInc() ? hist : hist.filter(h => !h.coach); }
+function T0(t, f) { if (document.body.dataset.t === t) try { f(); } catch (e) { console.error(e); } }
+function renderCoachStats() {
+  const cb = $('coInc'); if (cb) { cb.checked = coachInc(); cb.onchange = () => { store('arremessos-coach-inc', cb.checked ? '1' : '0'); renderHist(); try { render(); } catch (e) {} }; }
+  const el = $('coStats'); if (!el) return; const S = hist.filter(h => h.coach).sort((a, b) => a.date < b.date ? -1 : 1);
+  if (!S.length) { el.innerHTML = '<p class="note">Nenhuma aula ainda. Comece pelo card "🎙 Treinador de técnica" na aba Treinos.</p>'; return; }
+  const a = S.reduce((t, h) => t + (+h.a || 0), 0), c = S.reduce((t, h) => t + (+h.c || 0), 0), Lg = S.flatMap(h => (h.cl || []).map(x => ({ ...x, date: h.date })));
+  const by = {}; for (const x of Lg) { const o = by[x.k] = by[x.k] || { n: 0, c: 0, ok: 0, okn: 0, fix: {}, e: [], kn: [], j: [], tp: [], ses: {} }; o.n++; if (x.made) o.c++; if (x.mvOk != null) { o.okn++; if (x.mvOk) o.ok++; } if (x.fix) o.fix[x.fix] = (o.fix[x.fix] || 0) + 1;
+    for (const f of ['e', 'kn', 'j', 'tp']) if (x[f] != null) o[f].push(x[f]); const dk = x.date.slice(0, 10), q = o.ses[dk] = o.ses[dk] || [0, 0]; if (x.mvOk != null) { q[1]++; if (x.mvOk) q[0]++; } }
+  const av = v => v.length ? v.reduce((t, y) => t + y, 0) / v.length : null, pct = (x, y) => y ? Math.round(100 * x / y) + '%' : '–';
+  const tipTxt = { h: 'mão certa', e: 'braço esticado', k: 'dobrar joelhos', j: 'subir mais', fd: 'cair no lugar', tp: 'soltar mais rápido', pz: 'soltar subindo' };
+  const fixAll = {}; for (const x of Lg) if (x.fix) fixAll[x.fix] = (fixAll[x.fix] || 0) + 1; const topFix = Object.entries(fixAll).sort((p, q) => q[1] - p[1]).slice(0, 3);
+  const rows = Object.entries(by).sort((p, q) => q[1].n - p[1].n).map(([k, o]) => { const L = coachL(k), f = Object.entries(o.fix).sort((p, q) => q[1] - p[1])[0], ev = Object.values(o.ses).slice(-6).filter(q => q[1]).map(q => Math.round(100 * q[0] / q[1]));
+    return `<tr><td>${esc(L ? L.n + (L.sd === 0 && L.base ? ' (esq.)' : '') : k)}</td><td>${o.n}</td><td><b>${pct(o.c, o.n)}</b></td><td>${o.okn ? pct(o.ok, o.okn) : '–'}${ev.length >= 2 ? `<br><small>${ev.join(' → ')}</small>` : ''}</td><td>${av(o.e) != null ? Math.round(av(o.e)) + '°' : '–'}</td><td>${av(o.kn) != null ? Math.round(av(o.kn)) + '°' : '–'}</td><td>${av(o.j) != null ? Math.round(av(o.j)) + ' cm' : '–'}</td><td>${f ? tipTxt[f[0]] : '✓'}</td></tr>`; }).join('');
+  el.innerHTML = `<div style="display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin:6px 0">
+      <div style="background:#141a22;border-radius:10px;padding:8px;text-align:center"><b style="font-size:22px">${S.length}</b><br><small>aulas</small></div>
+      <div style="background:#141a22;border-radius:10px;padding:8px;text-align:center"><b style="font-size:22px">${a}</b><br><small>arremessos</small></div>
+      <div style="background:#141a22;border-radius:10px;padding:8px;text-align:center"><b style="font-size:22px">${pct(c, a)}</b><br><small>de cestas</small></div></div>
+    ${topFix.length ? `<p class="note">O que o treinador mais pediu: ${topFix.map(([k, v]) => `<b>${tipTxt[k]}</b> (${v}×)`).join(', ')}.</p>` : ''}
+    <div class="scroll"><table class="wk rt"><thead><tr><th>Movimento</th><th>Arr.</th><th>Cesta</th><th>Movimento certo<br><small>últimas aulas</small></th><th>Cotovelo</th><th>Joelho</th><th>Salto</th><th>Treinar</th></tr></thead><tbody>${rows}</tbody></table></div>
+    <h3>Últimas aulas</h3>${S.slice(-8).reverse().map(h => { const l = h.cl || [], ok = l.filter(x => x.mvOk).length, okn = l.filter(x => x.mvOk != null).length; return `<div style="font-size:14px;margin:3px 0">${esc(new Date(h.date).toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' }))} · ${esc(String(h.src || '').replace('🎙 ', ''))} · ${+h.c || 0}/${+h.a || 0} cestas${okn ? ` · movimento certo ${ok}/${okn}` : ''}</div>`; }).join('')}
+    <p class="note">${coachInc() ? 'As aulas estão somadas nas estatísticas gerais.' : 'As aulas estão fora das estatísticas gerais (continuam aqui e no Histórico).'} O controle de lesões sempre conta todos os arremessos, porque é carga para o corpo.</p>`;
 }
 // ---------- metas da semana ----------
 function weekStart(d) { const t = new Date(d); t.setHours(0, 0, 0, 0); t.setDate(t.getDate() - ((t.getDay() + 6) % 7)); return t; }
 function renderGoals() {
   let G = { a: 300, p: 40 }; try { G = Object.assign(G, JSON.parse(store('arremessos-metas') || '{}')); } catch (e) {}
   if (document.activeElement !== $('gA')) $('gA').value = G.a; if (document.activeElement !== $('gP')) $('gP').value = G.p;
-  const w0 = weekStart(new Date()).getTime(), W = hist.filter(h => new Date(h.date).getTime() >= w0), a = W.reduce((t, h) => t + (h.a || 0), 0), c = W.reduce((t, h) => t + (h.c || 0), 0), p = a ? 100 * c / a : 0;
+  const w0 = weekStart(new Date()).getTime(), W = histS().filter(h => new Date(h.date).getTime() >= w0), a = W.reduce((t, h) => t + (h.a || 0), 0), c = W.reduce((t, h) => t + (h.c || 0), 0), p = a ? 100 * c / a : 0;
   const left = 7 - ((new Date().getDay() + 6) % 7);
   $('goals').innerHTML = `<div class="lr lr2"><span>Arremessos: <b>${a}</b> de ${G.a}</span><b class="${a >= G.a ? 'ok' : 'wait'}">${a >= G.a ? 'meta batida ✓' : 'faltam ' + (G.a - a)}</b></div><div class="gbar"><i style="width:${Math.min(100, 100 * a / G.a)}%"></i></div>
     <div class="lr lr2"><span>Aproveitamento: <b>${a ? Math.round(p) + '%' : '–'}</b> (meta ${G.p}%)</span><b class="${a && p >= G.p ? 'ok' : 'wait'}">${a && p >= G.p ? 'meta batida ✓' : a ? 'faltam ' + Math.ceil(G.p - p) + ' pontos' : 'sem treino ainda'}</b></div><div class="gbar"><i style="width:${Math.min(100, 100 * p / G.p)}%;background:var(--cyan)"></i></div>
@@ -2406,8 +2437,8 @@ function renderNBA() {
   const sides = [0, 0, 0]; for (const x of M.G) { const c = toCourt(x.geo); sides[sideIdx(c)]++; } const sb = sides.indexOf(Math.max(...sides)); if (sides[sb] / M.N > 0.45) tags.push(['Prefere a esquerda', 'Prefere de frente', 'Prefere a direita'][sb]);
   let pm = 0, nm = 0, pmm = 0, nmm = 0; for (let i = 1; i < L.length; i++) { if (L[i - 1].made) { pm++; pmm += L[i].made; } else { nm++; nmm += L[i].made; } }
   const hot = pm >= 15 && nm >= 15 ? pmm / pm - nmm / nm : 0; if (hot > 0.08) tags.push('Embala na sequência'); else if (pm >= 15 && nm >= 15 && hot < -0.08) tags.push('Se recupera bem do erro');
-  const SS = histDays(hist).filter(h => (h.a || 0) >= 15).slice(-10).map(h => h.c / h.a), sd = SS.length >= 4 ? Math.sqrt(SS.reduce((t, v) => t + (v - SS.reduce((a, b) => a + b, 0) / SS.length) ** 2, 0) / SS.length) : null; if (sd != null) tags.push(sd < 0.07 ? 'Constante' : sd > 0.14 ? 'Oscila muito entre treinos' : 'Regular');
-  const rit = histDays(hist).filter(h => h.dur > 120 && h.a).slice(-10).map(h => h.a / (h.dur / 60)), rm = rit.length ? rit.reduce((a, b) => a + b, 0) / rit.length : null; if (rm) tags.push(rm > 5 ? 'Ritmo intenso' : rm < 2.5 ? 'Ritmo calmo' : 'Ritmo moderado');
+  const SS = histDays(histS()).filter(h => (h.a || 0) >= 15).slice(-10).map(h => h.c / h.a), sd = SS.length >= 4 ? Math.sqrt(SS.reduce((t, v) => t + (v - SS.reduce((a, b) => a + b, 0) / SS.length) ** 2, 0) / SS.length) : null; if (sd != null) tags.push(sd < 0.07 ? 'Constante' : sd > 0.14 ? 'Oscila muito entre treinos' : 'Regular');
+  const rit = histDays(histS()).filter(h => h.dur > 120 && h.a).slice(-10).map(h => h.a / (h.dur / 60)), rm = rit.length ? rit.reduce((a, b) => a + b, 0) / rit.length : null; if (rm) tags.push(rm > 5 ? 'Ritmo intenso' : rm < 2.5 ? 'Ritmo calmo' : 'Ritmo moderado');
   const MM = myMech(); if (MM) { tags.push(MM.tp < 0.55 ? 'Soltura rápida' : MM.tp > 0.8 ? 'Soltura lenta' : 'Soltura média'); tags.push(MM.mo < 0.5 ? 'Arremesso em 1 tempo' : 'Arremesso em 2 tempos'); if (MM.jr > 0.1) tags.push('Salta bastante'); }
   lines.push(`Você arremessa em média de <b>${ftm(M.dist)}</b>. Seu lugar preferido: <b>${ZNAME[big].toLowerCase()}</b> (${pctS(M.z[big])} dos arremessos).`);
   if (best != null && worst != null && best !== worst) lines.push(`Ponto forte: <b>${ZNAME[best].toLowerCase()}</b> (${pctS(M.raw[best])}). Onde mais precisa treinar: <b>${ZNAME[worst].toLowerCase()}</b> (${pctS(M.raw[worst])}).`);
@@ -2451,7 +2482,7 @@ const NBA = [ // tempo de soltura (s), pausa no alto (0 = 1 tempo, 1 = 2 tempos)
   { n: 'Devin Booker', tp: 0.50, mo: 0.40, rr: 1.30, jr: 0.11, fd: 0.05, d: 'equilibrado, meio-termo entre um e dois tempos' }
 ];
 function myMech() {
-  const all = hist.flatMap(h => (h.shots || []).map(unpack)).filter(x => x.body && x.body.tp != null && x.body.rr != null);
+  const all = histS().flatMap(h => (h.shots || []).map(unpack)).filter(x => x.body && x.body.tp != null && x.body.rr != null);
   const made = all.filter(x => x.made), L = made.length >= 8 ? made : all; if (L.length < 5) return null;
   const md = f => medN(L.map(f));
   return { n: L.length, fromMade: L === made, tp: md(x => x.body.tp), mo: Math.min(1, md(x => x.body.pz || 0) / 0.2), rr: md(x => x.body.rr), jr: md(x => x.body.jr), fd: md(x => x.body.fd || 0), e: md(x => x.body.e), k: md(x => x.body.k) };
@@ -2495,7 +2526,7 @@ function seasonSum(H) {
 }
 function renderSeason() {
   const el = $('season'), byM = {}, mk = d => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0'), nm = k => MESES[+k.slice(5) - 1] + ' de ' + k.slice(0, 4);
-  for (const h of histDays(hist)) { const d = new Date(h.date); if (!isNaN(d)) (byM[mk(d)] = byM[mk(d)] || []).push(h); }
+  for (const h of histDays(histS())) { const d = new Date(h.date); if (!isNaN(d)) (byM[mk(d)] = byM[mk(d)] || []).push(h); }
   if (!hist.length) { el.innerHTML = '<p class="note">Aparece depois do primeiro treino.</p>'; return; }
   const now = new Date(), ck = mk(now), pk = mk(new Date(now.getFullYear(), now.getMonth() - 1, 1));
   const C = seasonSum(byM[ck] || []), P = byM[pk] ? seasonSum(byM[pk]) : null;
@@ -2517,7 +2548,7 @@ function renderSeason() {
     ${past.length ? `<h3>Temporadas anteriores</h3><div class="list"><table><thead><tr><th>Mês</th><th class="n">Treinos</th><th class="n">Arr.</th><th class="n">Acerto</th></tr></thead><tbody>${past.map(k => { const S2 = seasonSum(byM[k]); return `<tr><td>${nm(k)}</td><td class="n">${S2.dias}</td><td class="n">${S2.a}</td><td class="n">${S2.p == null ? '–' : Math.round(100 * S2.p) + '%'}</td></tr>`; }).join('')}</tbody></table></div>` : ''}`;
 }
 function renderMvStats() {
-  const el = $('mvSt'), L = hist.flatMap(h => (h.shots || []).map(x => ({ ...unpack(x), date: h.date }))).filter(x => x.mv);
+  const el = $('mvSt'), L = histS().flatMap(h => (h.shots || []).map(x => ({ ...unpack(x), date: h.date }))).filter(x => x.mv);
   if (L.length < 5) { el.innerHTML = '<p class="note">Aparece depois de um vídeo analisado. O tipo de cada arremesso (step back, fadeaway, jumper…) precisa do reconhecimento do corpo ligado; dribles, fintas e bandejas vêm da bola.</p>'; return; }
   const pc = G => G.length ? Math.round(100 * G.filter(x => x.made).length / G.length) + '%' : '–';
   const dm = G => { const d = G.filter(x => x.geo); return d.length ? (d.reduce((t, x) => t + x.geo.dist, 0) / d.length).toFixed(1).replace('.', ',') + ' m' : '–'; };
@@ -2527,7 +2558,7 @@ function renderMvStats() {
   const F = Object.entries(MVF).map(([k, v]) => [v[0].toUpperCase() + v.slice(1), L.filter(x => (x.mv.fl || []).includes(k))]).filter(r => r[1].length).sort((a, b) => b[1].length - a[1].length);
   const avg = (G, f) => G.length ? G.reduce((t, x) => t + f(x), 0) / G.length : null;
   const dr = avg(L.filter(x => x.mv.nd != null), x => x.mv.nd), po = avg(L.filter(x => x.mv.po != null), x => x.mv.po), jm = avg(L.filter(x => x.body && x.body.j != null), x => x.body.j), tp = avg(L.filter(x => x.body && x.body.tp != null), x => x.body.tp);
-  const gaps = []; for (const h of hist) { const S = (h.shots || []).map(unpack).sort((a, b) => a.t - b.t); for (let i = 1; i < S.length; i++) { const g = S[i].t - S[i - 1].t; if (g > 1 && g < 40) gaps.push(g); } }
+  const gaps = []; for (const h of histS()) { const S = (h.shots || []).map(unpack).sort((a, b) => a.t - b.t); for (let i = 1; i < S.length; i++) { const g = S[i].t - S[i - 1].t; if (g > 1 && g < 40) gaps.push(g); } }
   const gp = gaps.length ? gaps.sort((a, b) => a - b)[gaps.length >> 1] : null, f2 = v => v.toFixed(1).replace('.', ',');
   el.innerHTML = `${T.length ? `<h3>Por tipo de arremesso</h3><div class="list"><table>${th}<tbody>${T.map(r => row(r[0], r[1])).join('')}</tbody></table></div>` : '<p class="note">Tipo de arremesso (step back, fadeaway, jumper…): ligue o reconhecimento do corpo em Ajustes e envie um vídeo.</p>'}
   ${F.length ? `<h3>Movimentos antes do arremesso</h3><div class="list"><table>${th}<tbody>${F.map(r => row(r[0], r[1])).join('')}</tbody></table></div>` : ''}
@@ -2748,7 +2779,7 @@ function renderLearn() {
     row('Soltura da bola', '~' + nf(Math.max(1.5, RIMH() - Q.rel * m)) + ' m do chão', true) +
     row('Velocidade de chegada no aro', '~' + nf(Q.vy * m) + ' m/s', true)) : row('Seu arremesso', 'aprende no primeiro vídeo', false);
   // seu corpo e sua movimentação, de todos os treinos
-  const all = hist.flatMap(h => (h.shots || []).map(unpack)), B = all.filter(x => x.body);
+  const all = histS().flatMap(h => (h.shots || []).map(unpack)), B = all.filter(x => x.body);
   const av = f => { const g = B.map(f).filter(v => v != null); return g.length ? g.reduce((t, v) => t + v, 0) / g.length : null; };
   let extraRows = '';
   if (B.length) {
@@ -4307,11 +4338,11 @@ function liveTalk(sh, S) {
   let run = 0, mseq = 0; for (const x of upto) { run = x.made ? run + 1 : 0; if (run > mseq) mseq = run; }
   const best = upto.filter(x => x.made && x.geo && x.geo.dist != null).reduce((m, x) => Math.max(m, x.geo.dist), -1), avgN = L => L.length ? L.reduce((t, v) => t + v, 0) / L.length : null;
   // recordes de todos os treinos (sem contar o de agora)
-  if (talkMem.recD == null) { let d = 0, sq = 0; for (const h of hist) { if (cur && h.id === cur.id) continue; let r = 0; for (const x of (h.shots || [])) { if (x[0] && x[1] != null && x[1] <= 11) d = Math.max(d, x[1]); r = x[0] ? r + 1 : 0; sq = Math.max(sq, r); } } talkMem.recD = d; talkMem.recS = sq; }
+  if (talkMem.recD == null) { let d = 0, sq = 0; for (const h of histS()) { if (cur && h.id === cur.id) continue; let r = 0; for (const x of (h.shots || [])) { if (x[0] && x[1] != null && x[1] <= 11) d = Math.max(d, x[1]); r = x[0] ? r + 1 : 0; sq = Math.max(sq, r); } } talkMem.recD = d; talkMem.recS = sq; }
   let recD = null, recS = null; const d0 = sh.geo && sh.geo.dist; if (sh.made && d0 != null && talkMem.recD > 0 && d0 > talkMem.recD + 0.2) { recD = d0; talkMem.recD = d0; } if (sh.made && talkMem.recS >= 3 && seq > talkMem.recS) { recS = seq; talkMem.recS = seq; }
   const zs = [['perto', 0, 2], ['média', 2, 4.5], ['longe', 4.5, 99]].map(([n, lo, hi]) => { const Z = G.filter(x => x.geo.dist >= lo && x.geo.dist < hi); return [n, Z.filter(x => x.made).length, Z.length]; });
   const J = upto.map(x => x.body && x.body.j).filter(v => v != null), TP = upto.map(x => x.body && x.body.tp).filter(v => v != null), min = (performance.now() - startT) / 60000;
-  const prevH = histDays(hist).filter(h => !(cur && (h.ids || [h.id]).includes(cur.id)) && (+h.a || 0) >= 10).sort((x, y) => x.date < y.date ? 1 : -1)[0];
+  const prevH = histDays(histS()).filter(h => !(cur && (h.ids || [h.id]).includes(cur.id)) && (+h.a || 0) >= 10).sort((x, y) => x.date < y.date ? 1 : -1)[0];
   // incentivo e dicas (no máximo a cada 40 s)
   let inc = null, dica = null; const now = performance.now();
   if (now - talkMem.lastInc > 40000) { if (sh.made && seq >= 3 && seq % 3 === 0) inc = INC_BOM[seq % INC_BOM.length]; else if (miss >= 4) inc = INC_RUIM[miss % INC_RUIM.length]; if (inc) talkMem.lastInc = now; }
@@ -4435,7 +4466,7 @@ $('msg').addEventListener('click', e => { if (e.target && e.target.id === 'rsRev
 const clamp99 = v => Math.max(1, Math.min(99, Math.round(v)));
 const rate = (v, v50, v90) => v == null || !isFinite(v) ? null : clamp99(50 + (v - v50) * 40 / (v90 - v50)); // 50 = bom para treino em casa, 90 = excelente
 function pfData(cut) { // tudo até a data de corte (para comparar com 30 dias atrás)
-  const H = hist.filter(h => new Date(h.date) <= cut).sort((a, b) => a.date < b.date ? -1 : 1);
+  const H = histS().filter(h => new Date(h.date) <= cut).sort((a, b) => a.date < b.date ? -1 : 1);
   const S = H.flatMap(h => (h.shots || []).map(x => ({ ...unpack(x), date: h.date, sid: h.id }))).slice(-400);
   return { H, S };
 }
@@ -4537,15 +4568,15 @@ function renderPerfil() {
   $('pfBody').innerHTML = Bs.length < 8 ? '<p class="note">Aparece com o reconhecimento do corpo funcionando (Ajustes → Testar o reconhecimento do corpo).</p>' : `<div class="figs" style="grid-template-columns:1fr"><div><b>Seu arremesso típico</b>${figSvg(tp && tp.body.lm, tp && tp.body.h, '#f26b1d')}</div></div><div class="scroll"><table class="wk rt"><tbody><tr><td>Mão direita</td><td><b>${nD}</b></td><td><small>${pctS(nD ? B.filter(x => x.body.h === 'D' && x.made).length / nD : null)} de acerto</small></td></tr><tr><td>Mão esquerda</td><td><b>${nE}</b></td><td><small>${pctS(nE ? B.filter(x => x.body.h === 'E' && x.made).length / nE : null)} de acerto</small></td></tr>${['j', 'r', 'e', 'k', 'tp'].map(k => { const m2 = TM.find(t => t.k === k); const v = medN(Bs.map(m2.g)); return v == null ? '' : `<tr><td>${m2.n}</td><td><b>${m2.f(v)}</b></td><td></td></tr>`; }).join('')}</tbody></table></div>`;
   // comparações
   const prevMonth = new Date(); prevMonth.setDate(1); prevMonth.setHours(0, 0, 0, 0); const pm0 = new Date(prevMonth); pm0.setMonth(pm0.getMonth() - 1);
-  const mStat = (a, b) => { const L2 = hist.filter(h => new Date(h.date) >= a && new Date(h.date) < b); const at = L2.reduce((t, h) => t + (h.a || 0), 0), ct = L2.reduce((t, h) => t + (h.c || 0), 0); return { n: L2.length, a: at, p: at ? Math.round(100 * ct / at) : null }; };
+  const mStat = (a, b) => { const L2 = histS().filter(h => new Date(h.date) >= a && new Date(h.date) < b); const at = L2.reduce((t, h) => t + (h.a || 0), 0), ct = L2.reduce((t, h) => t + (h.c || 0), 0); return { n: L2.length, a: at, p: at ? Math.round(100 * ct / at) : null }; };
   const cm = mStat(prevMonth, new Date(Date.now() + 864e5)), lm = mStat(pm0, prevMonth);
   $('pfCmp').innerHTML = `<h3>Este mês × mês passado</h3><div class="scroll"><table class="wk rt"><tbody><tr><td>Treinos</td><td><b>${cm.n}</b></td><td><small>antes ${lm.n}</small></td></tr><tr><td>Arremessos</td><td><b>${cm.a}</b></td><td><small>antes ${lm.a}</small></td></tr><tr><td>Aproveitamento</td><td><b>${cm.p ?? '–'}%</b></td><td><small>antes ${lm.p ?? '–'}%</small></td></tr></tbody></table></div>` +
     (PF_LAST ? `<h3>Estilo na NBA</h3>${PF_LAST.R.map((o, i) => `<div class="lr lr2"><span>${i + 1}º ${esc(o.p[0])}</span><b class="ok">${o.s}%</b></div>`).join('')}` : '') + '<p class="note">Detalhes na aba NBA.</p>';
   // previsões
-  const wk = {}; for (const h of hist) { const k = weekStart(h.date).getTime(); const q = wk[k] = wk[k] || [0, 0]; q[0] += h.a || 0; q[1] += h.c || 0; }
+  const wk = {}; for (const h of histS()) { const k = weekStart(h.date).getTime(); const q = wk[k] = wk[k] || [0, 0]; q[0] += h.a || 0; q[1] += h.c || 0; }
   const ws = Object.keys(wk).map(Number).sort((a, b) => a - b).filter(k => wk[k][0] >= 20).slice(-8), ys = ws.map(k => 100 * wk[k][1] / wk[k][0]);
   let slope = null; if (ys.length >= 3) { const xs = ys.map((_, i) => i), mx = mean(xs), my = mean(ys); slope = xs.reduce((t, x, i) => t + (x - mx) * (ys[i] - my), 0) / xs.reduce((t, x) => t + (x - mx) ** 2, 0); }
-  const xpRate = (() => { const w = hist.filter(h => new Date(h.date).getTime() > Date.now() - 28 * 864e5); const xp = w.reduce((t, h) => t + (h.a || 0) + 2 * (h.c || 0), 0) + new Set(w.map(h => new Date(h.date).toDateString())).size * 20; return xp / 4; })();
+  const xpRate = (() => { const w = histS().filter(h => new Date(h.date).getTime() > Date.now() - 28 * 864e5); const xp = w.reduce((t, h) => t + (h.a || 0) + 2 * (h.c || 0), 0) + new Set(w.map(h => new Date(h.date).toDateString())).size * 20; return xp / 4; })();
   const toLvl = lv.need - (xpOf(st, lvG) - lv.acc);
   $('pfPrev').innerHTML = `<div class="scroll"><table class="wk rt"><tbody>
     <tr><td>Tendência do aproveitamento</td><td><b>${slope == null ? '–' : (slope > 0.3 ? '▲ subindo' : slope < -0.3 ? '▼ caindo' : 'estável')}</b></td><td><small>${slope == null ? 'precisa de 3 semanas' : (slope >= 0 ? '+' : '') + slope.toFixed(1).replace('.', ',') + ' pontos/semana'}</small></td></tr>
@@ -4596,7 +4627,7 @@ $('pfRep').onclick = async () => { // relatório em imagem
 // ---------- conquistas: nível, medalhas, desafios do mês ----------
 const TIERS = ['', 'Bronze', 'Prata', 'Ouro', 'Diamante'];
 function achStats() {
-  const H = histDays(hist), S = H.flatMap(h => (h.shots || []).map(x => ({ ...unpack(x), date: h.date })));
+  const H = histDays(histS()), S = H.flatMap(h => (h.shots || []).map(x => ({ ...unpack(x), date: h.date })));
   const st = { shots: S.length, makes: S.filter(x => x.made).length, sessions: H.length };
   let run = 0, best = 0; for (const h of H) { run = 0; for (const x of (h.shots || [])) { run = x[0] ? run + 1 : 0; best = Math.max(best, run); } } st.streak = best;
   st.bestPct = Math.max(0, ...H.filter(h => (h.a || 0) >= 20).map(h => Math.round(100 * h.c / h.a)));
@@ -4723,7 +4754,7 @@ function renderConq() {
     <div class="gbar"><i style="width:${(100 * got / ACH_ALL.length).toFixed(1)}%;background:#f2c14e"></i></div>
     <p class="note">Pontos: 1 por arremesso, 2 por cesta, 20 por dia treinado, 40 por treino guiado e 15 a 60 por conquista (bronze, prata, ouro, diamante).</p>`;
   // desafios do mês
-  const m0 = new Date(); m0.setDate(1); m0.setHours(0, 0, 0, 0); const HM = hist.filter(h => new Date(h.date) >= m0), am = HM.reduce((t, h) => t + (h.a || 0), 0), cm = HM.reduce((t, h) => t + (h.c || 0), 0), dm = new Set(HM.map(h => new Date(h.date).toDateString())).size;
+  const m0 = new Date(); m0.setDate(1); m0.setHours(0, 0, 0, 0); const HM = histS().filter(h => new Date(h.date) >= m0), am = HM.reduce((t, h) => t + (h.a || 0), 0), cm = HM.reduce((t, h) => t + (h.c || 0), 0), dm = new Set(HM.map(h => new Date(h.date).toDateString())).size;
   let PH = []; try { PH = JSON.parse(store('arremessos-prog-hist') || '[]'); } catch (e) {} const pm = PH.filter(x => new Date(x.date) >= m0).length;
   const mes = m0.toLocaleDateString('pt-BR', { month: 'long' }), lastDay = new Date(m0.getFullYear(), m0.getMonth() + 1, 0).getDate(), left = lastDay - new Date().getDate();
   const ch = [['🏀', '1.000 arremessos no mês', am, 1000], ['🎯', '400 cestas no mês', cm, 400], ['📅', '12 dias de treino no mês', dm, 12], ['🧑‍🏫', '8 treinos guiados no mês', pm, 8]];
@@ -5058,7 +5089,7 @@ function ivEval(L) { // para cada jogada: quantas você fez, acerto, semelhança
     return { m, M, sim, rate, chk, weak: weak && weak.r < 0.8 ? weak : null, score: Math.round(sim * Math.min(1, M.length / 10)) }; });
 }
 const ivIndex = R => Math.round(R.reduce((t, r) => t + r.score, 0) / R.length);
-const ivShots = () => hist.flatMap(h => (h.shots || []).map(x => ({ ...unpack(x), date: h.date, sid: h.id }))).filter(x => x.mv);
+const ivShots = () => histS().flatMap(h => (h.shots || []).map(x => ({ ...unpack(x), date: h.date, sid: h.id }))).filter(x => x.mv);
 const wkKey = d => { const x = new Date(d); x.setHours(12, 0, 0, 0); x.setDate(x.getDate() - ((x.getDay() + 6) % 7)); return x.toISOString().slice(0, 10); };
 function ivChallenge(L) { // desafio da semana: uma jogada dele por semana, girando
   const now = new Date(), wk = wkKey(now), n = Math.floor(new Date(wk).getTime() / (7 * 864e5)), m = IV[n % IV.length], goalA = 50, goalP = ['bandeja', 'b'].includes(m.d) ? 55 : 40;
@@ -5077,7 +5108,7 @@ let IV_BADGES = [
 const IV_RING = [[0, 0.9, 'Colado'], [0.9, 3, 'Curta'], [3, 4.9, 'Média'], [4.9, 6, 'Longa de 2'], [6, 7.6, 'De 3']];
 function ivMap() { // plano simples: quantos dos próximos 30 arremessos fazer de cada distância para o seu jeito de jogar chegar no dele
   const el = $('ivCourt'); if (!el) return;
-  const L = hist.flatMap(h => (h.shots || []).map(x => unpack(x))).filter(x => x.geo && x.geo.dist != null);
+  const L = histS().flatMap(h => (h.shots || []).map(x => unpack(x))).filter(x => x.geo && x.geo.dist != null);
   const P = NBAP.find(p => p[21] === PLY[CURP].nba), k = 46 / 7.6, X = m => 50 + m * k, Y = m => 4 + m * k;
   const zi = d => d < 0.9 ? 0 : d < 3 ? 1 : d < 4.9 ? 2 : d < 6 ? 3 : 4, N = L.length;
   const mine = [0, 1, 2, 3, 4].map(i => L.filter(x => zi(x.geo.dist) === i).length), his = [0, 1, 2, 3, 4].map(i => P[6 + i]), NX = 30;
@@ -5260,14 +5291,14 @@ function renderIverson() {
   // evolução semana a semana (índice calculado só com as jogadas daquela semana)
   const wks = [...new Set(L.map(x => wkKey(x.date)))].sort().slice(-10), evo = wks.map(w => ({ w, v: ivIndex(ivEval(L.filter(x => wkKey(x.date) <= w))) }));
   // conquistas Iverson
-  const all = hist.flatMap(h => (h.shots || []).map(x => ({ ...unpack(x), date: h.date }))), has = (x, f) => x.mv && x.mv.fl.includes(f);
+  const all = histS().flatMap(h => (h.shots || []).map(x => ({ ...unpack(x), date: h.date }))), has = (x, f) => x.mv && x.mv.fl.includes(f);
   let chDone = []; try { chDone = JSON.parse(store(pkey('desafios')) || '[]'); } catch (e) {}
   const C = ivChallenge(L); if (C.done && !chDone.includes(wkKey(new Date()))) { chDone.push(wkKey(new Date())); store(pkey('desafios'), JSON.stringify(chDone)); }
   const st = { idx, cx: all.filter(x => x.made && (has(x, 'cross') || has(x, 'dcross'))).length, hz: all.filter(x => x.made && has(x, 'hes') && (has(x, 'cross') || has(x, 'dcross'))).length,
     sbl: all.filter(x => x.made && x.mv && (x.mv.ty === 'stepback' || x.mv.ty === 'sidestepback') && x.geo && x.geo.cx != null && Math.abs(x.geo.cx) >= 2).length,
     fl: all.filter(x => x.made && x.mv && x.mv.ty === 'floater').length, sc: all.filter(x => x.made && x.mv && x.mv.ty === 'bandeja' && ['scoop', 'rev', 'fraca', 'euro', 'clutch'].some(f => has(x, f))).length,
     run: all.filter(x => x.made && has(x, 'run')).length, pu: all.filter(x => x.made && x.mv && (x.mv.ty === 'pullup' || has(x, 'pull')) && x.geo && x.geo.dist >= 3.5 && x.geo.dist <= 6.5).length,
-    best: Math.max(0, ...histDays(hist).map(h => +h.c || 0)), cov: R.filter(r => r.M.length >= 5).length, ch: chDone.length,
+    best: Math.max(0, ...histDays(histS()).map(h => +h.c || 0)), cov: R.filter(r => r.M.length >= 5).length, ch: chDone.length,
     mk: Object.fromEntries(IV.map(m => [m.k, all.filter(x => { try { return x.made && x.mv && m.m(x); } catch (e) { return false; } }).length])) };
   const B = IV_BADGES.map(([ic, n, d, f]) => ({ ic, n, d, p: Math.max(0, Math.min(1, f(st) || 0)) }));
   // comparação estatística com os números reais dele (Basketball-Reference)
@@ -5423,7 +5454,7 @@ function progStart(p) {
   liveStart();
 }
 function progBegin() { // chamado quando o aro está pronto
-  if (!PROG || PROG.started) return; PROG.started = true; PROG.t0 = performance.now(); liveSaid = A.shots.map(x => x.t); // o que veio antes não conta no treino
+  if (!PROG || PROG.started) return; if (PROG.p.coach && cur) { cur.coach = 1; cur.aula = PROG.p.name; } PROG.started = true; PROG.t0 = performance.now(); liveSaid = A.shots.map(x => x.t); // o que veio antes não conta no treino
   const st = PROG.p.st[0];
   if (PROG.p.fin) pgSay(`${HG().intro} ${st.cue}`, true); else if (PROG.p.game) pgSay(`Jogo do ${PN}. Faça ${PROG.p.goal} pontos. Cesta vale 2, de 6 metros vale 3. Primeira jogada: ${st.gname}.`, true); else pgSay(PROG.p.mode === 'time' ? `${PROG.p.name}. Valendo! Você tem ${PROG.p.sec} segundos.` : `${PROG.p.name}. ${st.d === 'b' ? '' : 'Primeira posição: ' + stName(st) + '. '}${st.cue ? st.cue + ' ' : ''}${PROG.p.mode === 'make' ? 'Acerte para avançar.' : st.n + ' arremessos.'}`, true);
   progHud();
@@ -5499,7 +5530,7 @@ function coachShot(sh) {
   let mvOk = null; if (L.ok && (b || (sh.mv && sh.mv.pose))) { try { mvOk = !!L.ok(sh); } catch (e) {} }
   R.a++; P.a++; if (sh.made) { R.c++; P.c++; } if (mvOk) R.mv = (R.mv || 0) + 1; if (mvOk === false) R.mvx = (R.mvx || 0) + 1;
   const T = b ? coachTips(sh, L) : null; R.tips = R.tips || {}; if (T && T.fix) R.tips[T.fix[0]] = (R.tips[T.fix[0]] || 0) + 1;
-  P.log = P.log || []; P.log.push({ k: L.k, made: sh.made, mvOk, fix: T && T.fix ? T.fix[0] : null, e: b && b.e, kn: b && b.k, j: b && b.j });
+  P.log = P.log || []; P.log.push({ k: L.k, made: sh.made, mvOk, fix: T && T.fix ? T.fix[0] : null, e: b && b.e, kn: b && b.k, j: b && b.j, tp: b && b.tp, d: sh.geo ? +sh.geo.dist.toFixed(1) : null }); if (cur && cur.coach) cur.cl = P.log;
   let t = sh.made ? 'Cesta.' : 'Errou.';
   if (mvOk === false) t += ' ' + L.miss; else if (mvOk) t += ' ' + L.n + ' certo.';
   const cmp = b ? coachRefCmp(sh, L) : null, nb = coachRefUpd(sh, L, mvOk);
