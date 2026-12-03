@@ -3844,10 +3844,10 @@ function lpGrab() {
   const box = A.plBox(now - 0.35, now + 0.01); if (!box) return;
   const bw = box[2] - box[0], bh = box[3] - box[1], cxm = (box[0] + box[2]) / 2, cym = (box[1] + box[3]) / 2, hh = Math.max(bh * 1.5, bw * 1.2, 60), ww = Math.max(bw * 1.6, hh * 0.8), ph = proc.height || 270;
   const crop = [Math.max(0, cxm - ww / 2), Math.max(0, cym - hh / 2), 0, 0]; crop[2] = Math.min(480 - crop[0], ww); crop[3] = Math.min(ph - crop[1], hh);
-  const k = vid.videoWidth / 480, sc = Math.min(1, 320 / Math.max(crop[2] * k, crop[3] * k)), c = document.createElement('canvas'); c.width = Math.max(16, Math.round(crop[2] * k * sc)); c.height = Math.max(16, Math.round(crop[3] * k * sc));
+  const k = vid.videoWidth / 480, sc = Math.min(1, (AV.esqModo === 'vivo' ? 320 : 448) / Math.max(crop[2] * k, crop[3] * k)), c = document.createElement('canvas'); c.width = Math.max(16, Math.round(crop[2] * k * sc)); c.height = Math.max(16, Math.round(crop[3] * k * sc));
   const g = c.getContext('2d'); g.drawImage(vid, crop[0] * k, crop[1] * k, crop[2] * k, crop[3] * k, 0, 0, c.width, c.height);
   if (NIGHT.g > 1.05) nightAdd(g, c, c.width, c.height); // à noite, clareia o recorte também
-  LP.buf.push({ t: now, crop, c }); while (LP.buf.length && LP.buf[0].t < now - 4.5) LP.buf.shift();
+  LP.buf.push({ t: now, crop, c }); const keepS = AV.esqModo === 'vivo' ? 4.5 : 3.4; while (LP.buf.length && LP.buf[0].t < now - keepS) LP.buf.shift();
 }
 async function lpShot(sh) { // roda o esqueleto nos recortes do arremesso
   if (!LP.on) return false; const P = await loadPose().catch(() => null); if (!P) { LP.fail++; return false; }
@@ -3863,7 +3863,7 @@ async function lpShot(sh) { // roda o esqueleto nos recortes do arremesso
 LP.saved = [];
 function lpKeep(sh) { // guarda as fotos do arremesso (1,8 s antes até 0,65 s depois)
   setTimeout(async () => { try { const Fr = LP.buf.filter(f => f.t >= sh.t - 1.8 && f.t <= sh.t + 0.65); if (Fr.length < 8) return;
-    const frames = []; for (const f of Fr) { const b = await new Promise(r => f.c.toBlob(r, 'image/jpeg', 0.72)); if (b) frames.push({ t: f.t, crop: f.crop, b }); }
+    const frames = []; for (const f of Fr) { const b = await new Promise(r => f.c.toBlob(r, 'image/jpeg', 0.85)); if (b) frames.push({ t: f.t, crop: f.crop, b }); }
     const k = (cur ? cur.id : 'x') + '_' + (+sh.t).toFixed(2); LP.saved.push({ sh, frames, k }); esqPut({ k, sess: cur ? cur.id : null, t: +sh.t, frames, at: Date.now() }); } catch (e) { console.error(e); } }, 750);
 }
 // ---------- imagens dos arremessos guardadas no aparelho até o esqueleto analisar (se você fechar o app no meio, ele continua depois e apaga)
@@ -3877,7 +3877,7 @@ async function esqResume() { // retoma a análise que ficou pela metade (app fec
   try {
     const R = (await esqAll()) || []; if (!R.length) return;
     const note = t => { const el = $('bodyNote'); if (el) { el.textContent = t; el.hidden = !t; } };
-    const P = await loadPose().catch(() => null); if (!P) return;
+    const P = await loadPoseHQ().catch(() => null); if (!P) return;
     note(`Continuando a análise do esqueleto do último treino: 0 de ${R.length}…`); keepAwake(true); let ok = 0, n = 0; const touched = new Set(), dm = plaus().dMax;
     for (const r of R.sort((a, b) => a.at - b.at)) { n++;
       if (live) break; const hi = hist.findIndex(h => h.id === r.sess); if (hi < 0) { await esqDel(r.k); continue; }
@@ -3905,8 +3905,8 @@ document.addEventListener('visibilitychange', () => { if (!document.hidden) setT
 addEventListener('online', () => setTimeout(() => esqResume().catch(() => {}), 2000));
 async function lpAfter() { // depois do treino: esqueleto em cada arremesso guardado
   const L = LP.saved.splice(0); if (!L.length) return; const note = t => { const el = $('bodyNote'); el.textContent = t; el.hidden = !t; }; LP.after = true;
-  note(`Treino salvo. Analisando os movimentos com o esqueleto: 0 de ${L.length}…`); keepAwake(true);
-  const P = await loadPose().catch(() => null); if (!P) { LP.after = false; note('Sem internet para o reconhecimento do corpo agora. As imagens dos arremessos ficaram guardadas: a análise continua sozinha na próxima vez que você abrir o app com internet.'); keepAwake(false); return; }
+  note(`Treino salvo. Analisando os movimentos com o esqueleto (precisão máxima): 0 de ${L.length}…`); keepAwake(true);
+  const P = await loadPoseHQ().catch(() => null); if (!P) { LP.after = false; note('Sem internet para o reconhecimento do corpo agora. As imagens dos arremessos ficaram guardadas: a análise continua sozinha na próxima vez que você abrir o app com internet.'); keepAwake(false); return; }
   let ok = 0;
   for (let i = 0; i < L.length; i++) { const { sh, frames } = L[i]; const F = [];
     for (const f of frames) { try { const bm = await createImageBitmap(f.b); poseTs += 40; const r = P.detectForVideo(bm, poseTs), lm = r && r.landmarks && r.landmarks[0]; bm.close();
@@ -4343,7 +4343,7 @@ async function liveStart() {
   vid.srcObject = stream; vid.removeAttribute('src'); live = true;
   await vid.play().catch(() => {}); recParts = []; recBar(); recStart(stream);
   try { wakeL = await navigator.wakeLock.request('screen'); } catch (e) { wakeL = null; }
-  LP.buf = []; LP.saved = []; LP.q = []; LP.busy = false; LP.ok = 0; LP.fail = 0; LP.on = AV.esq !== false; if (LP.on) loadPose().catch(() => {}); const lpT = setInterval(() => { if (!live) { clearInterval(lpT); setTimeout(() => { LP.buf = []; }, 1500); return; } try { lpGrab(); } catch (e) {} }, 83);
+  LP.buf = []; LP.saved = []; LP.q = []; LP.busy = false; LP.ok = 0; LP.fail = 0; LP.on = AV.esq !== false; if (LP.on) loadPose().catch(() => {}); const lpT = setInterval(() => { if (!live) { clearInterval(lpT); setTimeout(() => { LP.buf = []; }, 1500); return; } try { lpGrab(); } catch (e) {} }, AV.esqModo === 'vivo' ? 83 : 50);
   SNAP.buf = []; SNAP.touchAt = 0; const snapT = setInterval(() => { if (!live) return clearInterval(snapT); try { snapGrab(); } catch (e) {} }, 400);
   window.__calDone = 0; vcStart(); GATE = { aro: false, lin: false, ask: false, bad: 0 }; try { gateHide(); } catch (e) {} talkMem = { recD: null, recS: null, lastInc: 0, lastDica: 0 }; NIGHT.g = 1; const nightT = setInterval(() => { if (!live) { clearInterval(nightT); vid.style.filter = ''; return; } try { nightTick(); vid.style.filter = nightFilter() === 'none' ? '' : nightFilter(); } catch (e) {} }, 2000); setTimeout(camLight, 3500);
   window.__ancOk = 0; A.setProfile(liveProfile()); prep(); cur.src = 'Ao vivo'; liveSaid = []; liveEnding = false; calStart(); vid.playbackRate = 1;
@@ -5497,6 +5497,16 @@ const MP_MODELS = ['https://storage.googleapis.com/mediapipe-models/pose_landmar
   'https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_full/float16/latest/pose_landmarker_full.task',
   'https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/1/pose_landmarker_lite.task'];
 let POSE = null, poseTs = 0, POSE_LOG = [], POSE_SRC = '';
+// modelo PESADO (o mais preciso do MediaPipe) só para a análise depois do treino: aí não tem pressa, a precisão vale mais
+let POSE_HQ = null;
+async function loadPoseHQ() {
+  if (POSE_HQ) return POSE_HQ; if (window.__fakePose) return POSE_HQ = window.__fakePose;
+  for (const [lib, wasm] of MP_LIBS) { let mp, fs; try { mp = await import(lib); fs = await mp.FilesetResolver.forVisionTasks(wasm); } catch (e) { continue; }
+    for (const d of ['GPU', 'CPU']) { try {
+      POSE_HQ = await Promise.race([mp.PoseLandmarker.createFromOptions(fs, { baseOptions: { modelAssetPath: 'https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_heavy/float16/1/pose_landmarker_heavy.task', delegate: d }, runningMode: 'VIDEO', numPoses: 1, minPoseDetectionConfidence: 0.3, minPosePresenceConfidence: 0.3, minTrackingConfidence: 0.3 }), sleep(40000).then(() => { throw new Error('demorou'); })]);
+      POSE_SRC = `modelo pesado (máxima precisão) · ${d === 'GPU' ? 'placa de vídeo' : 'processador'}`; return POSE_HQ; } catch (e) { POSE_LOG.push('modelo pesado (' + d + '): ' + String(e && e.message || e).slice(0, 100)); } } }
+  return loadPose(); // sem o pesado, usa o completo
+}
 async function loadPose() {
   if (POSE) return POSE;
   if (window.__fakePose) return POSE = window.__fakePose; // só para testes
