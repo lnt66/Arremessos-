@@ -2978,7 +2978,8 @@ function setFeet() { const ph = proc.height || 270; for (const s of A.shots) { i
 const FLOOR0B = { y0: 0.573, hc: 1.27 };
 const FLOOR0 = { get hc() { return FLOOR0B.hc; }, get y0() { const h = A.hoop, ph = proc.height || 270; return h && h.w ? (h.y + (RIMH() - this.hc) * h.w / 0.45) / ph : FLOOR0B.y0; } }; // horizonte calculado pelo aro (3,05 m) e pela altura da câmera
 function rimOf(F) { const h = A.hoop; if (!h) return null; const ph = proc.height || 270; return (F.y0 * ph - h.y) / h.w * 0.45 + F.hc; }
-function floorNow() { const F = FLOOR.fit; if (!F) return FLOOR0; const rr = rimOf(F); if (rr != null && Math.abs(rr - RIMH()) > 0.6) return FLOOR0; /* o aprendido não bate com a altura do aro: fica com a medida da imagem */ const k = Math.min(1, F.n / 40); return { y0: F.y0 * k + FLOOR0.y0 * (1 - k), hc: F.hc * k + FLOOR0.hc * (1 - k), n: F.n }; }
+function floorNow() { const m = CMAN(); if (m && m.h) { const h = A.hoop, ph = proc.height || 270; return { hc: m.h, y0: h && h.w ? (h.y + (RIMH() - m.h) * h.w / 0.45) / ph : FLOOR0B.y0 }; } // altura que você mediu: nada aprendido muda
+  const F = FLOOR.fit; if (!F) return FLOOR0; const rr = rimOf(F); if (rr != null && Math.abs(rr - RIMH()) > 0.6) return FLOOR0; /* o aprendido não bate com a altura do aro: fica com a medida da imagem */ const k = Math.min(1, F.n / 40); return { y0: F.y0 * k + FLOOR0.y0 * (1 - k), hc: F.hc * k + FLOOR0.hc * (1 - k), n: F.n }; }
 // ---------- câmera ou tabela em outro lugar? compara os contornos da cena com os da última vez ----------
 const SCK = () => 'arremessos-cena' + (live && facing === 'user' ? '-frontal' : '');
 function sceneThumb(src) {
@@ -3223,10 +3224,10 @@ function headGeo(pt, hgt) { // ponto da imagem (0–1) que está a "hgt" metros 
   const dist = Math.hypot(p[0], p[1]); return dist < 20 ? { dx: p[0], dz: p[1], dist, cx: p[0], cy: p[1], mk: 1, hd: 1 } : null;
 }
 function setMarks(r, hoop) {
-  if (r && r.bg && MARKS && MARKS.builtin) { try { const base = MARKS.base || MARKS, f = mkRefine(r.bg, base, hoop); mkLastRefine = f;
+  if (r && r.bg && MARKS && MARKS.builtin && !CMAN()) { try { const base = MARKS.base || MARKS, f = mkRefine(r.bg, base, hoop); mkLastRefine = f;
     if (f && f.ok) { const b0 = JSON.parse(JSON.stringify(base)); delete b0.base; delete b0._cam; const X = hApply(f.H, 0, 0);
       // o aro acompanha o encaixe das linhas: se a câmera mudou um pouco, o aro também mudou de lugar na imagem
-      try { if (b0.hoop && live && hoop && A.fromPrior) { // só se o aro salvo ainda não foi confirmado na imagem de hoje const D = f.D, u = b0.hoop.cx, v = b0.hoop.y, w2 = D[6] * u + D[7] * v + 1, nu = (D[0] * u + D[1] * v + D[2]) / w2, nv = (D[3] * u + D[4] * v + D[5]) / w2, ph = proc.height || 270;
+      try { if (b0.hoop && live && hoop && A.fromPrior) { const D = f.D, u = b0.hoop.cx, v = b0.hoop.y, w2 = D[6] * u + D[7] * v + 1, nu = (D[0] * u + D[1] * v + D[2]) / w2, nv = (D[3] * u + D[4] * v + D[5]) / w2, ph = proc.height || 270;
         if (Math.abs(nu * 480 - hoop.cx) > hoop.w * 0.5 || Math.abs(nv * ph - hoop.y) > hoop.w * 0.5) { const old = { ...hoop }; A.setHoopAt(nu * 480, nv * ph); const nh = A.hoop; if (nh && nh.w > old.w * 0.7 && nh.w < old.w * 1.4) hoop = nh; else { A.setHoopAt(old.cx, old.y); if (A.hoop) hoop = A.hoop; } } } } catch (e) {} // só muda se achar um aro do mesmo tamanho
       MARKS = { ...b0, H: f.H, Hi: f.Hi, X, hoop: hoop ? { cx: hoop.cx / 480, y: hoop.y / (proc.height || 270), w: hoop.w / 480 } : b0.hoop, builtin: true, fit: +f.cost.toFixed(1), base: b0, date: new Date().toISOString() };
       store('arremessos-marcas', JSON.stringify(MARKS)); try { renderMarks(r); } catch (e) {} return; } } catch (e) { console.error(e); } }
@@ -3485,7 +3486,7 @@ function floorGeo(ft) { const g = floorGeo0(ft); if (!g) return g; const c = toC
 function floorGeo0(ft) {
   if (MARKS && MARKS.Hi) return ft ? marksGeo(ft) : null; // com as linhas calibradas, a distância vem só delas (nunca do palpite pelo tamanho do aro)
   const F = floorNow(), h = A.hoop; if (!F || !h || !ft) return null;
-  const ph = proc.height || 270, cd = +$('cam').value || 7, f = h.w * cd / 0.45, Dh = cd;
+  const ph = proc.height || 270, cd = (CMAN() || {}).d || +$('cam').value || 7, f = h.w * cd / 0.45, Dh = cd;
   const dy = (ft[1] - F.y0) * ph; if (dy < 3) return null;
   const Z = f * F.hc / dy, X = (ft[0] * 480 - 240) * Z / f, Xh = (h.cx - 240) * Dh / f;
   const dx = X - Xh, dz = Dh - Z, d = Math.hypot(dx, dz);
@@ -4234,9 +4235,10 @@ function calPersist() {
 }
 let calOk = false;
 async function liveMarks(gap = 450, force) { // ao vivo: junta alguns quadros (você se mexendo some na mediana) e procura as marcas
+  if (!force && CMAN() && MARKS) return; // câmera informada por você: as linhas que você marcou valem sempre, nada automático por cima
   if (!force && AV.lin !== 'auto' && MARKS && MARKS.manual && MARKS.date && Date.now() - Date.parse(MARKS.date) < 6 * 3600e3) return; // linhas marcadas à mão hoje: valem elas, sem encaixe automático por cima
   const L = []; for (let i = 0; i < 7 && live && vid.videoWidth; i++) { try { L.push(hiGrab(vid, vid.videoWidth, vid.videoHeight, 0)); } catch (e) {} await sleep(gap); }
-  if (!live || L.length < 5 || (!force && AV.lin !== 'auto' && MARKS && MARKS.manual && MARKS.date && Date.now() - Date.parse(MARKS.date) < 6 * 3600e3)) return; const r = marksFromImgs(L); setMarks(r, A.hoop); // (de novo: você pode ter marcado à mão enquanto eu juntava os quadros) if (MARKS) { try { applyGeo(); render(); } catch (e) {} }
+  if (!live || L.length < 5 || (!force && AV.lin !== 'auto' && MARKS && MARKS.manual && MARKS.date && Date.now() - Date.parse(MARKS.date) < 6 * 3600e3)) return; const r = marksFromImgs(L); setMarks(r, A.hoop); if (MARKS) { try { applyGeo(); render(); } catch (e) {} }
   try { const ok = mkLastRefine && mkLastRefine.ok; if (!mk) { const el = document.createElement('div'); el.className = 'lnOk'; el.textContent = ok ? '📏 Linhas da quadra encontradas ✓' : '📏 Não achei as linhas sozinho: toque em 📏 Linhas'; el.style.cssText = 'position:absolute;left:84px;bottom:70px;max-width:45%;z-index:6;padding:8px 14px;border-radius:20px;font-weight:700;background:' + (ok ? 'rgba(46,158,91,.9)' : 'rgba(200,120,0,.92)'); $('hud').appendChild(el); setTimeout(() => el.remove(), 5000); if ($('spk').checked) say(ok ? 'Linhas encontradas.' : 'Não achei as linhas.', false); } if (GATE.ask && !mk) gateAsk(); } catch (e) {}
 }
 function calDone(text, kept) { // aro confirmado no mesmo lugar: os arremessos da calibração também contam
