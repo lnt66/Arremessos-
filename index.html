@@ -1911,6 +1911,7 @@ function showDiag() {
   html += line(d.ballFrames > d.frames * 0.05, `Bola vista em ${pct(d.ballFrames)} dos quadros${d.ballSize ? ', tamanho típico ' + Math.round(d.ballSize) + ' px' : ''}`);
   html += line(d.aboveRim > 3, `Bola acima do aro em ${d.aboveRim} quadros`);
   html += line(A.shots.length > 0, `${A.shots.length} arremessos contados`);
+  html += `<div style="color:var(--mute)">Passagens da bola pelo aro descartadas: ${d.rejected || 0}</div>`;
   const tall = d.H > d.W * 1.1, low = h && h.y > d.H * 0.5;
   if (tall || low) html += `<div class="bad" style="margin-top:6px">✗ <b>Enquadramento diferente do normal.</b> ${tall ? 'O vídeo foi gravado com o celular em pé. ' : ''}${low ? 'O aro deveria ficar na parte de cima da imagem; não consegui achá-lo com segurança. ' : ''}Os números deste vídeo podem estar errados, e o app não aprendeu com ele. Grave com o celular deitado, do lugar de sempre, com a tabela e o aro aparecendo inteiros.</div>`;
   html += `<div style="color:var(--mute);margin-top:6px">A imagem acima mostra ${snap ? 'o momento em que a bola subiu mais' : 'um quadro do vídeo'}, com o que a IA marcou (azul = aro, laranja = bola). Se algo estiver errado, mande um print desta tela.</div>`;
