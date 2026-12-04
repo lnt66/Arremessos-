@@ -29,7 +29,7 @@ h2{font:600 22px/1.1 "Barlow Condensed",sans-serif;margin:0 0 10px}
 .stage video,.stage canvas{image-rendering:auto;position:absolute;inset:0;width:100%;height:100%;object-fit:contain}
 .empty{position:absolute;inset:0;display:grid;place-items:center;text-align:center;padding:20px;color:var(--mute)}
 .empty b{display:block;color:var(--ink);font:600 22px "Barlow Condensed",sans-serif;margin-bottom:4px}
-.chip{position:absolute;left:10px;top:10px;background:rgba(0,0,0,.7);border-radius:99px;padding:5px 12px;font-size:14px;display:flex;gap:8px;align-items:center}
+.chip{position:static;background:rgba(0,0,0,.7);border-radius:99px;padding:5px 12px;font-size:14px;display:inline-flex;gap:8px;align-items:center;margin:0 0 6px}.chip[hidden]{display:none}
 .dot{width:9px;height:9px;border-radius:50%;background:var(--mute)}
 .dot.on{background:var(--ok)}.dot.warn{background:#ffc531}
 .flash{position:absolute;inset:0;display:grid;place-items:center;font:800 clamp(40px,10vw,90px) "Barlow Condensed",sans-serif;opacity:0;transition:opacity .3s;pointer-events:none;text-shadow:0 4px 20px #000}
@@ -198,12 +198,12 @@ tr.cur td{background:#2b2012}
   <nav class="tabs" id="tabs" aria-label="Seções"><button data-t="treino" class="on">Treino</button><button data-t="aovivo">Ao vivo</button><button data-t="perfil">Perfil</button><button data-t="stats">Estatísticas</button><button data-t="hist">Histórico</button><button data-t="coach">Treinador</button><button data-t="trein">Treinos</button><button data-t="lesoes">Lesões</button><button data-t="iverson">Iverson</button><button data-t="jordan">Jordan</button><button data-t="cassell">Cassell</button><button data-t="livingston">Livingston</button><button data-t="tec">Técnica</button><button data-t="conq">Conquistas</button><button data-t="comp">NBA</button><button data-t="quadra">Quadra</button><button data-t="ajustes">Ajustes</button></nav>
   <div class="grid">
     <section data-tab="treino">
+      <div class="chip" id="chip" hidden><span class="dot" id="dot"></span><span id="status">Procurando aro…</span></div>
       <div class="stage" id="stage">
         <video id="vid" muted playsinline></video>
         <canvas id="demoC" width="480" height="270" hidden></canvas>
         <canvas id="ov"></canvas>
         <div class="empty" id="empty"><div><b>Envie o vídeo do treino</b>Ou use o ao vivo com a câmera. O app acha o aro e a bola, conta tudo e aprende a sua quadra.</div></div>
-        <div class="chip" id="chip" hidden><span class="dot" id="dot"></span><span id="status">Procurando aro…</span></div>
         <div class="flash" id="flash"></div>
         <canvas id="zoomC" class="zoom" hidden></canvas>
         <div class="hud" id="hud" hidden>
@@ -1796,7 +1796,7 @@ $('tb').addEventListener('click', e => {
   const s = A.shots[+r.dataset.r]; if (!s) return;
   sel = +r.dataset.r; delArm2 = null; render(); playClip(s);
   status('Arremesso ' + s.n + ': está certo? Corrija logo abaixo do vídeo', 'on');
-  $('stage').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+  stageShow();
 });
 $('tb').onclick = e => { const b = e.target.closest('button[data-i]'); if (b) { sel = +b.dataset.i; A.flip(sel); render(); saveCur(); showDoubt(); } };
 // ---------- conferência dos arremessos duvidosos ----------
@@ -1855,10 +1855,11 @@ function startMark() {
   demoC.width = S.img.width; demoC.height = S.img.height; demoX.putImageData(S.img, 0, 0); demoC.hidden = false; vid.hidden = true;
   octx.clearRect(0, 0, ov.width, ov.height);
   status('Toque bem em cima do aro na imagem', 'warn'); msg('Toque no aro (o anel laranja embaixo da tabela). Se errar, é só tocar de novo.');
-  $('stage').scrollIntoView({ behavior: 'smooth', block: 'start' });
+  stageShow();
 }
 // ---------- antes de cada vídeo: uma imagem dele com o aro salvo; você confirma ou toca no aro (o jeito mais simples e seguro)
 let PRE = null;
+function stageShow() { const st = $('stage'), nav = $('tabs'); if (!st) return; const off = (nav ? nav.getBoundingClientRect().height : 0) + 44; window.scrollTo({ top: Math.max(0, st.getBoundingClientRect().top + scrollY - off), behavior: 'smooth' }); } // o vídeo inteiro à vista, sem a barra de abas nem o aviso por cima
 function preCircle(h, W, H) { const rect = ov.getBoundingClientRect(), dpr = Math.min(2, devicePixelRatio || 1); ov.width = Math.round(rect.width * dpr); ov.height = Math.round(rect.height * dpr);
   const s = Math.min(ov.width / W, ov.height / H), ox = (ov.width - W * s) / 2, oy = (ov.height - H * s) / 2; octx.clearRect(0, 0, ov.width, ov.height); if (!h) return;
   octx.strokeStyle = '#3fd0e0'; octx.lineWidth = 3 * dpr; octx.beginPath(); octx.ellipse(ox + h.cx * W * s, oy + h.y * H * s, Math.max(6, h.w * W * s / 2 + 3), Math.max(4, ((h.bot - h.top) || h.w * 0.25) * H * s / 2 + 2), 0, 0, Math.PI * 2); octx.stroke(); }
@@ -1866,7 +1867,7 @@ function prePrompt() { const has = profile && profile.hoop;
   status(has ? 'Confira o aro antes de analisar' : 'Toque no aro antes de analisar', 'warn');
   msg(`${has ? 'O círculo azul está em cima do aro? Se não, toque bem em cima do aro.' : 'Toque bem em cima do aro (o anel laranja).'}<br><button id="preOk" class="primary" style="min-height:48px;margin-top:6px">✓ Aro certo: analisar</button>`, true);
   $('preOk').onclick = () => { if (!(profile && profile.hoop)) { status('Toque no aro primeiro', 'warn'); return; } const r = PRE && PRE.res; PRE = null; markMode = false; if (r) r(true); };
-  try { $('stage').scrollIntoView({ block: 'start' }); } catch (e) {} }
+  try { stageShow(); } catch (e) {} }
 async function hoopPre(file) {
   const v = document.createElement('video'); v.muted = true; v.playsInline = true; v.preload = 'auto'; const u = URL.createObjectURL(file); v.src = u;
   await new Promise(r => { v.onloadeddata = r; v.onerror = r; setTimeout(r, 8000); });
@@ -1880,7 +1881,7 @@ async function hoopPre(file) {
 let markImg = null, ANA_PAUSE = false, MIDMK = false;
 $('bMidHoop').onclick = () => { if (!(fast && running) || !proc.width) return; ANA_PAUSE = true; MIDMK = true; markMode = true;
   markImg = pctx.getImageData(0, 0, proc.width, proc.height); demoC.width = proc.width; demoC.height = proc.height; demoX.putImageData(markImg, 0, 0); demoC.hidden = false; octx.clearRect(0, 0, ov.width, ov.height);
-  status('Pausado: toque bem em cima do aro', 'warn'); try { $('stage').scrollIntoView({ block: 'start' }); } catch (e) {} msg('Análise pausada nesta imagem. Toque no aro (o anel laranja). Os arremessos já contados continuam; daqui em diante vale o aro novo.'); };
+  status('Pausado: toque bem em cima do aro', 'warn'); try { stageShow(); } catch (e) {} msg('Análise pausada nesta imagem. Toque no aro (o anel laranja). Os arremessos já contados continuam; daqui em diante vale o aro novo.'); };
 const midGo = () => { MIDMK = false; markMode = false; ANA_PAUSE = false; msg(''); status('Analisando com o aro corrigido…', 'on'); };
 function markAt(x, y) {
   const r = A.hoopFromTap(markImg.data, markImg.width, markImg.height, Math.round(x), Math.round(y));
@@ -1970,7 +1971,7 @@ function startReview(all) {
   rq = A.shots.map((s, i) => i).filter(i => !A.shots[i].manual && (all || (A.shots[i].doubt && !A.shots[i].rev)));
   if (!rq.length) { rq = null; return; }
   rpos = 0; $('doubtBar').hidden = true; $('revBox').hidden = false; nextReview();
-  $('stage').scrollIntoView({ behavior: 'smooth', block: 'start' });
+  stageShow();
 }
 function nextReview() {
   if (!rq || rpos >= rq.length) { endReview(); return; }
