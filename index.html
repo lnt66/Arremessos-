@@ -597,7 +597,7 @@ function createAnalyzer(opt) {
   let mov, ballM, warmM, rimM, lab, stack;
   let hoop = null, cand = null, candHits = 0, lastHoopCheck = -99, manual = false;
   let track = [], hist = [], lostSince = null;
-  let armed = false, shot = null, netBase = 0, netNow = 0, lockedAt = null, fromPrior = false, keepPrior = false;
+  let armed = false, shot = null, netBase = 0, netNow = 0, lockedAt = null, fromPrior = false, keepPrior = false, nudgeC = null;
   // aprendizado desta sessão
   const L = { n: 0, gr: 0, gr2: 0, br: 0, br2: 0, ratios: [], fixes: 0 };
   const shots = [], starts = []; let rejected = 0, dup = 0, recovered = 0, playerOut = null, lastPl = null; const LOG = []; const logFrom = a => { if (LOG.unsorted) return 0; let lo = 0, hi = LOG.length; while (lo < hi) { const m = (lo + hi) >> 1; if (LOG[m].t < a) lo = m + 1; else hi = m; } return lo; }; // o registro é em ordem de tempo: busca binária
@@ -919,6 +919,12 @@ function createAnalyzer(opt) {
       for (let i = 0, j = 0; i < N; i++, j += 3) { bg[j] = px[i * 4]; bg[j + 1] = px[i * 4 + 1]; bg[j + 2] = px[i * 4 + 2]; }
       return { ball: null, hoop, ev }; // luz/sombra mudou de repente: só reaprende o fundo, sem perder o aro
     }
+    // aro marcado por você: se a tabela ou a câmera se mexer um pouco, ele acompanha sozinho (só perto de onde você marcou e do mesmo tamanho)
+    if (manual && hoop && frameN > 6 && t - lastHoopCheck >= 1.5 && !shot) { lastHoopCheck = t; const c = findHoop();
+      if (c && Math.abs(c.cx - hoop.cx) < hoop.w * 0.6 && Math.abs(c.y - hoop.y) < hoop.w * 0.6 && Math.abs(c.w - hoop.w) < hoop.w * 0.3 && (Math.abs(c.cx - hoop.cx) > 1 || Math.abs(c.y - hoop.y) > 1)) {
+        if (nudgeC && Math.abs(c.cx - nudgeC.cx) < hoop.w * 0.2 && Math.abs(c.y - nudgeC.y) < hoop.w * 0.2) { const dx = (c.cx - hoop.cx) * 0.5, dy = (c.y - hoop.y) * 0.5;
+          hoop = { ...hoop, cx: hoop.cx + dx, x0: hoop.x0 + dx, x1: hoop.x1 + dx, y: hoop.y + dy, top: hoop.top + dy, bot: hoop.bot + dy }; ev.push({ type: 'hoopNudge', hoop }); nudgeC = null; }
+        else nudgeC = c; } else nudgeC = null; }
     // aro automático
     if (!manual && frameN > 6 && t - lastHoopCheck >= (hoop && !fromPrior ? 3 : fromPrior ? 0.5 : 0.2) && !shot) {
       lastHoopCheck = t;
@@ -930,7 +936,7 @@ function createAnalyzer(opt) {
         const far = hoop && (Math.abs(c.cx - hoop.cx) > hoop.w * 0.35 || Math.abs(c.w - hoop.w) > hoop.w * 0.3);
         if (!hoop && candHits >= 3) { hoop = c; ev.push({ type: 'hoop', hoop }); lockedAt = t; }
         else if (far && !(opt.profile && opt.profile.hoopFixed) && candHits >= (fromPrior ? 5 : 3)) { const was = fromPrior; hoop = c; fromPrior = false; keepPrior = false; ev.push({ type: was ? 'hoopMoved' : 'hoop', hoop }); lockedAt = t; }
-        else if (hoop && !far && candHits >= 2) { if (fromPrior) { fromPrior = false; keepPrior = true; ev.push({ type: 'hoopConfirmed', hoop: c }); } if (!keepPrior) hoop = c; } // aro conhecido: confirma, mas mantém a medida salva
+        else if (hoop && !far && candHits >= 2) { if (fromPrior) { fromPrior = false; keepPrior = true; ev.push({ type: 'hoopConfirmed', hoop: c }); } if (!keepPrior) hoop = c; else if (Math.abs(c.cx - hoop.cx) > 1 || Math.abs(c.y - hoop.y) > 1) { const dx = (c.cx - hoop.cx) * 0.5, dy = (c.y - hoop.y) * 0.5; hoop = { ...hoop, cx: hoop.cx + dx, x0: hoop.x0 + dx, x1: hoop.x1 + dx, y: hoop.y + dy, top: hoop.top + dy, bot: hoop.bot + dy }; } } // aro conhecido: mantém o tamanho medido, mas acompanha se a imagem mexeu um pouco
       }
     }
     // bola
@@ -6470,7 +6476,7 @@ async function fastAnalyze(file) {
         }
       } finally { fr.close(); done++; lastOutAt = performance.now(); }
   };
-  let lastProg = performance.now(); const stuckW = setInterval(() => { if (!running || !fast) { clearInterval(stuckW); return; } if (!document.hidden && performance.now() - lastProg > 12000 && !$('rsKick')) msg('A análise parece parada. <button id="rsKick" class="primary" style="min-height:40px;margin-top:6px">▶ Continuar</button>', true), $('rsKick').onclick = () => { window.__forceResume = true; lastProg = performance.now(); msg('Continuando de onde parou…'); }; }, 3000);
+  let lastProg = performance.now(); const stuckW = setInterval(() => { if (!running || !fast) { clearInterval(stuckW); return; } if (ANA_PAUSE) { lastProg = performance.now(); return; } if (!document.hidden && performance.now() - lastProg > 12000 && !$('rsKick')) msg('A análise parece parada. <button id="rsKick" class="primary" style="min-height:40px;margin-top:6px">▶ Continuar</button>', true), $('rsKick').onclick = () => { window.__forceResume = true; lastProg = performance.now(); msg('Continuando de onde parou…'); }; }, 3000);
   let lastOutAt = performance.now(), recov = 0, skipped = 0, hard = false, lastFailK = -1, sameFail = 0, pausedMsg = false, lastSave = performance.now();
   const mkDec = () => { const d = new VideoDecoder({ output: onFrame, error: e => { failed = e; } }); d.configure(cfg); return d; };
   let dec; try { dec = mkDec(); } catch (e) { return false; }
@@ -6483,7 +6489,7 @@ async function fastAnalyze(file) {
   // vai até o fim de verdade: se o decodificador cair (celular em segundo plano, memória, trecho estragado), recomeça do quadro-chave antes do último quadro analisado
   for (;;) {
   while (i < n && running) {
-    while (ANA_PAUSE && running) await sleep(150); // pausado para corrigir o aro: continua do mesmo ponto
+    if (ANA_PAUSE && running) { while (ANA_PAUSE && running) await sleep(150); lastOutAt = performance.now(); lastProg = performance.now(); } // pausado para corrigir o aro: continua do mesmo ponto, sem o vigia achar que travou
     if (document.hidden) { if (!pausedMsg) { pausedMsg = true; msg('A análise pausou porque o app saiu da tela. Volte para o app que ela continua de onde parou.'); } await whenVisible(); keepAwake(true); lastOutAt = performance.now(); }
     if (pausedMsg && !document.hidden) { pausedMsg = false; msg('Análise continuando de onde parou…'); }
     if (performance.now() - lastSave > 30000 && A.shots.length) { lastSave = performance.now(); try { saveCur(); } catch (e) {} }
