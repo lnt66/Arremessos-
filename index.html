@@ -4002,7 +4002,7 @@ function lpGrab() {
 }
 async function lpShot(sh) { // roda o esqueleto nos recortes do arremesso
   if (!LP.on) return false; const P = await loadPose().catch(() => null); if (!P) { LP.fail++; return false; }
-  const Fr = LP.buf.filter(f => f.t >= sh.t - 1.8 && f.t <= sh.t + 0.65); if (Fr.length < 8) return false;
+  const Fr = LP.buf.filter(f => f.t >= sh.t - 1.8 && f.t <= sh.t + 0.9); if (Fr.length < 8) return false;
   const F = []; for (const f of Fr) { try { poseTs += 40; const r = P.detectForVideo(f.c, poseTs), lm = r && r.landmarks && r.landmarks[0];
       F.push({ t: f.t, lm: lm ? lm.map(q => ({ x: f.crop[0] + q.x * f.crop[2], y: f.crop[1] + q.y * f.crop[3], v: q.visibility == null ? 1 : q.visibility })) : null }); } catch (e) {} await sleep(0); }
   const m = bodyMetrics(F, sh.t); try { sh.trk = poseTrk(F); } catch (e) {}
@@ -4014,7 +4014,7 @@ async function lpShot(sh) { // roda o esqueleto nos recortes do arremesso
 // o esqueleto roda em segundo plano quando você para o ao vivo — o celular fica leve e não esquenta no treino
 LP.saved = [];
 function lpKeep(sh) { // guarda as fotos do arremesso (1,8 s antes até 0,65 s depois)
-  setTimeout(async () => { try { const Fr = LP.buf.filter(f => f.t >= sh.t - 1.8 && f.t <= sh.t + 0.65); if (Fr.length < 8) return;
+  setTimeout(async () => { try { const Fr = LP.buf.filter(f => f.t >= sh.t - 1.8 && f.t <= sh.t + 0.9); if (Fr.length < 8) return;
     const frames = []; for (const f of Fr) { const b = await new Promise(r => f.c.toBlob(r, 'image/jpeg', 0.85)); if (b) frames.push({ t: f.t, crop: f.crop, b }); }
     const k = (cur ? cur.id : 'x') + '_' + (+sh.t).toFixed(2); LP.saved.push({ sh, frames, k }); esqPut({ k, sess: cur ? cur.id : null, t: +sh.t, frames, at: Date.now() }); } catch (e) { console.error(e); } }, 750);
 }
@@ -6190,7 +6190,8 @@ function bodyMetrics(F, t0) {
   const HM = MYH(), cm = px => px / body * HM * 100;
   // ponto mais baixo de cada pé (calcanhar ou ponta): é ele que sai do chão no salto
   const lowF = f => Math.max(P(f, 29).y, P(f, 31).y, P(f, 27).y, P(f, 30).y, P(f, 32).y, P(f, 28).y); // o pé mais baixo: o salto conta quando os dois saem do chão
-  const relF = F.filter(f => f.t >= t0 - 0.45 && f.t <= t0 + 0.25); if (!relF.length) return null;
+  // o tempo do arremesso é quando a bola começa a subir (ainda na cintura); a soltura vem 0,3 a 0,6 s depois, no alto do salto. Procura até lá
+  const relF = F.filter(f => f.t >= t0 - 0.45 && f.t <= t0 + 0.75 && vis(f, 15) + vis(f, 16) > 0.6); if (!relF.length) return null;
   const top = f => Math.min(P(f, 15).y, P(f, 16).y);
   const R = relF.reduce((b, f) => top(f) < top(b) ? f : b); // quadro da soltura: mãos no ponto mais alto
   // mão: a sua mão dominante, a não ser que a outra esteja claramente por cima (punho e cotovelo) em pelo menos 2 quadros da soltura
@@ -6207,10 +6208,10 @@ function bodyMetrics(F, t0) {
   const hpx = (() => { const v = F.filter(f => f.t <= t0 - 0.3 && vis(f, 0) > 0.5).map(f => (ank(f) - P(f, 0).y) * HN).sort((a, b) => b - a); return v.length >= 2 ? v[Math.floor(v.length * 0.2)] : body; })(); // você em pé, em pixels
   const vel = i => (lowF(G[i]) - lowF(G[i - 1])) / Math.max(0.02, G[i].t - G[i - 1].t) / hpx;
   let toI = -1, laI = -1;
-  for (let i = 1; i < G.length; i++) if (G[i].t > t0 - 0.7 && G[i].t < t0 + 0.25 && vel(i) < -0.8) { toI = i - 1; break; }
+  for (let i = 1; i < G.length; i++) if (G[i].t > R.t - 0.8 && G[i].t < R.t + 0.08 && vel(i) < -0.8) { toI = i - 1; break; } // decolagem: antes da soltura (o salto é medido em volta dela)
   if (toI >= 0) { let pk = toI; for (let i = toI; i < G.length && G[i].t < G[toI].t + 0.9; i++) if (lowF(G[i]) < lowF(G[pk])) pk = i; for (let i = pk + 1; i < G.length; i++) if (lowF(G[i]) >= lowF(G[toI]) - hpx * 0.03 || (i > pk + 1 && vel(i) < 0.3 && lowF(G[i]) > lowF(G[pk]) + hpx * 0.05)) { laI = i; break; } }
   const gA = toI >= 0 ? Math.max(...G.filter(f => f.t >= G[toI].t - 0.4 && f.t <= G[toI].t).map(lowF)) : null, gB = laI >= 0 ? Math.max(...G.filter(f => f.t >= G[laI].t && f.t <= G[laI].t + 0.35).map(lowF)) : null; // o quadro da decolagem pode já estar um pouco no ar
-  const ground = t => { if (toI < 0) { const pr = G.filter(f => f.t >= t0 - 0.6 && f.t <= t0 - 0.25); return medN((pr.length ? pr : F.slice(0, 3)).map(lowF)); } const a = G[toI], b = laI >= 0 ? G[laI] : null; if (!b || t <= a.t) return gA; if (t >= b.t) return gB; return gA + (gB - gA) * (t - a.t) / (b.t - a.t); };
+  const ground = t => { if (toI < 0) { const pr = G.filter(f => f.t >= R.t - 1.0 && f.t <= R.t - 0.55); return medN((pr.length ? pr : F.slice(0, 3)).map(lowF)); } const a = G[toI], b = laI >= 0 ? G[laI] : null; if (!b || t <= a.t) return gA; if (t >= b.t) return gB; return gA + (gB - gA) * (t - a.t) / (b.t - a.t); };
   const base = ground(R.t);
   let lift = 0; if (toI >= 0) for (let i = toI + 1; i < G.length && (laI < 0 || i < laI); i++) lift = Math.max(lift, ground(G[i].t) - lowF(G[i]));
   // altura pelo tamanho do corpo: em pé, o tornozelo fica numa altura da imagem que depende só da distância (o tamanho do corpo diz a distância);
@@ -6219,12 +6220,12 @@ function bodyMetrics(F, t0) {
   try {
     const LT = HM * 0.30, FL = floorNow(), kk0 = (FL.hc - 0.02) / LT, Q = F.filter(f => vis(f, 11) > 0.5 && vis(f, 12) > 0.5 && (ank(f) - P(f, 0).y) > 15).map(f => ({ t: f.t, bp: (P(f, 23).y + P(f, 24).y) / 2 - (P(f, 11).y + P(f, 12).y) / 2, a: lowF(f) })).filter(q => q.bp > 6); // tamanho pelo tronco (nariz até o quadril): não muda quando o pé estica no salto
     // chão aprendido no próprio arremesso: com os pés no chão, altura do tornozelo na imagem = a + k × tamanho do corpo (vale em qualquer distância)
-    const gnd = Q.filter(q => q.t <= t0 - 0.5 || q.t >= t0 + 0.45);
+    const gnd = Q.filter(q => q.t <= R.t - 0.75 || q.t >= R.t + 0.5);
     if (gnd.length >= 4) {
       const mb = gnd.reduce((t, q) => t + q.bp, 0) / gnd.length, spread = Math.max(...gnd.map(q => q.bp)) - Math.min(...gnd.map(q => q.bp));
       let k = kk0; if (spread > mb * 0.08) { const ma = gnd.reduce((t, q) => t + q.a, 0) / gnd.length; let sxy = 0, sxx = 0; for (const q of gnd) { sxy += (q.bp - mb) * (q.a - ma); sxx += (q.bp - mb) ** 2; } const kf = sxy / sxx; if (kf > 0.6 && kf < 4.5) k = kf; }
       const a0 = medN(gnd.map(q => q.a - k * q.bp)), lmm = q => ((a0 + k * q.bp) - q.a) * LT / q.bp;
-      const fl = Q.filter(q => q.t >= t0 - 0.35 && q.t <= t0 + 0.4).map(lmm).sort((x, y) => y - x);
+      const fl = Q.filter(q => q.t >= R.t - 0.3 && q.t <= R.t + 0.25).map(lmm).sort((x, y) => y - x);
       if (fl.length >= 3) { const j2 = Math.max(0, fl[1] * 100); jcm = j2; lift = j2 / (HM * 100) * hpx; }
     }
   } catch (e) {}
@@ -6239,7 +6240,7 @@ function bodyMetrics(F, t0) {
   // escala (pixels por metro) pela sua altura em pé: ombros até o calcanhar = 81,8% da altura. É 3× mais longo que o tronco, então erra 3× menos;
   // e ombros e calcanhares aparecem bem mesmo de costas para a câmera. Sem quadros em pé suficientes, usa o tronco como antes.
   const heelY = f => Math.max(P(f, 29).y, P(f, 30).y, P(f, 27).y, P(f, 28).y), shY = f => (P(f, 11).y + P(f, 12).y) / 2;
-  const stand = F.filter(f => f.t >= t0 - 1.4 && f.t <= (toI >= 0 ? G[toI].t - 0.35 : t0 - 0.6) && vis(f, 11) > 0.5 && vis(f, 12) > 0.5 && (vis(f, 29) > 0.4 || vis(f, 30) > 0.4)).map(f => (heelY(f) - shY(f)) / (CALK() * HM)).filter(v => v > 5).sort((x, y) => x - y);
+  const stand = F.filter(f => f.t >= t0 - 1.4 && f.t <= (toI >= 0 ? G[toI].t - 0.35 : R.t - 0.9) && vis(f, 11) > 0.5 && vis(f, 12) > 0.5 && (vis(f, 29) > 0.4 || vis(f, 30) > 0.4)).map(f => (heelY(f) - shY(f)) / (CALK() * HM)).filter(v => v > 5).sort((x, y) => x - y);
   const tor = medN(F.filter(f => Math.abs(f.t - R.t) < 0.3 && vis(f, 11) > 0.5).map(f => (P(f, 23).y + P(f, 24).y) / 2 - (P(f, 11).y + P(f, 12).y) / 2));
   const pxm = stand.length >= 3 ? stand[Math.floor(stand.length * 0.6)] : tor && tor > 6 ? tor / (HM * 0.30) : body / HM; let relH = (base - top(R)) / pxm + 0.17; // 60%: ignora quadros meio agachados
   try { const W = A.plPts(R.t - 0.12, R.t + 0.2).filter(g => g.b), wx = P(R, side[2]).x, wy = P(R, side[2]).y;
@@ -6309,7 +6310,7 @@ async function bodyPass(file, info, cfg, tok, onShot) {
   const fc = document.createElement('canvas'); fc.width = FW; fc.height = FH; const fx = fc.getContext('2d', { willReadFrequently: false });
   const cc = document.createElement('canvas'), cx2 = cc.getContext('2d');
   const k480 = FW / 480;
-  const plan = s => { const T = []; for (let t = s.t - 1.6; t < s.t - 0.5; t += 0.18) T.push(t); for (let t = s.t - 0.5; t <= s.t + 0.6001; t += 0.066) T.push(t); return T; };
+  const plan = s => { const T = []; for (let t = s.t - 1.6; t < s.t - 0.5; t += 0.18) T.push(t); for (let t = s.t - 0.5; t <= s.t + 0.8501; t += 0.066) T.push(t); return T; };
   let C = null; // trecho atual: { want, wi, F, crop, cw, ch }
   const onFrame = fr => { try {
     if (!C) return; const vt = fr.timestamp / 1e6 - cts0 / ts;
@@ -6336,7 +6337,7 @@ async function bodyPass(file, info, cfg, tok, onShot) {
   for (const s of L2) {
     if (tok !== bodyTok) break;
     while (document.hidden && tok === bodyTok) await sleep(500); if (tok !== bodyTok) break; // app em segundo plano: espera voltar em vez de travar o decodificador
-    const tA = s.t - 1.6, tB = s.t + 0.6;
+    const tA = s.t - 1.6, tB = s.t + 0.85;
     let box = A.plBox(tA, tB), crop;
     if (box) { const bw = box[2] - box[0], bh = box[3] - box[1], cxm = (box[0] + box[2]) / 2, cym = (box[1] + box[3]) / 2; const hh = Math.max(bh * 1.5, bw * 1.2, 60), ww = Math.max(bw * 1.6, hh * 0.8); crop = [Math.max(0, cxm - ww / 2), Math.max(0, cym - hh / 2), 0, 0]; crop[2] = Math.min(480 - crop[0], ww); crop[3] = Math.min(FH / k480 - crop[1], hh); }
     else crop = [0, 0, 480, FH / k480];
