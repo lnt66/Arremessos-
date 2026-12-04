@@ -2797,7 +2797,9 @@ $('sessList').onclick = e => {
   const lsb = e.target.closest('button[data-ls]'); if (lsb) { lsOpen(lsb.dataset.ls); return; }
   const v = e.target.closest('button[data-v]'), x = e.target.closest('button[data-x]'), o = e.target.closest('button[data-o]');
   if (o) { openDet = openDet === o.dataset.o ? null : o.dataset.o; renderHist(); }
-  if (v) { viewSess = findSess(v.dataset.v); court(); $('viewing').scrollIntoView({ block: 'nearest' }); }
+  if (v) { viewSess = findSess(v.dataset.v); // o mapa fica na aba Quadra: vai até ela e mostra o mapa deste treino
+    const tb = [...$('tabs').children].find(b => b.dataset.t === 'quadra'); if (tb) tb.click(); viewSess = findSess(v.dataset.v); court();
+    setTimeout(() => { const c = $('court'), nav = $('tabs'); if (c) window.scrollTo({ top: Math.max(0, $('viewing').getBoundingClientRect().top + scrollY - (nav ? nav.getBoundingClientRect().height : 0) - 60), behavior: 'smooth' }); }, 60); }
   if (x) { const id = x.dataset.x; if (delArm === id) { delArm = null; for (const k of (DAYS[id] && DAYS[id].ids) || [id]) delSess(k); } else { delArm = id; renderHist(); } }
 };
 $('bBack').onclick = () => { viewSess = null; court(); };
