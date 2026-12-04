@@ -242,6 +242,7 @@ tr.cur td{background:#2b2012}
         <label class="btn pick alt">Não abriu a galeria? Toque aqui<input type="file" id="fAny" aria-label="Escolher arquivo de vídeo"></label>
         <label class="row"><input type="checkbox" id="mkAsk"> Marcar as linhas do chão antes de analisar o vídeo</label>
         <button id="bStop" hidden>Parar</button>
+        <button id="bMidHoop" hidden>◎ Corrigir o aro aqui</button>
       </div>
       <div class="board">
         <div><small>Arremessos</small><strong id="sA">0</strong></div>
@@ -1390,6 +1391,7 @@ function begin() {
   loop();
 }
 function stopAll() {
+  ANA_PAUSE = false; MIDMK = false; try { $('bMidHoop').hidden = true; } catch (e) {}
   running = false; demo = null; reviewing = false; clearTimeout(revTimer); try { stopClip(); vid.style.transform = ''; } catch (e) {}
   if (stream) { stream.getTracks().forEach(t => t.stop()); stream = null; }
   vid.pause(); $('bStop').hidden = true;
@@ -1853,7 +1855,11 @@ function startMark() {
   status('Toque bem em cima do aro na imagem', 'warn'); msg('Toque no aro (o anel laranja embaixo da tabela). Se errar, é só tocar de novo.');
   $('stage').scrollIntoView({ behavior: 'smooth', block: 'start' });
 }
-let markImg = null;
+let markImg = null, ANA_PAUSE = false, MIDMK = false;
+$('bMidHoop').onclick = () => { if (!(fast && running) || !proc.width) return; ANA_PAUSE = true; MIDMK = true; markMode = true;
+  markImg = pctx.getImageData(0, 0, proc.width, proc.height); demoC.width = proc.width; demoC.height = proc.height; demoX.putImageData(markImg, 0, 0); demoC.hidden = false; octx.clearRect(0, 0, ov.width, ov.height);
+  status('Pausado: toque bem em cima do aro', 'warn'); try { $('stage').scrollIntoView({ block: 'start' }); } catch (e) {} msg('Análise pausada nesta imagem. Toque no aro (o anel laranja). Os arremessos já contados continuam; daqui em diante vale o aro novo.'); };
+const midGo = () => { MIDMK = false; markMode = false; ANA_PAUSE = false; msg(''); status('Analisando com o aro corrigido…', 'on'); };
 function markAt(x, y) {
   const r = A.hoopFromTap(markImg.data, markImg.width, markImg.height, Math.round(x), Math.round(y));
   const P = profile || { videos: 0, shots: 0, fixes: 0 };
@@ -1864,6 +1870,9 @@ function markAt(x, y) {
   const s = Math.min(ov.width / W, ov.height / H), ox = (ov.width - W * s) / 2, oy = (ov.height - H * s) / 2;
   octx.clearRect(0, 0, ov.width, ov.height); octx.strokeStyle = '#3fd0e0'; octx.lineWidth = 3 * dpr;
   octx.beginPath(); octx.ellipse(ox + h.cx * W * s, oy + h.y * H * s, Math.max(6, h.w * W * s / 2 + 3), Math.max(4, (h.bot - h.top) * H * s / 2 + 2), 0, 0, Math.PI * 2); octx.stroke();
+  if (MIDMK) { try { A.setHoopAt(h.cx * W, h.y * H); } catch (e) { console.error(e); } status('Aro corrigido', 'on');
+    msg(`${r.found ? 'Achei o aro onde você tocou.' : 'Marquei o ponto onde você tocou.'} Se o círculo azul estiver certo: <button id="midGo" class="primary" style="min-height:44px;margin-top:6px">▶ Continuar daqui</button> (ou toque de novo no aro)`, true);
+    $('midGo').onclick = midGo; return; }
   status('Aro marcado e salvo', 'on');
   msg(r.found ? 'Achei o aro onde você tocou. Ele fica salvo para os próximos vídeos. Toque em "Analisar de novo" para recontar este vídeo.' : 'Marquei o ponto onde você tocou. Se o círculo azul não estiver em cima do aro, toque de novo. Depois toque em "Analisar de novo".');
   $('bRedo').hidden = !lastFile; renderLearn();
@@ -6434,7 +6443,7 @@ async function fastAnalyze(file) {
   snap = null; snap0 = null;
   const t0w = performance.now(); let nextT = startAt, done = 0, lastUI = 0, failed = null, shown = 0;
   let lastR = 0;
-  const prog = vt => {
+  const prog = vt => { try { $('bMidHoop').hidden = !(fast && running); } catch (e) {}
     anaVt = vt; if (performance.now() - lastR > 1200 && A.shots.length) { lastR = performance.now(); try { render(); } catch (e) {} }
     const f = Math.min(1, vt / info.dur), el = (performance.now() - t0w) / 1000, left = f > 0.02 ? el * (1 - f) / f : null;
     $('pFill').style.width = (f * 100).toFixed(1) + '%';
@@ -6474,6 +6483,7 @@ async function fastAnalyze(file) {
   // vai até o fim de verdade: se o decodificador cair (celular em segundo plano, memória, trecho estragado), recomeça do quadro-chave antes do último quadro analisado
   for (;;) {
   while (i < n && running) {
+    while (ANA_PAUSE && running) await sleep(150); // pausado para corrigir o aro: continua do mesmo ponto
     if (document.hidden) { if (!pausedMsg) { pausedMsg = true; msg('A análise pausou porque o app saiu da tela. Volte para o app que ela continua de onde parou.'); } await whenVisible(); keepAwake(true); lastOutAt = performance.now(); }
     if (pausedMsg && !document.hidden) { pausedMsg = false; msg('Análise continuando de onde parou…'); }
     if (performance.now() - lastSave > 30000 && A.shots.length) { lastSave = performance.now(); try { saveCur(); } catch (e) {} }
@@ -6520,7 +6530,7 @@ async function fastAnalyze(file) {
   failed = hard ? (failed || new Error('sem quadros')) : skipped > 0.5 ? new Error('trechos pulados') : null; if (recov && !skipped && !hard) msg('');
   if (failed && !A.shots.length && done < 5) { running = false; $('prog').hidden = true; keepAwake(false); return false; }
   const stopped = !running;
-  running = false; fast = false; reviewable = true; $('bStop').hidden = true;
+  running = false; fast = false; reviewable = true; $('bStop').hidden = true; $('bMidHoop').hidden = true; ANA_PAUSE = false; MIDMK = false;
   if (!stopped) { try { A.flush(info.dur); A.finalize(); applyPend(); } catch (e) { console.error(e); } } pendFx = []; // decide cada arremesso olhando a trajetória completa
   if (!stopped && A.hoop && bgMed) { try { sceneSave(bgMed); } catch (e) {} } bgMed = null;
   if (!stopped) { try { const had = !!MARKS, mr = marksFromImgs(mkImgs); setMarks(mr, A.hoop); applyGeo();
