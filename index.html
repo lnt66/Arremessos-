@@ -1148,8 +1148,33 @@ function createAnalyzer(opt) {
       out.push({ n: 0, t: s2.t0, made: p >= 0.5, p, f, occ, dNear: 1, doubt: false, rel: null, geo: null, hidden: true });
       recovered++;
     }
+    // arremesso pelo lançamento: a bola sai da mão subindo forte em direção à cesta; se some (por cima do vídeo, atrás de você ou no escuro), segue a trajetória.
+    // Conta mesmo sem ver a chegada no aro (entrou, bateu e voltou ou passou longe)
+    try {
+      const bp = pts.filter(f => !f.b.w).map(f => ({ t: f.t, x: f.b.x, y: f.b.y, d: Math.max(3, f.b.d) }));
+      const stat = bp.filter(p => bp.filter(q => Math.abs(q.t - p.t) < 1.5 && Math.abs(q.x - p.x) < 4 && Math.abs(q.y - p.y) < 4).length >= 6); // manchas paradas (linhas do chão, objetos laranja)
+      const mv = bp.filter(p => !stat.includes(p)), TR = [];
+      for (const p of mv) { let best = null, bd = 1e9; for (const T of TR) { const q = T[T.length - 1], dt = p.t - q.t; if (dt <= 0 || dt > 0.25) continue; const dd = Math.hypot(p.x - q.x, p.y - q.y); if (dd <= 15 + 700 * dt && p.d / q.d > 0.4 && p.d / q.d < 2.5 && dd < bd) { bd = dd; best = T; } } if (best) best.push(p); else TR.push([p]); }
+      const used = out.map(x => [x.t, x.ta != null ? x.ta : x.t]);
+      for (const T of TR) for (let i = 0; i < T.length - 2;) {
+        let j = i; while (j + 1 < T.length && T[j + 1].y < T[j].y + 1) j++;
+        const run = T.slice(i, j + 1); i = Math.max(j, i + 1); if (run.length < 3) continue;
+        const a0 = run[0], a1 = run[run.length - 1], dur = a1.t - a0.t, dm = run.map(r => r.d).sort((x, y) => x - y)[run.length >> 1], rise = a0.y - a1.y, lost = j === T.length - 1;
+        if (dur < 0.1 || rise <= 0) continue;
+        const riseM = rise * 0.24 / dm, vM = rise / dur * 0.24 / dm, v0M = lost ? vM : vM * 2, shrink = a1.d / a0.d;
+        const top = lost ? a1.y - (rise / dur) ** 2 / (2 * 40.8 * dm) : a1.y; // continua a subida pela gravidade (bola de 24 cm)
+        const prev = T.filter(p => p.t >= a0.t - 0.35 && p.t < a0.t), fall = prev.length ? (a0.y - prev[0].y) / (a0.t - prev[0].t) * 0.24 / dm : 0; // vinha caindo: quique no chão, não arremesso
+        const toward = Math.abs(a1.x - h.cx) <= w * 5 || Math.abs(a1.x - h.cx) < Math.abs(a0.x - h.cx) - w;
+        if (!(riseM >= 0.5 && a0.y > rimY + w * 1.5 && top < rimY + w * 0.5 && dm >= w * 0.3 && fall < 2.5 && toward && (v0M >= 3.5 || (lost && shrink <= 0.75 && riseM >= 0.8)))) continue;
+        if (used.some(([t, ta]) => a0.t > t - 1.2 && a0.t < Math.max(t, ta) + 2.5)) continue; // já contado (ou rebote dele)
+        used.push([a0.t, a1.t + 1]);
+        out.push({ n: 0, t: a0.t, ta: a1.t, made: false, p: 0.3, f: null, occ: 0, dNear: 1, doubt: true, rel: null, geo: null, launch: true, lost });
+        recovered++;
+        if (globalThis.DBGF) console.log('LAUNCH', a0.t.toFixed(2), a1.t.toFixed(2), lost ? 'lost' : 'apex', riseM.toFixed(1), v0M.toFixed(1), shrink.toFixed(2));
+      }
+    } catch (e) { console.error(e); }
     { // descarta o que claramente não foi arremesso: bola quase não vista no aro, era só o seu corpo, ou trajetória impossível
-      const keep = x => x.hidden || x.rev || x.p >= 0.5 || !((x.nearN != null && x.nearN <= 2) || (x.inBody >= 0.95 && x.nearN >= 5) || (x.f && x.f.xin > 18));
+      const keep = x => x.hidden || x.launch || x.rev || x.p >= 0.5 || !((x.nearN != null && x.nearN <= 2) || (x.inBody >= 0.95 && x.nearN >= 5) || (x.f && x.f.xin > 18));
       for (let k = out.length - 1; k >= 0; k--) if (!keep(out[k])) { out.splice(k, 1); rejected++; }
     }
     for (const x of shots) if (x.manual) out.push(x);
