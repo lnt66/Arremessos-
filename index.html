@@ -6216,7 +6216,7 @@ function bodyMetrics(F, t0) {
   let lift = 0; if (toI >= 0) for (let i = toI + 1; i < G.length && (laI < 0 || i < laI); i++) lift = Math.max(lift, ground(G[i].t) - lowF(G[i]));
   // altura pelo tamanho do corpo: em pé, o tornozelo fica numa altura da imagem que depende só da distância (o tamanho do corpo diz a distância);
   // no ar, o corpo tem o mesmo tamanho e o tornozelo sobe. Funciona mesmo andando para a frente ou para trás (com as marcas no chão, fica ainda mais preciso)
-  let jcm = lift / hpx * HM * 100;
+  let jcm = lift / hpx * HM * 100, jUnk = false;
   try {
     const LT = HM * 0.30, FL = floorNow(), kk0 = (FL.hc - 0.02) / LT, Q = F.filter(f => vis(f, 11) > 0.5 && vis(f, 12) > 0.5 && (ank(f) - P(f, 0).y) > 15).map(f => ({ t: f.t, bp: (P(f, 23).y + P(f, 24).y) / 2 - (P(f, 11).y + P(f, 12).y) / 2, a: lowF(f) })).filter(q => q.bp > 6); // tamanho pelo tronco (nariz até o quadril): não muda quando o pé estica no salto
     // chão aprendido no próprio arremesso: com os pés no chão, altura do tornozelo na imagem = a + k × tamanho do corpo (vale em qualquer distância)
@@ -6225,8 +6225,15 @@ function bodyMetrics(F, t0) {
       const mb = gnd.reduce((t, q) => t + q.bp, 0) / gnd.length, spread = Math.max(...gnd.map(q => q.bp)) - Math.min(...gnd.map(q => q.bp));
       let k = kk0; if (spread > mb * 0.08) { const ma = gnd.reduce((t, q) => t + q.a, 0) / gnd.length; let sxy = 0, sxx = 0; for (const q of gnd) { sxy += (q.bp - mb) * (q.a - ma); sxx += (q.bp - mb) ** 2; } const kf = sxy / sxx; if (kf > 0.6 && kf < 4.5) k = kf; }
       const a0 = medN(gnd.map(q => q.a - k * q.bp)), lmm = q => ((a0 + k * q.bp) - q.a) * LT / q.bp;
-      const fl = Q.filter(q => q.t >= R.t - 0.3 && q.t <= R.t + 0.25).map(lmm).sort((x, y) => y - x);
-      if (fl.length >= 3) { const j2 = Math.max(0, fl[1] * 100); jcm = j2; lift = j2 / (HM * 100) * hpx; }
+      // salto pela física: no ar o pé faz uma parábola com a gravidade conhecida (z = J − 4,9·(t − pico)²). Ajusta essa curva em todos os quadros em volta da soltura:
+      // a tremida do esqueleto se cancela entre os quadros, em vez de um quadro tremido virar "salto"
+      const Qs = Q.slice().sort((x, y) => x.t - y.t), gq = Qs.filter(q => q.t <= R.t - 0.75 || q.t >= R.t + 0.5).map(lmm), g0 = gq.length >= 3 ? medN(gq) : 0;
+      const win = Qs.filter(q => q.t >= R.t - 0.6 && q.t <= R.t + 0.6).map(q => ({ t: q.t, z: lmm(q) - g0 }));
+      if (win.length >= 5) { let bJ = 0, bc = Infinity;
+        for (let tp = R.t - 0.35; tp <= R.t + 0.25; tp += 0.01) for (let J = 0; J <= 0.6; J += 0.005) { let c = 0; for (const q of win) { const m = Math.max(0, J - 4.905 * (q.t - tp) ** 2), e = q.z - m; c += Math.min(e * e, 0.04); } if (c < bc - 1e-12) { bc = c; bJ = J; } }
+        const s2 = gq.length >= 4 ? gq.reduce((t, v) => t + (v - g0) ** 2, 0) / gq.length : 0.0004, c0 = win.reduce((t, q) => t + Math.min(q.z * q.z, 0.04), 0);
+        if (c0 - bc < 6 * s2) { if (bJ > 0.04 && s2 > 0.025 ** 2) jUnk = true; bJ = 0; } // tremida grande: em vez de dizer 0, diz que não deu para medir // a curva do salto não explica os quadros melhor do que "ficou no chão" + tremida: não houve salto que dê para medir
+        jcm = bJ * 100 < 2 ? 0 : bJ * 100; lift = jcm / (HM * 100) * hpx; }
     }
   } catch (e) {}
   // conferência pela física: tempo no ar → altura do salto (h = g·T²/8), sem depender da escala da imagem.
@@ -6235,7 +6242,7 @@ function bodyMetrics(F, t0) {
     const thP = hpx * 0.04, cross = (i, gr) => { const a = G[i - 1], b = G[i], ya = gr - lowF(a), yb = gr - lowF(b); return ya === yb ? b.t : a.t + (thP - ya) / (yb - ya) * (b.t - a.t); };
     let iU = -1, iD = -1; for (let i = Math.max(1, toI - 1); i <= laI + 1 && i < G.length; i++) { const y = gA - lowF(G[i]), yp = gA - lowF(G[i - 1]); if (iU < 0 && yp < thP && y >= thP) iU = i; if (iU >= 0 && i > iU && (gB - lowF(G[i - 1])) >= thP && (gB - lowF(G[i])) < thP) { iD = i; break; } }
     if (iU > 0 && iD > 0) { const T = cross(iD, gB) - cross(iU, gA); if (T > 0.2 && T < 1.0) jFl = (9.81 * T * T / 8 + thP / hpx * HM) * 100; } } } catch (e) {}
-  if (jFl != null && jcm > 0) { if (Math.abs(jFl - jcm) < Math.max(8, jcm * 0.35)) jcm = jcm * 0.65 + jFl * 0.35; } // as duas medidas concordam: média; se discordam muito, fica a da imagem
+  if (jFl != null && jcm > 0) { if (Math.abs(jFl - jcm) < Math.max(8, jcm * 0.35)) jcm = jcm * 0.65 + jFl * 0.35; else jcm = Math.min(jcm, jFl); } // as duas medidas concordam: média; se discordam muito, fica a menor (nunca aumentar o salto por erro)
   // soltura: centro da bola quando sai da mão, medido do chão; sem a bola, o punho mais 17 cm (mão e meia bola)
   // escala (pixels por metro) pela sua altura em pé: ombros até o calcanhar = 81,8% da altura. É 3× mais longo que o tronco, então erra 3× menos;
   // e ombros e calcanhares aparecem bem mesmo de costas para a câmera. Sem quadros em pé suficientes, usa o tronco como antes.
@@ -6262,7 +6269,7 @@ function bodyMetrics(F, t0) {
   const hipX = f => (P(f, 23).x + P(f, 24).x) / 2, fd = Wf.length ? Math.abs(hipX(R) - hipX(Wf[di])) / body : null;
   const xs = FIG.map(i => P(R, i).x), ys = FIG.map(i => P(R, i).y), x0 = Math.min(...xs), y0 = Math.min(...ys), sc = Math.max(Math.max(...xs) - x0, Math.max(...ys) - y0) || 1;
   const phh = proc.height || 270;
-  return saneBody({ tp: tp == null ? null : +tp.toFixed(2), pz: +pz.toFixed(2), fd: fd == null ? null : +fd.toFixed(3), rr: +(relH / HM).toFixed(3), jr: +(lift / hpx).toFixed(3), f: fp[0] != null ? [+(fp[0] / 480).toFixed(4), +(fp[1] / phh).toFixed(4)] : null, nz: nz ? [+(nz[0] / 480).toFixed(4), +(nz[1] / phh).toFixed(4)] : null, tq: tor2 > 5 ? +(tor2 / 480).toFixed(4) : null, sh: 1, ft2: fL[0] != null && fR[0] != null ? [+(fL[0] / 480).toFixed(4), +(fL[1] / phh).toFixed(4), +(fR[0] / 480).toFixed(4), +(fR[1] / phh).toFixed(4)] : null, o: fp[0] != null && hStand ? [+(fp[0] / 480).toFixed(4), +(fp[1] / phh).toFixed(4), +(hStand / phh).toFixed(4)] : null, h, e: e == null ? null : Math.round(e), k: isFinite(k) ? Math.round(k) : null, j: jcm > 95 ? null : Math.round(jcm), r: +relH.toFixed(2), lm: FIG.map(i => [+((P(R, i).x - x0) / sc).toFixed(2), +((P(R, i).y - y0) / sc).toFixed(2)]) });
+  return saneBody({ tp: tp == null ? null : +tp.toFixed(2), pz: +pz.toFixed(2), fd: fd == null ? null : +fd.toFixed(3), rr: +(relH / HM).toFixed(3), jr: +(lift / hpx).toFixed(3), f: fp[0] != null ? [+(fp[0] / 480).toFixed(4), +(fp[1] / phh).toFixed(4)] : null, nz: nz ? [+(nz[0] / 480).toFixed(4), +(nz[1] / phh).toFixed(4)] : null, tq: tor2 > 5 ? +(tor2 / 480).toFixed(4) : null, sh: 1, ft2: fL[0] != null && fR[0] != null ? [+(fL[0] / 480).toFixed(4), +(fL[1] / phh).toFixed(4), +(fR[0] / 480).toFixed(4), +(fR[1] / phh).toFixed(4)] : null, o: fp[0] != null && hStand ? [+(fp[0] / 480).toFixed(4), +(fp[1] / phh).toFixed(4), +(hStand / phh).toFixed(4)] : null, h, e: e == null ? null : Math.round(e), k: isFinite(k) ? Math.round(k) : null, j: jcm > 95 || jUnk ? null : Math.round(jcm), r: +relH.toFixed(2), lm: FIG.map(i => [+((P(R, i).x - x0) / sc).toFixed(2), +((P(R, i).y - y0) / sc).toFixed(2)]) });
 }
 function showBody(s) {
   const b = s && s.body, box = $('fxBody');
