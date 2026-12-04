@@ -687,7 +687,8 @@ function createAnalyzer(opt) {
     return best ? { x0: best.x0, x1: best.x1, top: best.y0, bot: best.y1, y: (best.y0 + best.y1) / 2, w: best.w, cx: best.x } : null;
   }
 
-  function setHoopAt(px, py) { // fallback opcional: toque
+  function setHoopAt(px, py, given) { // fallback opcional: toque
+    if (given && given.w > 0) { hoop = { ...given }; manual = true; armed = false; shot = null; return; } // aro já medido no toque (anel inteiro): usa exatamente ele
     let best = null, bd = 1e9;
     for (let i = 0, j = 0; i < N; i++, j += 3) rimM[i] = (bg[j] > 80 && bg[j + 1] < 0.65 * bg[j] && bg[j + 2] < 0.55 * bg[j]) ? 1 : 0;
     dilate(rimM);
@@ -1940,7 +1941,7 @@ function markAt(x, y) {
   octx.clearRect(0, 0, ov.width, ov.height); octx.strokeStyle = '#3fd0e0'; octx.lineWidth = 3 * dpr;
   octx.beginPath(); octx.ellipse(ox + h.cx * W * s, oy + h.y * H * s, Math.max(6, h.w * W * s / 2 + 3), Math.max(4, (h.bot - h.top) * H * s / 2 + 2), 0, 0, Math.PI * 2); octx.stroke();
   if (PRE) { status('Aro marcado', 'on'); prePrompt(); return; }
-  if (MIDMK) { try { A.setHoopAt(h.cx * W, h.y * H); } catch (e) { console.error(e); } status('Aro corrigido', 'on');
+  if (MIDMK) { try { A.setHoopAt(h.cx * W, h.y * H, { x0: h.x0 * W, x1: h.x1 * W, top: h.top * H, bot: h.bot * H, y: h.y * H, w: h.w * W, cx: h.cx * W }); } catch (e) { console.error(e); } status('Aro corrigido', 'on');
     msg(`${r.found ? 'Achei o aro onde você tocou.' : 'Marquei o ponto onde você tocou.'} Se o círculo azul estiver certo: <button id="midGo" class="primary" style="min-height:44px;margin-top:6px">▶ Continuar daqui</button> (ou toque de novo no aro)`, true);
     $('midGo').onclick = midGo; return; }
   status('Aro marcado e salvo', 'on');
@@ -2044,7 +2045,9 @@ ov.addEventListener('click', e => {
   if (!(tapMode || (!A.hoop && running))) return;
   const r = ov.getBoundingClientRect(), pw = proc.width, ph = proc.height; if (!pw) return;
   const s = Math.min(r.width / pw, r.height / ph), ox = (r.width - pw * s) / 2, oy = (r.height - ph * s) / 2;
-  A.setHoopAt((e.clientX - r.left - ox) / s, (e.clientY - r.top - oy) / s);
+  { const tx = (e.clientX - r.left - ox) / s, ty = (e.clientY - r.top - oy) / s; let g = null;
+    try { const im = pctx.getImageData(0, 0, pw, ph), q = A.hoopFromTap(im.data, pw, ph, Math.round(tx), Math.round(ty)); if (q.found) { const h = q.hoop; g = { x0: h.x0 * pw, x1: h.x1 * pw, top: h.top * ph, bot: h.bot * ph, y: h.y * ph, w: h.w * pw, cx: h.cx * pw }; } } catch (er) {}
+    A.setHoopAt(tx, ty, g); }
   tapMode = false; status('Aro marcado', 'on');
 });
 $('bCopy').onclick = () => {
