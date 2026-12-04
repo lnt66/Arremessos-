@@ -919,12 +919,6 @@ function createAnalyzer(opt) {
       for (let i = 0, j = 0; i < N; i++, j += 3) { bg[j] = px[i * 4]; bg[j + 1] = px[i * 4 + 1]; bg[j + 2] = px[i * 4 + 2]; }
       return { ball: null, hoop, ev }; // luz/sombra mudou de repente: só reaprende o fundo, sem perder o aro
     }
-    // aro marcado por você: se a tabela ou a câmera se mexer um pouco, ele acompanha sozinho (só perto de onde você marcou e do mesmo tamanho)
-    if (manual && hoop && frameN > 6 && t - lastHoopCheck >= 1.5 && !shot) { lastHoopCheck = t; const c = findHoop();
-      if (c && Math.abs(c.cx - hoop.cx) < hoop.w * 0.6 && Math.abs(c.y - hoop.y) < hoop.w * 0.6 && Math.abs(c.w - hoop.w) < hoop.w * 0.3 && (Math.abs(c.cx - hoop.cx) > 1 || Math.abs(c.y - hoop.y) > 1)) {
-        if (nudgeC && Math.abs(c.cx - nudgeC.cx) < hoop.w * 0.2 && Math.abs(c.y - nudgeC.y) < hoop.w * 0.2) { const dx = (c.cx - hoop.cx) * 0.5, dy = (c.y - hoop.y) * 0.5;
-          hoop = { ...hoop, cx: hoop.cx + dx, x0: hoop.x0 + dx, x1: hoop.x1 + dx, y: hoop.y + dy, top: hoop.top + dy, bot: hoop.bot + dy }; ev.push({ type: 'hoopNudge', hoop }); nudgeC = null; }
-        else nudgeC = c; } else nudgeC = null; }
     // aro automático
     if (!manual && frameN > 6 && t - lastHoopCheck >= (hoop && !fromPrior ? 3 : fromPrior ? 0.5 : 0.2) && !shot) {
       lastHoopCheck = t;
@@ -936,7 +930,7 @@ function createAnalyzer(opt) {
         const far = hoop && (Math.abs(c.cx - hoop.cx) > hoop.w * 0.35 || Math.abs(c.w - hoop.w) > hoop.w * 0.3);
         if (!hoop && candHits >= 3) { hoop = c; ev.push({ type: 'hoop', hoop }); lockedAt = t; }
         else if (far && !(opt.profile && opt.profile.hoopFixed) && candHits >= (fromPrior ? 5 : 3)) { const was = fromPrior; hoop = c; fromPrior = false; keepPrior = false; ev.push({ type: was ? 'hoopMoved' : 'hoop', hoop }); lockedAt = t; }
-        else if (hoop && !far && candHits >= 2) { if (fromPrior) { fromPrior = false; keepPrior = true; ev.push({ type: 'hoopConfirmed', hoop: c }); } if (!keepPrior) hoop = c; else if (Math.abs(c.cx - hoop.cx) > 1 || Math.abs(c.y - hoop.y) > 1) { const dx = (c.cx - hoop.cx) * 0.5, dy = (c.y - hoop.y) * 0.5; hoop = { ...hoop, cx: hoop.cx + dx, x0: hoop.x0 + dx, x1: hoop.x1 + dx, y: hoop.y + dy, top: hoop.top + dy, bot: hoop.bot + dy }; } } // aro conhecido: mantém o tamanho medido, mas acompanha se a imagem mexeu um pouco
+        else if (hoop && !far && candHits >= 2) { if (fromPrior) { fromPrior = false; keepPrior = !(opt.profile && opt.profile.hoopTap); ev.push({ type: 'hoopConfirmed', hoop: c }); } if (!keepPrior) hoop = c; } // aro conhecido: confirma, mas mantém a medida salva
       }
     }
     // bola
@@ -1310,6 +1304,7 @@ $('luz').value = store('arremessos-luz') || 'auto'; $('luz').onchange = e => sto
 // câmera: o celular é o mesmo, então a lente é a mesma; o tamanho do aro na imagem dá a distância
 const FNORM = 0.4552; // distância focal ÷ largura da imagem, medida no seu vídeo de referência (aro de 0,45 m a 7 m)
 let camAutoD = null;
+try { if (localStorage.getItem('arremessos-camman') == null) localStorage.setItem('arremessos-camman', JSON.stringify({ on: 1, d: 10.2, x: 0, s: 0, h: null })); } catch (e) {}
 const CMPOS = m => { const x = (m.x || 0) * (m.s || 0); return [x, Math.sqrt(Math.max(0.25, m.d * m.d - x * x))]; };
 const CMAN = () => { try { const o = JSON.parse(store('arremessos-camman') || 'null'); return o && o.on && o.d > 1.5 ? o : null; } catch (e) { return null; } };
 function angDeg() { const cm = CMAN(); if (cm) { const P0 = CMPOS(cm); return Math.atan2(P0[0], P0[1]) * 180 / Math.PI; } const v = $('ang').value; if (v === 'linhas') { try { const c = mkCam(); if (c) return Math.atan2(c.pos[0], c.pos[1]) * 180 / Math.PI; } catch (e) {} return 0; } if (v !== 'auto') return +v || 0; let cl = 4.5; try { cl = CM.L; } catch (e) {} const d = +$('cam').value || 7, lat = Math.max(0.5, cl - 0.55); return -Math.asin(Math.min(0.99, lat / d)) * 180 / Math.PI; }
@@ -1375,6 +1370,7 @@ async function startFile(file) {
   vid.srcObject = null; if (fileURL) URL.revokeObjectURL(fileURL); fileURL = URL.createObjectURL(file); vid.src = fileURL; live = false;
   vid.onloadeddata = null;
   status('Lendo o vídeo…', 'warn'); $('chip').hidden = false; $('empty').hidden = true;
+  try { await hoopPre(file); } catch (e) { console.error(e); } markMode = false; PRE = null; demoC.hidden = true; vid.hidden = false;
   const ok = await fastAnalyze(file);
   if (ok) return;
   if (vid.error) { failVid(); return; }
@@ -1861,6 +1857,26 @@ function startMark() {
   status('Toque bem em cima do aro na imagem', 'warn'); msg('Toque no aro (o anel laranja embaixo da tabela). Se errar, é só tocar de novo.');
   $('stage').scrollIntoView({ behavior: 'smooth', block: 'start' });
 }
+// ---------- antes de cada vídeo: uma imagem dele com o aro salvo; você confirma ou toca no aro (o jeito mais simples e seguro)
+let PRE = null;
+function preCircle(h, W, H) { const rect = ov.getBoundingClientRect(), dpr = Math.min(2, devicePixelRatio || 1); ov.width = Math.round(rect.width * dpr); ov.height = Math.round(rect.height * dpr);
+  const s = Math.min(ov.width / W, ov.height / H), ox = (ov.width - W * s) / 2, oy = (ov.height - H * s) / 2; octx.clearRect(0, 0, ov.width, ov.height); if (!h) return;
+  octx.strokeStyle = '#3fd0e0'; octx.lineWidth = 3 * dpr; octx.beginPath(); octx.ellipse(ox + h.cx * W * s, oy + h.y * H * s, Math.max(6, h.w * W * s / 2 + 3), Math.max(4, ((h.bot - h.top) || h.w * 0.25) * H * s / 2 + 2), 0, 0, Math.PI * 2); octx.stroke(); }
+function prePrompt() { const has = profile && profile.hoop;
+  status(has ? 'Confira o aro antes de analisar' : 'Toque no aro antes de analisar', 'warn');
+  msg(`${has ? 'O círculo azul está em cima do aro? Se não, toque bem em cima do aro.' : 'Toque bem em cima do aro (o anel laranja).'}<br><button id="preOk" class="primary" style="min-height:48px;margin-top:6px">✓ Aro certo: analisar</button>`, true);
+  $('preOk').onclick = () => { if (!(profile && profile.hoop)) { status('Toque no aro primeiro', 'warn'); return; } const r = PRE && PRE.res; PRE = null; markMode = false; if (r) r(true); };
+  try { $('stage').scrollIntoView({ block: 'start' }); } catch (e) {} }
+async function hoopPre(file) {
+  const v = document.createElement('video'); v.muted = true; v.playsInline = true; v.preload = 'auto'; const u = URL.createObjectURL(file); v.src = u;
+  await new Promise(r => { v.onloadeddata = r; v.onerror = r; setTimeout(r, 8000); });
+  try { v.currentTime = Math.min(1.5, (v.duration || 4) / 4); await new Promise(r => { v.onseeked = r; setTimeout(r, 4000); }); } catch (e) {}
+  if (!v.videoWidth) { URL.revokeObjectURL(u); return; }
+  const W = 480, H = Math.round(W * v.videoHeight / v.videoWidth); proc.width = W; proc.height = H; pctx.drawImage(v, 0, 0, W, H); URL.revokeObjectURL(u);
+  const img = pctx.getImageData(0, 0, W, H); markImg = img; markMode = true; demoC.width = W; demoC.height = H; demoX.putImageData(img, 0, 0); demoC.hidden = false; vid.hidden = true;
+  await new Promise(res => { PRE = { res }; requestAnimationFrame(() => { preCircle(profile && profile.hoop, W, H); prePrompt(); }); });
+  msg('');
+}
 let markImg = null, ANA_PAUSE = false, MIDMK = false;
 $('bMidHoop').onclick = () => { if (!(fast && running) || !proc.width) return; ANA_PAUSE = true; MIDMK = true; markMode = true;
   markImg = pctx.getImageData(0, 0, proc.width, proc.height); demoC.width = proc.width; demoC.height = proc.height; demoX.putImageData(markImg, 0, 0); demoC.hidden = false; octx.clearRect(0, 0, ov.width, ov.height);
@@ -1869,13 +1885,14 @@ const midGo = () => { MIDMK = false; markMode = false; ANA_PAUSE = false; msg(''
 function markAt(x, y) {
   const r = A.hoopFromTap(markImg.data, markImg.width, markImg.height, Math.round(x), Math.round(y));
   const P = profile || { videos: 0, shots: 0, fixes: 0 };
-  P.hoop = r.hoop; P.hoopFixed = true; P.updated = new Date().toISOString(); profile = P; saveProfile();
+  P.hoop = r.hoop; P.hoopFixed = true; P.hoopTap = true; P.updated = new Date().toISOString(); profile = P; saveProfile();
   // desenha o aro marcado
   const h = r.hoop, W = markImg.width, H = markImg.height, rect = ov.getBoundingClientRect(), dpr = Math.min(2, devicePixelRatio || 1);
   ov.width = Math.round(rect.width * dpr); ov.height = Math.round(rect.height * dpr);
   const s = Math.min(ov.width / W, ov.height / H), ox = (ov.width - W * s) / 2, oy = (ov.height - H * s) / 2;
   octx.clearRect(0, 0, ov.width, ov.height); octx.strokeStyle = '#3fd0e0'; octx.lineWidth = 3 * dpr;
   octx.beginPath(); octx.ellipse(ox + h.cx * W * s, oy + h.y * H * s, Math.max(6, h.w * W * s / 2 + 3), Math.max(4, (h.bot - h.top) * H * s / 2 + 2), 0, 0, Math.PI * 2); octx.stroke();
+  if (PRE) { status('Aro marcado', 'on'); prePrompt(); return; }
   if (MIDMK) { try { A.setHoopAt(h.cx * W, h.y * H); } catch (e) { console.error(e); } status('Aro corrigido', 'on');
     msg(`${r.found ? 'Achei o aro onde você tocou.' : 'Marquei o ponto onde você tocou.'} Se o círculo azul estiver certo: <button id="midGo" class="primary" style="min-height:44px;margin-top:6px">▶ Continuar daqui</button> (ou toque de novo no aro)`, true);
     $('midGo').onclick = midGo; return; }
