@@ -1238,6 +1238,25 @@ function createAnalyzer(opt) {
         const bw = g.x1 - g.x0 + 1;
         if (bw >= (g.y1 - g.y0 + 1) && bw > w * 0.012 && bw < w * 0.12) best = { x0: g.x0, x1: g.x1, top: g.y0, bot: g.y1, y: (g.y0 + g.y1) / 2, w: bw, cx: (g.x0 + g.x1) / 2 };
       }
+      { // à noite o aro fica marrom e apagado: procura de novo com uma cor mais tolerante e fica com o anel mais largo
+        const R2 = Math.round(w * 0.07), xa = Math.max(0, x - R2), xb = Math.min(w - 1, x + R2), ya = Math.max(0, y - Math.round(R2 * 0.6)), yb = Math.min(h - 1, y + Math.round(R2 * 0.6));
+        const red = i => { const r = px[i * 4], g = px[i * 4 + 1], b = px[i * 4 + 2]; return r > 40 && r > g + 4 && r > b + 10 ? r - (g + b) / 2 : 0; };
+        let mx = 0; for (let yy = ya; yy <= yb; yy++) for (let xx = xa; xx <= xb; xx++) mx = Math.max(mx, red(yy * w + xx));
+        if (mx >= 12) {
+          const th = Math.max(7, mx * 0.22), ww = xb - xa + 1, hh = yb - ya + 1, m = new Uint8Array(ww * hh), sn = new Uint8Array(ww * hh), lp = [];
+          for (let yy = ya; yy <= yb; yy++) for (let xx = xa; xx <= xb; xx++) if (red(yy * w + xx) >= th) m[(yy - ya) * ww + xx - xa] = 1;
+          for (let k = 0; k < m.length; k++) { if (!m[k] || sn[k]) continue; const st = [k]; sn[k] = 1; let x0 = 1e9, x1 = -1, y0 = 1e9, y1 = -1, n = 0, sx = 0, sy = 0;
+            while (st.length) { const q = st.pop(), qx = q % ww, qy = (q / ww) | 0; n++; sx += qx; sy += qy; if (qx < x0) x0 = qx; if (qx > x1) x1 = qx; if (qy < y0) y0 = qy; if (qy > y1) y1 = qy;
+              for (let dy = -1; dy <= 1; dy++) for (let dx = -3; dx <= 3; dx++) { const nx = qx + dx, ny = qy + dy; if (nx < 0 || ny < 0 || nx >= ww || ny >= hh) continue; const nk = ny * ww + nx; if (m[nk] && !sn[nk]) { sn[nk] = 1; st.push(nk); } } }
+            if (n >= 4) lp.push({ x0: x0 + xa, x1: x1 + xa, y0: y0 + ya, y1: y1 + ya, d: Math.hypot(sx / n + xa - x, sy / n + ya - y) }); }
+          // o aro é a faixa vermelha fina e larga mais perto do toque (a rede e os suportes embaixo são manchas menores e mais altas que largas)
+          const thin = lp.filter(q => q.d < R2 && q.x1 - q.x0 + 1 >= 2 * (q.y1 - q.y0 + 1) && q.x1 - q.x0 + 1 > w * 0.012 && q.x1 - q.x0 + 1 < w * 0.12);
+          thin.sort((a, b) => (b.x1 - b.x0) - (a.x1 - a.x0) || a.d - b.d);
+          const g = thin[0], bestThin = best && best.w >= 2 * (best.bot - best.top + 1);
+          if (g) { const bw = g.x1 - g.x0 + 1;
+            if (!best || !bestThin || bw > best.w * 1.3) best = { x0: g.x0, x1: g.x1, top: g.y0, bot: g.y1, y: (g.y0 + g.y1) / 2, w: bw, cx: (g.x0 + g.x1) / 2 }; }
+        }
+      }
       const hw = w * 0.032;
       const H0 = best || { x0: x - hw / 2, x1: x + hw / 2, top: y - hw * 0.15, bot: y + hw * 0.15, y, w: hw, cx: x };
       return { found: !!best, hoop: { cx: H0.cx / w, y: H0.y / h, w: H0.w / w, x0: H0.x0 / w, x1: H0.x1 / w, top: H0.top / h, bot: H0.bot / h } };
@@ -1875,6 +1894,8 @@ async function hoopPre(file) {
   if (!v.videoWidth) { URL.revokeObjectURL(u); return; }
   const W = 480, H = Math.round(W * v.videoHeight / v.videoWidth); proc.width = W; proc.height = H; pctx.drawImage(v, 0, 0, W, H); URL.revokeObjectURL(u);
   const img = pctx.getImageData(0, 0, W, H); markImg = img; markMode = true; demoC.width = W; demoC.height = H; demoX.putImageData(img, 0, 0); demoC.hidden = false; vid.hidden = true;
+  try { const h0 = profile && profile.hoop; if (h0) { const r = A.hoopFromTap(img.data, W, H, Math.round(h0.cx * W), Math.round(h0.y * H)); // aro salvo pequeno demais (só um pedaço do anel, comum à noite): mede de novo nesta imagem
+      if (r.found && Math.abs(r.hoop.cx - h0.cx) < Math.max(h0.w, r.hoop.w) && Math.abs(r.hoop.y - h0.y) < 0.03 && r.hoop.w > h0.w * 1.3) { profile.hoop = r.hoop; profile.updated = new Date().toISOString(); saveProfile(); } } } catch (e) { console.error(e); }
   await new Promise(res => { PRE = { res }; requestAnimationFrame(() => { preCircle(profile && profile.hoop, W, H); prePrompt(); }); });
   msg('');
 }
