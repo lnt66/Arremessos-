@@ -257,6 +257,9 @@ tr.cur td{background:#2b2012}
       <div class="card" data-tab="aovivo">
         <h2>Ao vivo: o que você quer ouvir e ver</h2>
         <div class="btns"><button class="main big" id="avGo">● Começar o ao vivo</button></div>
+        <h3>🏀 Cor da bola</h3>
+        <div class="chips" id="bolaCor"><button data-c="o">🟠 Laranja</button><button data-c="y">🟡 Amarelada / gasta</button><button data-c="w">⚪ Branca</button></div>
+        <p class="note" id="bolaMsg" style="margin:4px 0 8px"></p>
         <h3>🔔 Bipes</h3>
         <label class="row"><input type="checkbox" id="bip"> Bipe a cada arremesso</label>
         <label class="row"><input type="checkbox" id="avBip2"> Bipe duplo na cesta</label>
@@ -618,9 +621,10 @@ function createAnalyzer(opt) {
     const gr = g / r, br = b / r;
     return gr < 0.74 && br < 0.6 && Math.abs(gr - B.gr) < 3 * Math.max(B.sgr, 0.03) && Math.abs(br - B.br) < 3 * Math.max(B.sbr, 0.03);
   }
-  const isBall = (r, g, b) => r > 60 && g < 0.7 * r && b < 0.6 * r && r - b > 35;
-  // perto do aro, com pouca luz, a bola fica rosada/acinzentada: aceita qualquer tom quente que esteja se mexendo
-  const isWarm = (r, g, b) => r > 55 && r >= g * 1.18 && r >= b * 1.12 && r - g > 18;
+  // cor escolhida no Ao vivo: branca (clara e sem cor), amarelada/gasta (bege: mais verde que a pele, menos azul que o chão cinza) ou laranja (o de sempre)
+  const isBall = (r, g, b) => { const c = globalThis.__bolaC; return c === 'w' ? Math.min(r, g, b) > 135 && Math.max(r, g, b) - Math.min(r, g, b) < 55 : c === 'y' ? r > 100 && g >= 0.8 * r && g <= 1.02 * r && b >= 0.4 * r && b <= 0.86 * r && r - b > 25 : r > 60 && g < 0.7 * r && b < 0.6 * r && r - b > 35; };
+  // perto do aro, com pouca luz, a bola fica rosada/acinzentada (a branca fica cinza): aceita esse tom se estiver se mexendo
+  const isWarm = (r, g, b) => globalThis.__bolaC === 'w' ? Math.min(r, g, b) > 85 && Math.max(r, g, b) - Math.min(r, g, b) < 40 : globalThis.__bolaC === 'y' ? r > 60 && g >= 0.78 * r && g <= 1.04 * r && b >= 0.35 * r && b <= 0.88 * r && r - b > 15 : r > 55 && r >= g * 1.18 && r >= b * 1.12 && r - g > 18;
   const isRim = (r, g, b) => r > 45 && g < 0.7 * r && b < 0.7 * r && r - b > 25 && r - g > 22;
 
   function comps(mask, minA) {
@@ -1349,7 +1353,12 @@ $('luz').value = store('arremessos-luz') || 'auto'; $('luz').onchange = e => sto
 // câmera: o celular é o mesmo, então a lente é a mesma; o tamanho do aro na imagem dá a distância
 const FNORM = 0.4552; // distância focal ÷ largura da imagem, medida no seu vídeo de referência (aro de 0,45 m a 7 m)
 let camAutoD = null;
-try { if (localStorage.getItem('arremessos-camman') == null) localStorage.setItem('arremessos-camman', JSON.stringify({ on: 1, d: 10.2, x: 0, s: 0, h: null })); } catch (e) {}
+try { globalThis.__bolaC = (c => c === 'w' || c === 'y' ? c : null)(localStorage.getItem('arremessos-bola'));
+function bolaUI() { const el = document.getElementById('bolaCor'); if (!el) return; const c = globalThis.__bolaC || 'o'; for (const b of el.children) b.classList.toggle('on', b.dataset.c === c);
+  document.getElementById('bolaMsg').innerHTML = 'Procurando a bola <b>' + ({ o: 'laranja', y: 'amarelada / gasta (bege)', w: 'branca' })[c] + '</b>. Vale para o ao vivo e para os vídeos.' + (c !== 'o' ? ' Evite camisa ou short dessa cor: o app pode confundir com a bola.' : ''); }
+document.addEventListener('click', e => { const b = e.target.closest && e.target.closest('#bolaCor button[data-c]'); if (!b) return; globalThis.__bolaC = b.dataset.c === 'o' ? null : b.dataset.c; try { localStorage.setItem('arremessos-bola', b.dataset.c); } catch (er) {} bolaUI(); });
+setTimeout(bolaUI, 0);
+if (localStorage.getItem('arremessos-camman') == null) localStorage.setItem('arremessos-camman', JSON.stringify({ on: 1, d: 10.2, x: 0, s: 0, h: null })); } catch (e) {}
 const CMPOS = m => { const x = (m.x || 0) * (m.s || 0); return [x, Math.sqrt(Math.max(0.25, m.d * m.d - x * x))]; };
 const CMAN = () => { try { const o = JSON.parse(store('arremessos-camman') || 'null'); return o && o.on && o.d > 1.5 ? o : null; } catch (e) { return null; } };
 function angDeg() { const cm = CMAN(); if (cm) { const P0 = CMPOS(cm); return Math.atan2(P0[0], P0[1]) * 180 / Math.PI; } const v = $('ang').value; if (v === 'linhas') { try { const c = mkCam(); if (c) return Math.atan2(c.pos[0], c.pos[1]) * 180 / Math.PI; } catch (e) {} return 0; } if (v !== 'auto') return +v || 0; let cl = 4.5; try { cl = CM.L; } catch (e) {} const d = +$('cam').value || 7, lat = Math.max(0.5, cl - 0.55); return -Math.asin(Math.min(0.99, lat / d)) * 180 / Math.PI; }
@@ -2819,7 +2828,7 @@ function commitLearning() {
     if (P.hoop && Math.abs(P.hoop.cx - L.hoop.cx) < P.hoop.w * 0.5 && !L.manualHoop) for (const k in L.hoop) P.hoop[k] = P.hoop[k] * 0.4 + L.hoop[k] * 0.6;
     else P.hoop = L.hoop;
   }
-  if (L.ball && L.ball.n > 100) {
+  if (L.ball && L.ball.n > 100 && !globalThis.__bolaC) { // a cor aprendida é da bola laranja
     const B = P.ball;
     if (B) { const w1 = Math.min(B.n, 300000), w2 = L.ball.n, t = w1 + w2; P.ball = { n: Math.min(t, 600000), gr: (B.gr * w1 + L.ball.gr * w2) / t, br: (B.br * w1 + L.ball.br * w2) / t, sgr: (B.sgr * w1 + L.ball.sgr * w2) / t, sbr: (B.sbr * w1 + L.ball.sbr * w2) / t }; }
     else P.ball = L.ball;
