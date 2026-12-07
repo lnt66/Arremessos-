@@ -1368,7 +1368,7 @@ $('luz').value = store('arremessos-luz') || 'auto'; $('luz').onchange = e => sto
 const FNORM = 0.4552; // distância focal ÷ largura da imagem, medida no seu vídeo de referência (aro de 0,45 m a 7 m)
 let camAutoD = null;
 try { // versão do app: aparece embaixo do título; quando você volta ao app e há versão nova publicada, ele recarrega sozinho (se não estiver analisando nem ao vivo)
-const APPV = '2026-12-07.6';
+const APPV = '2026-12-07.7';
 setTimeout(() => { const el = document.getElementById('appV'); if (el) el.textContent = 'Versão ' + APPV; }, 0);
 async function appUpd() { try { if (!/github\.io$/.test(location.hostname) || document.hidden) return; if (typeof running !== 'undefined' && running) return; if (typeof live !== 'undefined' && live) return; if (typeof PRE !== 'undefined' && PRE) return; if (typeof markMode !== 'undefined' && markMode) return; if (typeof fast !== 'undefined' && fast) return;
   const t = await (await fetch(location.pathname, { cache: 'no-store' })).text(), m = t.match(/const APPV = '([^']+)'/); if (m && m[1] !== APPV) location.reload(); } catch (e) {} }
@@ -3094,7 +3094,9 @@ function shotArc(s) { // altura do arco acima do aro, ângulo de saída e para o
   return { a: +a.toFixed(2), g, d };
 }
 function setArcs() { for (const s of A.shots) { if (!s.arc) s.arc = shotArc(s); } }
-function setFeet() { const ph = proc.height || 270; for (const s of A.shots) { if (s.foot || s.manual) continue; const b = A.plBox(s.t - 0.7, s.t - 0.15); if (b) s.foot = [(b[0] + b[2]) / 2 / 480, b[3] / ph];
+function setFeet() { const ph = proc.height || 270; for (const s of A.shots) { if (s.foot || s.manual) continue; const F = A.plPts(s.t - 0.7, s.t - 0.15).filter(g => g.pl && g.pl[3] > g.pl[1]), mdn = v => v.slice().sort((x, y) => x - y)[v.length >> 1];
+    if (F.length >= 3) s.foot = [mdn(F.map(g => (g.pl[0] + g.pl[2]) / 2 / 480)), mdn(F.map(g => g.pl[3] / ph))]; // pé de cada quadro e a mediana: um quadro com sombra ou passo não puxa
+    else { const b = A.plBox(s.t - 0.7, s.t - 0.15); if (b) s.foot = [(b[0] + b[2]) / 2 / 480, b[3] / ph]; }
   // quadro a quadro: o topo (cabeça) e o pé têm que concordar com uma pessoa da sua altura; reflexo no chão molhado e sombra não concordam
   try { const W = A.plPts(s.t - 0.9, s.t - 0.15).filter(g => g.pl && g.pl[1] > 2 && g.pl[3] < ph - 1), ok = [], tops = [];
     for (const g of W) { const cx = (g.pl[0] + g.pl[2]) / 2 / 480, hd = headGeo([cx, g.pl[1] / ph], MYH()); if (!hd) continue; tops.push([cx, g.pl[1] / ph]); const ft = marksGeo([cx, g.pl[3] / ph]); if (ft && Math.hypot(ft.cx - hd.cx, ft.cy - hd.cy) < 0.8) ok.push([cx, g.pl[3] / ph]); }
