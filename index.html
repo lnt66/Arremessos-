@@ -1430,7 +1430,7 @@ async function startFile(file) {
   vid.srcObject = null; if (fileURL) URL.revokeObjectURL(fileURL); fileURL = URL.createObjectURL(file); vid.src = fileURL; live = false;
   vid.onloadeddata = null;
   status('Lendo o vídeo…', 'warn'); $('chip').hidden = false; $('empty').hidden = true;
-  try { await hoopPre(file); } catch (e) { console.error(e); } markMode = false; PRE = null; demoC.hidden = true; vid.hidden = false;
+  try { await hoopPre(file); } catch (e) { console.error(e); } ov.style.touchAction = ''; markMode = false; PRE = null; demoC.hidden = true; vid.hidden = false;
   const ok = await fastAnalyze(file);
   if (ok) return;
   if (vid.error) { failVid(); return; }
@@ -1926,7 +1926,7 @@ function preCircle(h, W, H) { const rect = ov.getBoundingClientRect(), dpr = Mat
 function prePrompt() { const has = profile && profile.hoop;
   status(has ? 'Confira o aro antes de analisar' : 'Toque no aro antes de analisar', 'warn');
   const hi = has && profile.hoop.y < 0.15; // aro colado no alto da imagem: a bola sobe e some por cima, o app não vê se entrou
-  msg(`${has ? 'O círculo azul está em cima do aro? Se não, toque bem em cima do aro.' : 'Toque bem em cima do aro (o anel laranja).'}${hi ? '<br><b style="color:var(--warn,#ffc531)">⚠ O aro está quase saindo por cima da imagem.</b> A bola sobe e some, e o app perde arremessos e não vê se entrou. No próximo treino incline a câmera um pouco para cima, até o aro ficar a mais ou menos 1/4 da altura da imagem, com céu ou parede livre acima dele.' : ''}<br><button id="preOk" class="primary" style="min-height:48px;margin-top:6px">✓ Aro certo: analisar</button>`, true);
+  msg(`${has ? 'O círculo azul está em cima do aro? Se não, toque no aro ou arraste o círculo até ele.' : 'Toque no aro ou encoste o dedo e arraste o círculo até o anel.'}${hi ? '<br><b style="color:var(--warn,#ffc531)">⚠ O aro está quase saindo por cima da imagem.</b> A bola sobe e some, e o app perde arremessos e não vê se entrou. No próximo treino incline a câmera um pouco para cima, até o aro ficar a mais ou menos 1/4 da altura da imagem, com céu ou parede livre acima dele.' : ''}<br><button id="preOk" class="primary" style="min-height:48px;margin-top:6px">✓ Aro certo: analisar</button>`, true);
   $('preOk').onclick = () => { if (!(profile && profile.hoop)) { status('Toque no aro primeiro', 'warn'); return; } const r = PRE && PRE.res; PRE = null; markMode = false; if (r) r(true); };
   try { stageShow(); } catch (e) {} }
 async function hoopPre(file) {
@@ -1935,17 +1935,17 @@ async function hoopPre(file) {
   try { v.currentTime = Math.min(1.5, (v.duration || 4) / 4); await new Promise(r => { v.onseeked = r; setTimeout(r, 4000); }); } catch (e) {}
   if (!v.videoWidth) { URL.revokeObjectURL(u); return; }
   const W = 480, H = Math.round(W * v.videoHeight / v.videoWidth); proc.width = W; proc.height = H; pctx.drawImage(v, 0, 0, W, H); URL.revokeObjectURL(u);
-  const img = pctx.getImageData(0, 0, W, H); markImg = img; markMode = true; demoC.width = W; demoC.height = H; demoX.putImageData(img, 0, 0); demoC.hidden = false; vid.hidden = true;
+  const img = pctx.getImageData(0, 0, W, H); markImg = img; markMode = true; ov.style.touchAction = 'none'; demoC.width = W; demoC.height = H; demoX.putImageData(img, 0, 0); demoC.hidden = false; vid.hidden = true;
   try { const h0 = profile && profile.hoop; if (h0) { const r = A.hoopFromTap(img.data, W, H, Math.round(h0.cx * W), Math.round(h0.y * H)); // aro salvo pequeno demais (só um pedaço do anel, comum à noite): mede de novo nesta imagem
       if (r.found && Math.abs(r.hoop.cx - h0.cx) < Math.max(h0.w, r.hoop.w) && Math.abs(r.hoop.y - h0.y) < 0.03 && r.hoop.w > h0.w * 1.3) { const w = r.hoop.w; profile.hoop = { ...h0, w, x0: h0.cx - w / 2, x1: h0.cx + w / 2 }; /* só o tamanho: o lugar continua onde você marcou */ profile.updated = new Date().toISOString(); saveProfile(); } } } catch (e) { console.error(e); }
   await new Promise(res => { PRE = { res }; requestAnimationFrame(() => { preCircle(profile && profile.hoop, W, H); prePrompt(); }); });
   msg('');
 }
 let markImg = null, ANA_PAUSE = false, MIDMK = false;
-$('bMidHoop').onclick = () => { if (!(fast && running) || !proc.width) return; ANA_PAUSE = true; MIDMK = true; markMode = true;
+$('bMidHoop').onclick = () => { if (!(fast && running) || !proc.width) return; ANA_PAUSE = true; MIDMK = true; markMode = true; ov.style.touchAction = 'none';
   markImg = pctx.getImageData(0, 0, proc.width, proc.height); demoC.width = proc.width; demoC.height = proc.height; demoX.putImageData(markImg, 0, 0); demoC.hidden = false; octx.clearRect(0, 0, ov.width, ov.height);
   status('Pausado: toque bem em cima do aro', 'warn'); try { stageShow(); } catch (e) {} msg('Análise pausada nesta imagem. Toque no aro (o anel laranja). Os arremessos já contados continuam; daqui em diante vale o aro novo.'); };
-const midGo = () => { MIDMK = false; markMode = false; ANA_PAUSE = false; msg(''); status('Analisando com o aro corrigido…', 'on'); };
+const midGo = () => { MIDMK = false; markMode = false; ov.style.touchAction = ''; ANA_PAUSE = false; msg(''); status('Analisando com o aro corrigido…', 'on'); };
 function markAt(x, y) {
   const r = A.hoopFromTap(markImg.data, markImg.width, markImg.height, Math.round(x), Math.round(y));
   { // sem ímã: o círculo fica exatamente onde você tocou; da imagem só vem o tamanho do anel
@@ -2057,12 +2057,17 @@ $('rvC').onclick = () => answer(true); $('rvE').onclick = () => answer(false);
 $('rvAgain').onclick = () => { if (rq) playClip(A.shots[rq[rpos]]); };
 $('rvSkip').onclick = () => { rpos++; nextReview(); };
 $('rvEnd').onclick = endReview;
+// marcar o aro arrastando: encoste o dedo e arraste o círculo até o anel; solta onde quiser
+let mkDrag = false, mkRaf = 0, mkPt = null;
+function markXY(e) { const r = ov.getBoundingClientRect(), W = markImg.width, H = markImg.height, s = Math.min(r.width / W, r.height / H), ox = (r.width - W * s) / 2, oy = (r.height - H * s) / 2; return [(e.clientX - r.left - ox) / s, (e.clientY - r.top - oy) / s]; }
+ov.addEventListener('pointerdown', e => { if (!(markMode && markImg) || (live && mk)) return; mkDrag = true; try { ov.setPointerCapture(e.pointerId); } catch (er) {} mkPt = markXY(e); markAt(...mkPt); e.preventDefault(); });
+ov.addEventListener('pointermove', e => { if (!mkDrag) return; e.preventDefault(); mkPt = markXY(e); if (!mkRaf) mkRaf = requestAnimationFrame(() => { mkRaf = 0; if (mkDrag && mkPt) markAt(...mkPt); }); });
+const mkDragEnd = () => { if (mkDrag && mkPt) markAt(...mkPt); mkDrag = false; };
+ov.addEventListener('pointerup', mkDragEnd); ov.addEventListener('pointercancel', mkDragEnd);
 ov.addEventListener('click', e => {
   if (live && mk) { const r = ov.getBoundingClientRect(), pw = proc.width, ph = proc.height; if (!pw) return; const s2 = Math.min(r.width / pw, r.height / ph), ox = (r.width - pw * s2) / 2, oy = (r.height - ph * s2) / 2; mkTap((e.clientX - r.left - ox) / s2, (e.clientY - r.top - oy) / s2); return; }
-  if (markMode && markImg) {
-    const r = ov.getBoundingClientRect(), W = markImg.width, H = markImg.height, s = Math.min(r.width / W, r.height / H), ox = (r.width - W * s) / 2, oy = (r.height - H * s) / 2;
-    markAt((e.clientX - r.left - ox) / s, (e.clientY - r.top - oy) / s); return;
-  }
+  if (markMode && markImg) return; // já marcado no toque/arraste
+
   if (!(tapMode || (!A.hoop && running))) return;
   const r = ov.getBoundingClientRect(), pw = proc.width, ph = proc.height; if (!pw) return;
   const s = Math.min(r.width / pw, r.height / ph), ox = (r.width - pw * s) / 2, oy = (r.height - ph * s) / 2;
