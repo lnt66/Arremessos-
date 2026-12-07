@@ -978,7 +978,13 @@ function createAnalyzer(opt) {
     if ((frameN & 1) === 0 && moveFrac < 0.4) { // seu corpo: a maior mancha em movimento (ignora o resto da garagem)
       const cs2 = comps(mov, Math.max(60, N * 0.0015));
       let bp = null; for (const c of cs2) { if (c.h < c.w * 0.8) continue; if (!bp || c.a > bp.a) bp = c; }
-      if (bp) { pl = [bp.x0, bp.y0, bp.x1, bp.y1]; lastPl = { b: pl, t }; }
+      if (bp) { pl = [bp.x0, bp.y0, bp.x1, bp.y1];
+        // o pé de verdade é o fim do tênis escuro: a mancha às vezes desce pela sombra no chão. Acha a linha mais baixa com tênis preto (chão mais claro embaixo)
+        try { const dark = y => { let n = 0; for (let x = Math.max(0, bp.x0); x <= Math.min(W - 1, bp.x1); x++) { const i = (y * W + x) * 4; if (Math.max(px[i], px[i + 1], px[i + 2]) < 55) n++; } return n; };
+          const top = bp.y0 + Math.round((bp.y1 - bp.y0) * 0.55);
+          for (let y = Math.min(H - 3, bp.y1 + 3); y > top; y--) if (dark(y) >= 2) { if (y < bp.y1 - 4 && dark(Math.min(H - 1, y + 3)) === 0) pl = [bp.x0, bp.y0, bp.x1, y]; break; }
+        } catch (e) {}
+        lastPl = { b: pl, t }; }
     } else if (lastPl && t - lastPl.t < 0.1) pl = lastPl.b;
     if (LOG.length && t < LOG[LOG.length - 1].t) LOG.unsorted = true; LOG.push({ t, b: ball ? { x: ball.x, y: ball.y, d: ball.d, w: ball.warm || ball.viaMotion ? 1 : 0 } : null, n: 0, m: moveFrac, pl });
     if (hoop) {
