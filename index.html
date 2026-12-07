@@ -1937,7 +1937,7 @@ async function hoopPre(file) {
   const W = 480, H = Math.round(W * v.videoHeight / v.videoWidth); proc.width = W; proc.height = H; pctx.drawImage(v, 0, 0, W, H); URL.revokeObjectURL(u);
   const img = pctx.getImageData(0, 0, W, H); markImg = img; markMode = true; demoC.width = W; demoC.height = H; demoX.putImageData(img, 0, 0); demoC.hidden = false; vid.hidden = true;
   try { const h0 = profile && profile.hoop; if (h0) { const r = A.hoopFromTap(img.data, W, H, Math.round(h0.cx * W), Math.round(h0.y * H)); // aro salvo pequeno demais (só um pedaço do anel, comum à noite): mede de novo nesta imagem
-      if (r.found && Math.abs(r.hoop.cx - h0.cx) < Math.max(h0.w, r.hoop.w) && Math.abs(r.hoop.y - h0.y) < 0.03 && r.hoop.w > h0.w * 1.3) { profile.hoop = r.hoop; profile.updated = new Date().toISOString(); saveProfile(); } } } catch (e) { console.error(e); }
+      if (r.found && Math.abs(r.hoop.cx - h0.cx) < Math.max(h0.w, r.hoop.w) && Math.abs(r.hoop.y - h0.y) < 0.03 && r.hoop.w > h0.w * 1.3) { const w = r.hoop.w; profile.hoop = { ...h0, w, x0: h0.cx - w / 2, x1: h0.cx + w / 2 }; /* só o tamanho: o lugar continua onde você marcou */ profile.updated = new Date().toISOString(); saveProfile(); } } } catch (e) { console.error(e); }
   await new Promise(res => { PRE = { res }; requestAnimationFrame(() => { preCircle(profile && profile.hoop, W, H); prePrompt(); }); });
   msg('');
 }
@@ -1948,6 +1948,11 @@ $('bMidHoop').onclick = () => { if (!(fast && running) || !proc.width) return; A
 const midGo = () => { MIDMK = false; markMode = false; ANA_PAUSE = false; msg(''); status('Analisando com o aro corrigido…', 'on'); };
 function markAt(x, y) {
   const r = A.hoopFromTap(markImg.data, markImg.width, markImg.height, Math.round(x), Math.round(y));
+  { // sem ímã: o círculo fica exatamente onde você tocou; da imagem só vem o tamanho do anel
+    const W0 = markImg.width, H0 = markImg.height, old = profile && profile.hoop;
+    const w = r.found && r.hoop.w > 0.012 ? r.hoop.w : old && old.w > 0.012 ? old.w : 0.045, hh = r.found ? Math.max(0.006, r.hoop.bot - r.hoop.top) : old ? Math.max(0.006, old.bot - old.top) : w * 0.45;
+    const cx = Math.max(0, Math.min(1, x / W0)), cy = Math.max(0, Math.min(1, y / H0));
+    r.hoop = { cx, y: cy, w, x0: cx - w / 2, x1: cx + w / 2, top: cy - hh / 2, bot: cy + hh / 2 }; }
   const P = profile || { videos: 0, shots: 0, fixes: 0 };
   P.hoop = r.hoop; P.hoopFixed = true; P.hoopTap = true; P.updated = new Date().toISOString(); profile = P; saveProfile();
   // desenha o aro marcado
@@ -1958,7 +1963,7 @@ function markAt(x, y) {
   octx.beginPath(); octx.ellipse(ox + h.cx * W * s, oy + h.y * H * s, Math.max(6, h.w * W * s / 2 + 3), Math.max(4, (h.bot - h.top) * H * s / 2 + 2), 0, 0, Math.PI * 2); octx.stroke();
   if (PRE) { status('Aro marcado', 'on'); prePrompt(); return; }
   if (MIDMK) { try { A.setHoopAt(h.cx * W, h.y * H, { x0: h.x0 * W, x1: h.x1 * W, top: h.top * H, bot: h.bot * H, y: h.y * H, w: h.w * W, cx: h.cx * W }); } catch (e) { console.error(e); } status('Aro corrigido', 'on');
-    msg(`${r.found ? 'Achei o aro onde você tocou.' : 'Marquei o ponto onde você tocou.'} Se o círculo azul estiver certo: <button id="midGo" class="primary" style="min-height:44px;margin-top:6px">▶ Continuar daqui</button> (ou toque de novo no aro)`, true);
+    msg(`Marquei o aro onde você tocou. Se o círculo azul estiver certo: <button id="midGo" class="primary" style="min-height:44px;margin-top:6px">▶ Continuar daqui</button> (ou toque de novo no aro)`, true);
     $('midGo').onclick = midGo; return; }
   status('Aro marcado e salvo', 'on');
   msg(r.found ? 'Achei o aro onde você tocou. Ele fica salvo para os próximos vídeos. Toque em "Analisar de novo" para recontar este vídeo.' : 'Marquei o ponto onde você tocou. Se o círculo azul não estiver em cima do aro, toque de novo. Depois toque em "Analisar de novo".');
