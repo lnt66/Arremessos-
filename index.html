@@ -597,7 +597,7 @@ tr.cur td{background:#2b2012}
 // Motor de análise de arremessos — visão computacional clássica, sem downloads.
 function createAnalyzer(opt) {
   opt = Object.assign({ hfov: 68, camDist: 0, profile: null }, opt || {});
-  let W = 0, H = 0, N = 0, bg = null, frameN = 0, moveFrac = 0, THR = 55;
+  let W = 0, H = 0, N = 0, bg = null, frameN = 0, moveFrac = 0, THR = 55; let heat = null;
   let mov, ballM, warmM, rimM, lab, stack;
   let hoop = null, cand = null, candHits = 0, lastHoopCheck = -99, manual = false;
   let track = [], hist = [], lostSince = null;
@@ -610,7 +610,7 @@ function createAnalyzer(opt) {
   function alloc(w, h) {
     W = w; H = h; N = w * h;
     bg = new Float32Array(N * 3); mov = new Uint8Array(N); ballM = new Uint8Array(N); warmM = new Uint8Array(N);
-    rimM = new Uint8Array(N); lab = new Int32Array(N); stack = new Int32Array(N);
+    rimM = new Uint8Array(N); lab = new Int32Array(N); stack = new Int32Array(N); heat = new Float32Array(N);
     frameN = 0; hoop = manual ? hoop : null; fromPrior = false; keepPrior = false;
     const P = opt.profile && opt.profile.hoop;
     if (!manual && P) { // posição do aro aprendida nos vídeos anteriores
@@ -915,7 +915,7 @@ function createAnalyzer(opt) {
       const r = px[k], g = px[k + 1], b = px[k + 2];
       const d = Math.abs(r - bg[j]) + Math.abs(g - bg[j + 1]) + Math.abs(b - bg[j + 2]);
       const m = d > THR ? 1 : 0; mov[i] = m; mc += m;
-      const sb = m && isBall(r, g, b); ballM[i] = sb ? 1 : 0;
+      const cb = isBall(r, g, b), sb = m && cb; ballM[i] = sb ? 1 : 0; heat[i] = heat[i] * 0.97 + (cb ? 1 : 0); // cor de bola parada no mesmo lugar (mancha na parede) vai esquentando
       warmM[i] = !sb && m && isWarm(r, g, b) ? 1 : 0;
       const a = m ? 0.015 : (frameN < 8 ? 0.3 : 0.03);
       bg[j] += (r - bg[j]) * a; bg[j + 1] += (g - bg[j + 1]) * a; bg[j + 2] += (b - bg[j + 2]) * a;
@@ -959,7 +959,12 @@ function createAnalyzer(opt) {
         cs.push({ id: -2, a: n, x: sx / n, y: sy / n, x0: a0, x1: a1, y0: b0, y1: b1, w: bw, h: bh, warm: true });
       }
     }
-    const ball = pickBall(cs, t);
+    // fora: manchas laranja paradas (parede, chão) e a sua cabeça (alto da silhueta, colada no corpo)
+    const stainC = c => { let n = 0, hot = 0; for (let y = c.y0; y <= c.y1; y++) for (let x = c.x0; x <= c.x1; x++) { const i = y * W + x; if (!ballM[i] && !warmM[i]) continue; n++; if (heat[i] > 15) hot++; } return n >= 3 && hot > n * 0.6; };
+    const headC = c => { if (!lastPl || t - lastPl.t > 0.3) return false; const [px0, py0, px1, py1] = lastPl.b, bh = py1 - py0, bw = px1 - px0; const ch = c.y1 - c.y0 + 1;
+      return bh > ch * 4 && c.y > py0 - ch * 0.3 && c.y < py0 + bh * 0.2 && c.x > px0 + bw * 0.2 && c.x < px1 - bw * 0.2; };
+    let csF = cs; try { csF = cs.filter(c => !stainC(c) && !headC(c)); D.filt = (D.filt || 0) + cs.length - csF.length; } catch (e) {}
+    const ball = pickBall(csF, t);
     D.frames++; D.cand += cs.length ? 1 : 0; D.moving += moveFrac; if (hoop) D.hoopFrames++;
     if (ball) { D.ballFrames++; if (D.sizes.length < 2000) D.sizes.push(ball.d); if (hoop && ball.y < hoop.top) D.aboveRim++; }
     if (ball) { if (lostSince !== null && t - lostSince > 0.6 && !shot) armed = true; track.push(ball); if (track.length > 60) track.shift(); hist.push(ball); lostSince = null; }
@@ -1177,6 +1182,8 @@ function createAnalyzer(opt) {
         const top = lost ? a1.y - (rise / dur) ** 2 / (2 * 40.8 * dm) : a1.y; // continua a subida pela gravidade (bola de 24 cm)
         const prev = T.filter(p => p.t >= a0.t - 0.35 && p.t < a0.t), fall = prev.length ? (a0.y - prev[0].y) / (a0.t - prev[0].t) * 0.24 / dm : 0; // vinha caindo: quique no chão, não arremesso
         const toward = Math.abs(a1.x - h.cx) <= w * 5 || Math.abs(a1.x - h.cx) < Math.abs(a0.x - h.cx) - w;
+        { let pf = null, bd = 1; for (const f of LOG) if (f.pl && Math.abs(f.t - a0.t) < bd) { bd = Math.abs(f.t - a0.t); pf = f; } if (pf && pf.pl[3] - pf.pl[1] > H * 0.7) continue; } // você colado na câmera (indo desligar): não é arremesso
+        if (dm > w * 0.9 && shrink > 0.85) continue; // bola grande (perto da câmera) que não se afasta: você vindo para a câmera com a bola, não arremesso
         if (!(riseM >= 0.5 && a0.y > rimY + w * 1.5 && top < rimY + w * 0.5 && dm >= w * 0.3 && fall < 2.5 && toward && (v0M >= 3.5 || (lost && shrink <= 0.75 && riseM >= 0.8)))) continue;
         if (used.some(([t, ta]) => a0.t > t - 1.2 && a0.t < Math.max(t, ta) + 2.5)) continue; // já contado (ou rebote dele)
         used.push([a0.t, a1.t + 1]);
@@ -1361,7 +1368,7 @@ $('luz').value = store('arremessos-luz') || 'auto'; $('luz').onchange = e => sto
 const FNORM = 0.4552; // distância focal ÷ largura da imagem, medida no seu vídeo de referência (aro de 0,45 m a 7 m)
 let camAutoD = null;
 try { // versão do app: aparece embaixo do título; quando você volta ao app e há versão nova publicada, ele recarrega sozinho (se não estiver analisando nem ao vivo)
-const APPV = '2026-12-07.4';
+const APPV = '2026-12-07.5';
 setTimeout(() => { const el = document.getElementById('appV'); if (el) el.textContent = 'Versão ' + APPV; }, 0);
 async function appUpd() { try { if (!/github\.io$/.test(location.hostname) || document.hidden) return; if (typeof running !== 'undefined' && running) return; if (typeof live !== 'undefined' && live) return; if (typeof PRE !== 'undefined' && PRE) return; if (typeof markMode !== 'undefined' && markMode) return; if (typeof fast !== 'undefined' && fast) return;
   const t = await (await fetch(location.pathname, { cache: 'no-store' })).text(), m = t.match(/const APPV = '([^']+)'/); if (m && m[1] !== APPV) location.reload(); } catch (e) {} }
