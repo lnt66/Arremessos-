@@ -195,6 +195,7 @@ tr.cur td{background:#2b2012}
 <body data-t="treino">
 <div class="wrap">
   <h1>Contador de <span>Arremessos</span></h1>
+  <div id="appV" style="font-size:12px;color:var(--mute);margin:-8px 0 8px"></div>
   <nav class="tabs" id="tabs" aria-label="Seções"><button data-t="treino" class="on">Treino</button><button data-t="aovivo">Ao vivo</button><button data-t="perfil">Perfil</button><button data-t="stats">Estatísticas</button><button data-t="hist">Histórico</button><button data-t="coach">Treinador</button><button data-t="trein">Treinos</button><button data-t="lesoes">Lesões</button><button data-t="iverson">Iverson</button><button data-t="jordan">Jordan</button><button data-t="cassell">Cassell</button><button data-t="livingston">Livingston</button><button data-t="tec">Técnica</button><button data-t="conq">Conquistas</button><button data-t="comp">NBA</button><button data-t="quadra">Quadra</button><button data-t="ajustes">Ajustes</button></nav>
   <div class="grid">
     <section data-tab="treino">
@@ -1359,7 +1360,14 @@ $('luz').value = store('arremessos-luz') || 'auto'; $('luz').onchange = e => sto
 // câmera: o celular é o mesmo, então a lente é a mesma; o tamanho do aro na imagem dá a distância
 const FNORM = 0.4552; // distância focal ÷ largura da imagem, medida no seu vídeo de referência (aro de 0,45 m a 7 m)
 let camAutoD = null;
-try { globalThis.__bolaC = (c => c === 'w' || c === 'y' ? c : null)(localStorage.getItem('arremessos-bola'));
+try { // versão do app: aparece embaixo do título; quando você volta ao app e há versão nova publicada, ele recarrega sozinho (se não estiver analisando nem ao vivo)
+const APPV = '2026-12-07.4';
+setTimeout(() => { const el = document.getElementById('appV'); if (el) el.textContent = 'Versão ' + APPV; }, 0);
+async function appUpd() { try { if (!/github\.io$/.test(location.hostname) || document.hidden) return; if (typeof running !== 'undefined' && running) return; if (typeof live !== 'undefined' && live) return; if (typeof PRE !== 'undefined' && PRE) return; if (typeof markMode !== 'undefined' && markMode) return; if (typeof fast !== 'undefined' && fast) return;
+  const t = await (await fetch(location.pathname, { cache: 'no-store' })).text(), m = t.match(/const APPV = '([^']+)'/); if (m && m[1] !== APPV) location.reload(); } catch (e) {} }
+document.addEventListener('visibilitychange', () => { if (!document.hidden) setTimeout(appUpd, 800); });
+setTimeout(appUpd, 4000);
+globalThis.__bolaC = (c => c === 'w' || c === 'y' ? c : null)(localStorage.getItem('arremessos-bola'));
 function bolaUI() { const el = document.getElementById('bolaCor'); if (!el) return; const c = globalThis.__bolaC || 'o'; for (const b of el.children) b.classList.toggle('on', b.dataset.c === c);
   document.getElementById('bolaMsg').innerHTML = 'Procurando a bola <b>' + ({ o: 'laranja', y: 'amarelada / gasta (bege)', w: 'branca' })[c] + '</b>. Vale para o ao vivo e para os vídeos.' + (c !== 'o' ? ' Evite camisa ou short dessa cor: o app pode confundir com a bola.' : ''); }
 document.addEventListener('click', e => { const b = e.target.closest && e.target.closest('#bolaCor button[data-c]'); if (!b) return; globalThis.__bolaC = b.dataset.c === 'o' ? null : b.dataset.c; try { localStorage.setItem('arremessos-bola', b.dataset.c); } catch (er) {} bolaUI(); });
