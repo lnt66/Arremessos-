@@ -1368,7 +1368,7 @@ $('luz').value = store('arremessos-luz') || 'auto'; $('luz').onchange = e => sto
 const FNORM = 0.4552; // distância focal ÷ largura da imagem, medida no seu vídeo de referência (aro de 0,45 m a 7 m)
 let camAutoD = null;
 try { // versão do app: aparece embaixo do título; quando você volta ao app e há versão nova publicada, ele recarrega sozinho (se não estiver analisando nem ao vivo)
-const APPV = '2026-12-07.5';
+const APPV = '2026-12-07.6';
 setTimeout(() => { const el = document.getElementById('appV'); if (el) el.textContent = 'Versão ' + APPV; }, 0);
 async function appUpd() { try { if (!/github\.io$/.test(location.hostname) || document.hidden) return; if (typeof running !== 'undefined' && running) return; if (typeof live !== 'undefined' && live) return; if (typeof PRE !== 'undefined' && PRE) return; if (typeof markMode !== 'undefined' && markMode) return; if (typeof fast !== 'undefined' && fast) return;
   const t = await (await fetch(location.pathname, { cache: 'no-store' })).text(), m = t.match(/const APPV = '([^']+)'/); if (m && m[1] !== APPV) location.reload(); } catch (e) {} }
@@ -4413,7 +4413,8 @@ const paintVel = () => { for (const b of $('vel').children) b.classList.toggle('
 for (const b of $('vel').children) b.onclick = () => { VEL = b.dataset.v; store('arremessos-vel', VEL); paintVel(); }; paintVel();
 let GOAL = +(store('arremessos-serie') || 0); $('spk').checked = store('arremessos-falar') !== '0'; // voz ligada, a menos que você desligue
 $('spk').onchange = e => store('arremessos-falar', e.target.checked ? '1' : '0');
-$('recV').checked = store('arremessos-gravar') !== '0'; $('recV').onchange = e => store('arremessos-gravar', e.target.checked ? '1' : '0');
+if (!store('arremessos-gravar-v2')) { store('arremessos-gravar', '0'); store('arremessos-gravar-v2', '1'); } // gravar o vídeo do ao vivo no celular: desligado (só liga se você marcar)
+$('recV').checked = store('arremessos-gravar') === '1'; $('recV').onchange = e => store('arremessos-gravar', e.target.checked ? '1' : '0');
 // ---- gravação do treino ao vivo: no fim, um toque salva na galeria do celular
 let REC = null, recParts = [];
 function recStart(st) {
