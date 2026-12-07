@@ -1919,7 +1919,8 @@ function preCircle(h, W, H) { const rect = ov.getBoundingClientRect(), dpr = Mat
   octx.strokeStyle = '#3fd0e0'; octx.lineWidth = 3 * dpr; octx.beginPath(); octx.ellipse(ox + h.cx * W * s, oy + h.y * H * s, Math.max(6, h.w * W * s / 2 + 3), Math.max(4, ((h.bot - h.top) || h.w * 0.25) * H * s / 2 + 2), 0, 0, Math.PI * 2); octx.stroke(); }
 function prePrompt() { const has = profile && profile.hoop;
   status(has ? 'Confira o aro antes de analisar' : 'Toque no aro antes de analisar', 'warn');
-  msg(`${has ? 'O círculo azul está em cima do aro? Se não, toque bem em cima do aro.' : 'Toque bem em cima do aro (o anel laranja).'}<br><button id="preOk" class="primary" style="min-height:48px;margin-top:6px">✓ Aro certo: analisar</button>`, true);
+  const hi = has && profile.hoop.y < 0.15; // aro colado no alto da imagem: a bola sobe e some por cima, o app não vê se entrou
+  msg(`${has ? 'O círculo azul está em cima do aro? Se não, toque bem em cima do aro.' : 'Toque bem em cima do aro (o anel laranja).'}${hi ? '<br><b style="color:var(--warn,#ffc531)">⚠ O aro está quase saindo por cima da imagem.</b> A bola sobe e some, e o app perde arremessos e não vê se entrou. No próximo treino incline a câmera um pouco para cima, até o aro ficar a mais ou menos 1/4 da altura da imagem, com céu ou parede livre acima dele.' : ''}<br><button id="preOk" class="primary" style="min-height:48px;margin-top:6px">✓ Aro certo: analisar</button>`, true);
   $('preOk').onclick = () => { if (!(profile && profile.hoop)) { status('Toque no aro primeiro', 'warn'); return; } const r = PRE && PRE.res; PRE = null; markMode = false; if (r) r(true); };
   try { stageShow(); } catch (e) {} }
 async function hoopPre(file) {
