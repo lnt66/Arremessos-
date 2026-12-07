@@ -935,7 +935,7 @@ function createAnalyzer(opt) {
         const far = hoop && (Math.abs(c.cx - hoop.cx) > hoop.w * 0.35 || Math.abs(c.w - hoop.w) > hoop.w * 0.3);
         if (!hoop && candHits >= 3) { hoop = c; ev.push({ type: 'hoop', hoop }); lockedAt = t; }
         else if (far && !(opt.profile && opt.profile.hoopFixed) && candHits >= (fromPrior ? 5 : 3)) { const was = fromPrior; hoop = c; fromPrior = false; keepPrior = false; ev.push({ type: was ? 'hoopMoved' : 'hoop', hoop }); lockedAt = t; }
-        else if (hoop && !far && candHits >= 2) { if (fromPrior) { fromPrior = false; keepPrior = !(opt.profile && opt.profile.hoopTap); ev.push({ type: 'hoopConfirmed', hoop: c }); } if (!keepPrior) hoop = c; } // aro conhecido: confirma, mas mantém a medida salva
+        else if (hoop && !far && candHits >= 2) { if (fromPrior) { fromPrior = false; keepPrior = true; /* aro marcado por você ou salvo: fica parado onde está, a IA não puxa para o lado */ ev.push({ type: 'hoopConfirmed', hoop: c }); } if (!keepPrior) hoop = c; } // aro conhecido: confirma, mas mantém a medida salva
       }
     }
     // bola
