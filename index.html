@@ -3063,6 +3063,9 @@ function shotArc(s) { // altura do arco acima do aro, ângulo de saída e para o
 }
 function setArcs() { for (const s of A.shots) { if (!s.arc) s.arc = shotArc(s); } }
 function setFeet() { const ph = proc.height || 270; for (const s of A.shots) { if (s.foot || s.manual) continue; const b = A.plBox(s.t - 0.7, s.t - 0.15); if (b) s.foot = [(b[0] + b[2]) / 2 / 480, b[3] / ph];
+  else { // sem você no quadro exato: os quadros mais perto do arremesso (até 3 s antes e 0,8 s depois), pé de cada quadro e mediana — andar não puxa a média
+    const W = A.plPts(s.t - 3, s.t + 0.8).filter(g => g.pl && g.pl[3] > g.pl[1]).sort((x, y) => Math.abs(x.t - s.t) - Math.abs(y.t - s.t)).slice(0, 7);
+    if (W.length) { const md = a => a.slice().sort((x, y) => x - y)[a.length >> 1]; s.foot = [md(W.map(g => (g.pl[0] + g.pl[2]) / 2 / 480)), md(W.map(g => g.pl[3] / ph))]; s.footW = 1; } }
   // quadro a quadro: o topo (cabeça) e o pé têm que concordar com uma pessoa da sua altura; reflexo no chão molhado e sombra não concordam
   try { const W = A.plPts(s.t - 0.9, s.t - 0.15).filter(g => g.pl && g.pl[1] > 2 && g.pl[3] < ph - 1), ok = [], tops = [];
     for (const g of W) { const cx = (g.pl[0] + g.pl[2]) / 2 / 480, hd = headGeo([cx, g.pl[1] / ph], MYH()); if (!hd) continue; tops.push([cx, g.pl[1] / ph]); const ft = marksGeo([cx, g.pl[3] / ph]); if (ft && Math.hypot(ft.cx - hd.cx, ft.cy - hd.cy) < 0.8) ok.push([cx, g.pl[3] / ph]); }
@@ -3590,7 +3593,17 @@ function floorGeo0(ft) {
   const dx = X - Xh, dz = Dh - Z, d = Math.hypot(dx, dz);
   return d < 20 ? { dx, dz, dist: d } : null;
 }
-function applyGeo() { const dm = plaus().dMax; for (const s of A.shots) { if (s.geo && s.geo.u) continue; const g = shotGeo(s); if (g && g.dist <= dm) s.geo = g; else if (s.geo && !(s.geo.dist <= dm)) s.geo = null;
+// lugar pela bola: na saída da mão a bola está em cima de você; o tamanho dela (24 cm) dá a distância da câmera e o ponto na imagem dá a direção.
+// Reserva para quando os pés não aparecem (corpo cortado, escuro, alguém na frente): o arremesso nunca fica fora do mapa
+function ballGeoC(c, Q, ph) { const out = [];
+  for (const q of Q) { const pt = mkAdj([q.b.x / 480, q.b.y / ph]); if (!pt) continue; const u = pt[0] * c.W, v = pt[1] * c.Hh, Z = c.f * 0.24 / (q.b.d * c.W / 480);
+    const xc = [(u - c.cx) / c.f * Z - c.t[0], (v - c.cy) / c.f * Z - c.t[1], Z - c.t[2]], w = [c.r1, c.r2, c.r3].map(r => r[0] * xc[0] + r[1] * xc[1] + r[2] * xc[2]);
+    if (w[2] > 0.4 && w[2] < 3.4 && isFinite(w[0]) && isFinite(w[1])) out.push(w); }
+  if (out.length < 2) return null; const md = a => a.slice().sort((x, y) => x - y)[a.length >> 1], cx = md(out.map(w => w[0])), cy = Math.max(0, md(out.map(w => w[1])));
+  return { cx, cy, dx: cx, dz: cy, dist: Math.hypot(cx, cy), bl: 1 }; }
+function ballGeo(s) { let c = null; try { c = mkCam(); } catch (e) {} if (!c) return null;
+  const Q = A.plPts(s.t - 0.15, s.t + 0.35).filter(q => q.b && !q.b.w && q.b.d >= 4); return Q.length >= 2 ? ballGeoC(c, Q, proc.height || 270) : null; }
+function applyGeo() { const dm = plaus().dMax; for (const s of A.shots) { if (s.geo && s.geo.u) continue; let g = shotGeo(s); if (!(g && g.dist <= dm)) { const gb = ballGeo(s); if (gb && gb.dist <= dm) g = gb; } if (g && g.dist <= dm) s.geo = g; else if (s.geo && !(s.geo.dist <= dm)) s.geo = null;
   if (s.body && !s.body.hf && s.body.hv) { const nh = handRule(s.body.hv, s.geo && s.geo.dist); if (nh !== s.body.h) s.body = Object.assign({}, s.body, { h: nh }); } } } // a mão segue a distância final // distância impossível para a quadra: anulada
 // lugar do arremesso: pelos pés; se a cabeça (nariz ou topo do corpo) discordar muito, vale a cabeça, que não some no reflexo nem sai da imagem
 function shotGeo(s) {
