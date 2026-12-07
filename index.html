@@ -3590,7 +3590,12 @@ function floorGeo0(ft) {
   const dx = X - Xh, dz = Dh - Z, d = Math.hypot(dx, dz);
   return d < 20 ? { dx, dz, dist: d } : null;
 }
-function applyGeo() { const dm = plaus().dMax; for (const s of A.shots) { if (s.geo && s.geo.u) continue; const g = shotGeo(s); if (g && g.dist <= dm) s.geo = g; else if (s.geo && !(s.geo.dist <= dm)) s.geo = null;
+// pés em cima (ou logo atrás) de uma linha pintada: a distância é a da linha (2, 4 ou 6 m). O erro de achar o pé na imagem é maior que esses centímetros;
+// a linha é medida na fita, então vale mais do que o pé. Fora das linhas (ex.: 5 m) fica a medida pelos pés, sem mexer
+function lineSnap(g) { if (!g || !(MARKS && MARKS.H) || !(g.dist > 0)) return g; let best = null;
+  for (const R of MK_R()) { const d = g.dist - R; if (d >= -0.3 && d <= 0.35 && (!best || Math.abs(d) < Math.abs(best - g.dist))) best = R; }
+  if (best == null) return g; const k = best / g.dist; return { ...g, cx: g.cx * k, cy: g.cy * k, dx: g.dx != null ? g.dx * k : g.dx, dz: g.dz != null ? g.dz * k : g.dz, dist: best, ln: best, d0: +g.dist.toFixed(2) }; }
+function applyGeo() { const dm = plaus().dMax; for (const s of A.shots) { if (s.geo && s.geo.u) continue; const g = lineSnap(shotGeo(s)); if (g && g.dist <= dm) s.geo = g; else if (s.geo && !(s.geo.dist <= dm)) s.geo = null;
   if (s.body && !s.body.hf && s.body.hv) { const nh = handRule(s.body.hv, s.geo && s.geo.dist); if (nh !== s.body.h) s.body = Object.assign({}, s.body, { h: nh }); } } } // a mão segue a distância final // distância impossível para a quadra: anulada
 // lugar do arremesso: pelos pés; se a cabeça (nariz ou topo do corpo) discordar muito, vale a cabeça, que não some no reflexo nem sai da imagem
 function shotGeo(s) {
@@ -4052,7 +4057,7 @@ async function esqResume() { // retoma a análise que ficou pela metade (app fec
         else { const h = hist[hi], S = h.shots.slice(), xi = S.findIndex(x => Math.abs((+x[4] || 0) - r.t) < 0.25);
           if (xi >= 0) { const x = S[xi].slice(), sh = unpack(x); if (sh.body && sh.body.hf) m.h = sh.body.h, m.hf = 1; else { m.hv = m.h; m.h = handRule(m.h, sh.geo && sh.geo.dist); }
             sh.body = m; try { sh.trk = poseTrk(F); } catch (e) {} x[11] = m;
-            if (!(sh.geo && sh.geo.u) && !x[6]) { let g = null; try { g = shotGeo(sh); } catch (e) {} if (g && g.dist <= dm) { sh.geo = g; x[1] = +g.dist.toFixed(2); x[2] = +(g.dx != null ? g.dx : g.cx).toFixed(2); x[3] = +(g.dz != null ? g.dz : g.cy).toFixed(2); x[12] = g.cx != null ? [+g.cx.toFixed(2), +g.cy.toFixed(2)] : null; } }
+            if (!(sh.geo && sh.geo.u) && !x[6]) { let g = null; try { g = lineSnap(shotGeo(sh)); } catch (e) {} if (g && g.dist <= dm) { sh.geo = g; x[1] = +g.dist.toFixed(2); x[2] = +(g.dx != null ? g.dx : g.cx).toFixed(2); x[3] = +(g.dz != null ? g.dz : g.cy).toFixed(2); x[12] = g.cx != null ? [+g.cx.toFixed(2), +g.cy.toFixed(2)] : null; } }
             try { const old = sh.mv; const nv = classifyShot(sh, null, -1e9); if (old) { if (old.u || !nv.ty) { nv.ty = old.ty; if (old.u) nv.u = 1; } const ballF = (old.fl || []).filter(f => ['cross', 'dcross', 'btl', 'btb', 'hes', 'pull', 'sem', 'hid', 'snatch', 'sham', 'pound', 'ins'].includes(f)); nv.fl = old.uf ? old.fl : [...new Set([...nv.fl, ...ballF])]; if (old.uf) nv.uf = 1; if (nv.nd == null) nv.nd = old.nd; if (nv.po == null) nv.po = old.po; if (nv.xt == null) nv.xt = old.xt; } x[14] = mvPack(nv); } catch (e) { console.error(e); }
             S[xi] = x; hist[hi] = Object.assign({}, h, { shots: S }); touched.add(h.id); ok++; } } }
       await esqDel(r.k); note(`Continuando a análise do esqueleto do último treino: ${n} de ${R.length}…`); await sleep(0); }
@@ -4135,7 +4140,7 @@ function vcCmd(raw) {
   const t = vcN(raw), S = A.shots, said = S.filter(x => liveSaid.some(u => Math.abs(u - x.t) < 1)), s = said[said.length - 1]; if (!s) return; const i = S.indexOf(s);
   const ok = txt => { $('hudL').innerHTML = `<span style="color:var(--cyan)">🎙 ${txt}</span>`; if ($('spk').checked) say(txt, true); render(); saveCur(); hudUpdate(); };
   if (/\b(conta|faltou|nao contou)\b/.test(t) && /\b(cesta|acertei|erro|errei)\b/.test(t)) { const mk2 = /\b(cesta|acertei)\b/.test(t), tn = (performance.now() - startT) / 1000; const j = A.addManual(mk2, tn), ns = A.shots[j];
-    try { const b = A.plBox(tn - 2, tn); if (b) { ns.foot = [(b[0] + b[2]) / 2 / 480, b[3] / (proc.height || 270)]; const g = shotGeo(ns); if (g) ns.geo = g; } } catch (e) {}
+    try { const b = A.plBox(tn - 2, tn); if (b) { ns.foot = [(b[0] + b[2]) / 2 / 480, b[3] / (proc.height || 270)]; const g = lineSnap(shotGeo(ns)); if (g) ns.geo = g; } } catch (e) {}
     liveSaid.push(ns.t); return ok(`Incluído: ${mk2 ? 'cesta' : 'erro'}${ns.geo ? ', ' + fmtM(ns.geo.dist) : ''}.`); }
   if (/\b(anula|anular|apaga|cancela|nao foi)\b/.test(t)) { VC.del.push(s.t); A.remove(i); liveSaid = liveSaid.filter(u => Math.abs(u - s.t) >= 1); return ok('Anulado.'); }
   if (/\bfoi\b/.test(t)) { const k = vcMove(t.split(/\bfoi\b/).pop()); if (k) { s.mv = Object.assign({ fl: [] }, s.mv || {}, { ty: k, u: 1 }); s.vcL = 1; if (s.mv.fv) mvdbAdd(s.mv); return ok('Anotado: ' + MVT[k] + '.'); } }
