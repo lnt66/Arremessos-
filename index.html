@@ -1368,7 +1368,7 @@ $('luz').value = store('arremessos-luz') || 'auto'; $('luz').onchange = e => sto
 const FNORM = 0.4552; // distância focal ÷ largura da imagem, medida no seu vídeo de referência (aro de 0,45 m a 7 m)
 let camAutoD = null;
 try { // versão do app: aparece embaixo do título; quando você volta ao app e há versão nova publicada, ele recarrega sozinho (se não estiver analisando nem ao vivo)
-const APPV = '2026-12-07.7';
+const APPV = '2026-12-07.8';
 setTimeout(() => { const el = document.getElementById('appV'); if (el) el.textContent = 'Versão ' + APPV; }, 0);
 async function appUpd() { try { if (!/github\.io$/.test(location.hostname) || document.hidden) return; if (typeof running !== 'undefined' && running) return; if (typeof live !== 'undefined' && live) return; if (typeof PRE !== 'undefined' && PRE) return; if (typeof markMode !== 'undefined' && markMode) return; if (typeof fast !== 'undefined' && fast) return;
   const t = await (await fetch(location.pathname, { cache: 'no-store' })).text(), m = t.match(/const APPV = '([^']+)'/); if (m && m[1] !== APPV) location.reload(); } catch (e) {} }
@@ -6242,7 +6242,9 @@ function bodyMetrics(F, t0) {
   // ponto mais baixo de cada pé (calcanhar ou ponta): é ele que sai do chão no salto
   const lowF = f => Math.max(P(f, 29).y, P(f, 31).y, P(f, 27).y, P(f, 30).y, P(f, 32).y, P(f, 28).y); // o pé mais baixo: o salto conta quando os dois saem do chão
   // o tempo do arremesso é quando a bola começa a subir (ainda na cintura); a soltura vem 0,3 a 0,6 s depois, no alto do salto. Procura até lá
-  const relF = F.filter(f => f.t >= t0 - 0.45 && f.t <= t0 + 0.75 && vis(f, 15) + vis(f, 16) > 0.6); if (!relF.length) return null;
+  let relF = F.filter(f => f.t >= t0 - 0.45 && f.t <= t0 + 0.75 && vis(f, 15) + vis(f, 16) > 0.6);
+  if (relF.length < 2) relF = F.filter(f => f.t >= t0 - 0.45 && f.t <= t0 + 0.75); // de costas para a câmera os punhos aparecem com pouca confiança: usa os quadros assim mesmo, em vez de perder o arremesso inteiro
+  if (!relF.length) return null;
   const top = f => Math.min(P(f, 15).y, P(f, 16).y);
   const R = relF.reduce((b, f) => top(f) < top(b) ? f : b); // quadro da soltura: mãos no ponto mais alto
   // mão: a sua mão dominante, a não ser que a outra esteja claramente por cima (punho e cotovelo) em pelo menos 2 quadros da soltura
