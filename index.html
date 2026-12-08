@@ -512,7 +512,14 @@ tr.cur td{background:#2b2012}
         <p class="note" style="margin-top:0">Marque o que está sentindo e o app monta o melhor treino para hoje: o que evitar, quantos arremessos e um treino ao vivo já pronto. O registro e as estatísticas de lesões continuam nas abas Treino, Histórico e Estatísticas.</p>
         <div id="hjBox"></div>
       </div>
-      <div class="card" data-tab="stats">
+      <div class="card" data-tab="coach">
+        <h2>📊 Mapa das aulas</h2>
+        <p class="note" style="margin-top:0">Só os arremessos das aulas do treinador, separado do mapa geral.</p>
+        <div class="chips" id="coMapV"><button data-v="pts">● Pontos</button><button data-v="calor">🔥 Calor</button><button data-v="acerto">🎯 Acerto por zona</button></div>
+        <div class="fig"><svg id="coCourt" viewBox="0 0 100 92" aria-label="Mapa das aulas do treinador"></svg></div>
+        <div id="coLines"></div>
+      </div>
+      <div class="card" data-tab="coach stats">
         <h2>🎙 Aulas do treinador</h2>
         <label class="row"><input type="checkbox" id="coInc"> Somar as aulas do treinador nas estatísticas gerais</label>
         <div id="coStats"></div>
@@ -1368,7 +1375,7 @@ $('luz').value = store('arremessos-luz') || 'auto'; $('luz').onchange = e => sto
 const FNORM = 0.4552; // distância focal ÷ largura da imagem, medida no seu vídeo de referência (aro de 0,45 m a 7 m)
 let camAutoD = null;
 try { // versão do app: aparece embaixo do título; quando você volta ao app e há versão nova publicada, ele recarrega sozinho (se não estiver analisando nem ao vivo)
-const APPV = '2026-12-07.13';
+const APPV = '2026-12-07.14';
 setTimeout(() => { const el = document.getElementById('appV'); if (el) el.textContent = 'Versão ' + APPV; }, 0);
 async function appUpd() { try { if (!/github\.io$/.test(location.hostname) || document.hidden) return; if (typeof running !== 'undefined' && running) return; if (typeof live !== 'undefined' && live) return; if (typeof PRE !== 'undefined' && PRE) return; if (typeof markMode !== 'undefined' && markMode) return; if (typeof fast !== 'undefined' && fast) return;
   const t = await (await fetch(location.pathname, { cache: 'no-store' })).text(), m = t.match(/const APPV = '([^']+)'/); if (m && m[1] !== APPV) location.reload(); } catch (e) {} }
@@ -1715,12 +1722,14 @@ function extra(S) {
   $('extra').innerHTML = S.length ? `<div><small>Maior sequência</small><b>${best}</b></div><div><small>Erros seguidos</small><b>${wmiss}</b></div>
    <div><small>Esquerda</small><b>${side(0)}</b></div><div><small>Centro</small><b>${side(1)}</b></div><div><small>Direita</small><b>${side(2)}</b></div><div><small>Distância média</small><b>${dm(S)}</b></div>${handBoxes(S)}` : '';
 }
-function court() {
-  const list = viewSess ? viewSess.shots.map(unpack) : mapMode === 'all' ? histS().flatMap(h => (h.shots || []).map(unpack)) : A.shots;
-  for (const b of $('mapMode').children) b.classList.toggle('on', !viewSess && b.dataset.m === mapMode);
+function MAPV() { return mapView; } function VS() { return viewSess; }
+function court(LO, TG, MV) { // LO/TG/MV: outra lista de arremessos, outro lugar e outra vista (ex.: o mapa só das aulas do treinador)
+  const mapView = MV || (LO ? 'pts' : MAPV()), viewSess = LO ? null : VS();
+  const list = LO || (viewSess ? viewSess.shots.map(unpack) : mapMode === 'all' ? histS().flatMap(h => (h.shots || []).map(unpack)) : A.shots);
+  if (!LO) { for (const b of $('mapMode').children) b.classList.toggle('on', !viewSess && b.dataset.m === mapMode);
   for (const b of $('mapView').children) b.classList.toggle('on', b.dataset.v === mapView);
   $('viewing').classList.toggle('show', !!viewSess);
-  if (viewSess) $('viewTxt').textContent = 'Mostrando o treino de ' + fmtD(viewSess.date);
+  if (viewSess) $('viewTxt').textContent = 'Mostrando o treino de ' + fmtD(viewSess.date); }
   // vista de cima, aberta: cesta no alto, linha reta do centro saindo da cesta e os três lados
   const pts = list.filter(s => s.geo).map(s => ({ c: toCourt(s.geo), made: s.made }));
   let cd = +$('cam').value || 7, fa = angDeg() * Math.PI / 180, cam = { x: cd * Math.sin(fa), y: cd * Math.cos(fa) };
@@ -1768,7 +1777,7 @@ function court() {
   const S3 = [0, 1, 2].map(i => { const q = pts.filter(p => sideIdx(p.c) === i); return { n: q.length, c: q.filter(p => p.made).length }; });
   const lab = (x, anchor, name, q) => `<g><rect x="${anchor === 'start' ? x - 1 : anchor === 'end' ? x - 23 : x - 12}" y="78.5" width="24" height="11" rx="2" fill="#0b0907" opacity=".85"/><text x="${x}" y="83" text-anchor="${anchor}" fill="#ddd" font-size="3.2" font-weight="600" font-family="Barlow, system-ui, sans-serif">${name}</text><text x="${x}" y="88" text-anchor="${anchor}" fill="#ffb347" font-size="3.6" font-weight="700" font-family="Barlow, system-ui, sans-serif">${q.n ? Math.round(100 * q.c / q.n) + '% ' + q.c + '/' + q.n : '–'}</text></g>`;
   g += lab(3, 'start', 'ESQUERDA', S3[0]) + lab(50, 'middle', 'CENTRO', S3[1]) + lab(97, 'end', 'DIREITA', S3[2]);
-  $('court').innerHTML = g;
+  $(TG || 'court').innerHTML = g;
 }
 
 try { window.__A = () => A; } catch (e) {}
@@ -2260,7 +2269,7 @@ function renderHistNow() {
   $('sessList').innerHTML = HL.length ? HL.map(h => { const p = pc(h.c, h.a), id = esc(h.id), open = openDet === h.id;
     return `<div class="sess"><div class="d">${h.coach ? '🎙 ' : ''}${esc(fmtD(h.date))}${h.coach ? ' · aula do treinador' + (coachInc() ? '' : ' (fora das estatísticas)') : ''}${cur && (h.ids || [h.id]).includes(cur.id) ? ' · atual' : ''}<small>${esc(h.src || '')} · ${+h.c || 0} de ${+h.a || 0}${h.fix ? ' · ' + (+h.fix) + ' corrigido' + (h.fix > 1 ? 's' : '') : ''}${(() => { const LL = lsLoadAll().filter(x => x.d === ymd(h.date)); return LL.length ? ' · <b style="color:#ff8a98">🩹 ' + LL.map(x => esc(lsNome(x)) + ' ' + x.i + '/10').join(', ') + '</b>' : ''; })()}${h.part && h.vt ? ' · <b style="color:#ffc531">parou em ' + fmtT(h.vt) + ' (mande o vídeo de novo para continuar)</b>' : ''}</small></div><div class="p">${p}</div><button data-o="${id}">${open ? 'Fechar' : 'Detalhes'}</button><button data-ls="${ymd(h.date)}">🩹 Lesão</button><button data-v="${id}">Mapa</button><button data-x="${id}">${delArm === h.id ? 'Confirmar apagar' : h.vids > 1 ? 'Apagar os ' + h.vids + ' vídeos' : 'Apagar treino'}</button>${open ? `<label class="row" style="flex:1 1 100%">Dia do treino <input type="date" data-dt="${esc(h.id)}" value="${ymd(h.date)}" style="font:16px Barlow,sans-serif;background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:8px;min-height:40px;padding:0 8px"></label>` : ''}${open && h.vids > 1 ? `<div class="vids" style="flex:1 1 100%"><h3 style="margin:8px 0 4px">Vídeos deste treino</h3>${h.ids.map(k => { const v = hist.find(x => x.id === k); if (!v) return ''; return `<div class="lr lr2"><span>${esc(new Date(v.date).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }))} · ${esc(v.src || 'vídeo')} · ${+v.c || 0} de ${+v.a || 0} <input type="date" data-dt="${esc(k)}" value="${ymd(v.date)}" title="mudar o dia só deste vídeo" style="font:14px Barlow,sans-serif;background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:8px;min-height:34px;padding:0 6px"></span><button data-x="${esc(k)}" class="danger" style="min-height:36px">${delArm === k ? 'Confirmar apagar' : 'Apagar este vídeo'}</button></div>`; }).join('')}</div>` : ''}${open ? sessDetail(h) : ''}</div>`; }).join('')
     : '<p class="note">Nenhum treino ' + (per ? 'neste período.' : 'salvo ainda.') + '</p>';
-  T0('stats', renderCoachStats); T0('coach', renderCoach);
+  T0('stats', renderCoachStats); T0('coach', renderCoach); T0('coach', renderCoachStats); T0('coach', renderCoachMap);
   const T = (t, f) => { if (tab === t) try { f(); } catch (e) { console.error(e); } }; T('iverson', () => { usePly('iv'); renderIverson(); }); T('jordan', () => { usePly('mj'); renderIverson(); }); T('cassell', () => { usePly('sc'); renderIverson(); }); T('livingston', () => { usePly('sl'); renderIverson(); });
   T('stats', () => renderEvo(H)); T('stats', renderFT); T('stats', renderLsStats); T('lesoes', renderHoje); T('stats', () => renderRecs(histDays(histS()))); T('stats', renderMvStats); T('tec', renderMvStats); T('stats', renderSeason); T('stats', renderGoals); T('comp', renderNBA); bkCheck(); T('tec', renderTec); try { if (document.body.dataset.t === 'conq') renderConq(); if (document.body.dataset.t === 'perfil') renderPerfil(); } catch (e) { console.error(e); }
   T('quadra', renderLearn);
@@ -2269,6 +2278,16 @@ function renderHistNow() {
 function coachInc() { return store('arremessos-coach-inc') !== '0'; }
 function histS() { return coachInc() ? hist : hist.filter(h => !h.coach); }
 function T0(t, f) { if (document.body.dataset.t === t) try { f(); } catch (e) { console.error(e); } }
+// mapa e números só das aulas do treinador (por linha pintada e por lado)
+function renderCoachMap() {
+  const el = $('coCourt'); if (!el) return; const v = store('arremessos-coach-mapa') || 'pts';
+  for (const b of $('coMapV').children) { b.classList.toggle('on', b.dataset.v === v); b.onclick = () => { store('arremessos-coach-mapa', b.dataset.v); renderCoachMap(); }; }
+  const L = hist.filter(h => h.coach).flatMap(h => (h.shots || []).map(unpack)); if (cur && cur.coach && !hist.some(h => h.id === cur.id)) L.push(...A.shots);
+  court(L, 'coCourt', v);
+  const G = L.filter(x => x.geo), pc = q => q.length ? Math.round(100 * q.filter(x => x.made).length / q.length) + '%' : '–';
+  const zones = [['Linha de 2 m', x => x.geo.dist < 3], ['Linha de 4 m', x => x.geo.dist >= 3 && x.geo.dist < 5], ['Linha de 6 m', x => x.geo.dist >= 5]], sides = ['Esquerda', 'Frente', 'Direita'];
+  $('coLines').innerHTML = !L.length ? '<p class="note">O mapa aparece depois da primeira aula.</p>' : `<div class="scroll"><table class="wk rt"><thead><tr><th></th><th>Arr.</th><th>Cesta</th>${sides.map(n => `<th>${n}</th>`).join('')}</tr></thead><tbody>${zones.map(([n, f]) => { const q = G.filter(f); return `<tr><td>${n}</td><td>${q.length}</td><td><b>${pc(q)}</b></td>${[0, 1, 2].map(i => { const r = q.filter(x => sideIdx(toCourt(x.geo)) === i); return `<td>${r.length ? pc(r) + `<br><small>${r.length}</small>` : '–'}</td>`; }).join('')}</tr>`; }).join('')}</tbody></table></div>${L.length > G.length ? `<p class="note">${L.length - G.length} arremessos sem lugar (pés fora da imagem) não entram no mapa.</p>` : ''}`;
+}
 function renderCoachStats() {
   const cb = $('coInc'); if (cb) { cb.checked = coachInc(); cb.onchange = () => { store('arremessos-coach-inc', cb.checked ? '1' : '0'); renderHist(); try { render(); } catch (e) {} }; }
   const el = $('coStats'); if (!el) return; const S = hist.filter(h => h.coach).sort((a, b) => a.date < b.date ? -1 : 1);
