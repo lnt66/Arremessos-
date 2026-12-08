@@ -468,12 +468,6 @@ tr.cur td{background:#2b2012}
         <h2>🧑‍🏫 Meu treinador</h2>
         <div id="persBox"></div>
       </div>
-      <div class="card" data-tab="coach" id="coEvalCard">
-        <h2>📹 Avaliar um vídeo</h2>
-        <p class="note" style="margin-top:0">Mande um vídeo de treino: o app conta os arremessos, analisa o seu esqueleto e o treinador devolve a avaliação aqui, comparando com as suas cestas e com o vídeo anterior.</p>
-        <label class="btn main big pick">📹 Escolher vídeo para avaliar<input type="file" accept="video/*" id="coVid" aria-label="Escolher vídeo para o treinador avaliar"></label>
-        <div id="coEval" hidden style="margin-top:10px"></div>
-      </div>
       <div class="card" data-tab="coach">
         <h2>🔬 Raio-X do arremesso</h2>
         <div id="rxBox"></div>
@@ -1393,7 +1387,7 @@ $('luz').value = store('arremessos-luz') || 'auto'; $('luz').onchange = e => sto
 const FNORM = 0.4552; // distância focal ÷ largura da imagem, medida no seu vídeo de referência (aro de 0,45 m a 7 m)
 let camAutoD = null;
 try { // versão do app: aparece embaixo do título; quando você volta ao app e há versão nova publicada, ele recarrega sozinho (se não estiver analisando nem ao vivo)
-const APPV = '2026-12-07.25';
+const APPV = '2026-12-07.26';
 setTimeout(() => { const el = document.getElementById('appV'); if (el) el.textContent = 'Versão ' + APPV; }, 0);
 async function appUpd() { try { if (!/github\.io$/.test(location.hostname) || document.hidden) return; if (typeof running !== 'undefined' && running) return; if (typeof live !== 'undefined' && live) return; if (typeof PRE !== 'undefined' && PRE) return; if (typeof markMode !== 'undefined' && markMode) return; if (typeof fast !== 'undefined' && fast) return;
   const t = await (await fetch(location.pathname, { cache: 'no-store' })).text(), m = t.match(/const APPV = '([^']+)'/); if (m && m[1] !== APPV) location.reload(); } catch (e) {} }
@@ -1806,7 +1800,6 @@ try { window.__arcs = () => arcsSince(0); window.__cands = () => rimCands(); } c
 try { window.__shots = () => A.shots.map(x => ({ t: x.ta ? (x.t + x.ta) / 2 : x.t, made: x.made, p: x.p, f: x.f, occ: x.occ, dn: x.dNear, body: x.body })); } catch (e) {}
 async function openVid(f) { if (!f) return; if ($('mkAsk').checked) { try { await lineMarker(f); } catch (e) { console.error(e); msg('A marcação das linhas falhou; analisando sem ela.'); } } startFile(f); }
 $('fOpen').onchange = e => { const f = e.target.files[0]; e.target.value = ''; openVid(f); };
-$('coVid').onchange = e => { const f = e.target.files[0]; e.target.value = ''; if (!f) return; CO_EVAL = true; document.body.dataset.t = 'treino'; for (const x of $('tabs').children) x.classList.toggle('on', x.dataset.t === 'treino'); openVid(f); };
 $('fAny').onchange = e => { const f = e.target.files[0]; e.target.value = ''; openVid(f); };
 $('mkAsk').checked = store('arremessos-marcar-linhas') === '1'; $('fMk').onchange = async e => { const f = e.target.files[0]; e.target.value = ''; if (!f) return; if (await lineMarker(f)) { document.querySelector('[data-t="treino"]').click(); startFile(f); } };
 $('mkAsk').onchange = e => store('arremessos-marcar-linhas', e.target.checked ? '1' : '0');
