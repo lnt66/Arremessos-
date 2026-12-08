@@ -314,7 +314,7 @@ tr.cur td{background:#2b2012}
         <p class="note" style="margin-top:0">A altura é a régua do salto e da altura da bola.</p>
 
         <h3>Leitura do corpo</h3>
-        <label class="row"><input type="checkbox" id="corpoOn" checked> <b>Ligada</b> (deixe sempre ligada)</label>
+        <label class="row"><input type="checkbox" id="corpoOn" checked disabled> <b>Sempre ligada</b> (roda sozinha depois do placar)</label>
         <p class="note" style="margin-top:0">Acha seus pés e sua cabeça em cada arremesso: é o que deixa a distância e o lugar no mapa certos. Também mede salto, braço e joelho. Na primeira vez precisa de internet.</p>
         <div class="btns"><button id="bPoseT">Testar se está funcionando</button></div>
         <div id="poseT" hidden><p class="note" id="poseTxt"></p><canvas id="poseC" style="width:100%;height:auto;border-radius:10px;border:1px solid var(--line)"></canvas></div>
@@ -1384,14 +1384,14 @@ $('cam').value = camSaved || 7;
 $('ang').value = store('arremessos-ang-v4') || '0';
 $('domLong').checked = store('arremessos-mao-longe') !== '0'; $('domLong').onchange = e => { store('arremessos-mao-longe', e.target.checked ? '1' : '0'); const n = fixHands(); msg(n ? `Mão refeita em ${n} arremessos.` : 'Salvo.'); };
 $('domH').value = (store('arremessos-mao') || 'D'); $('domH').onchange = e => { store('arremessos-mao', e.target.value); const n = fixHands(); msg(n ? `Mão refeita em ${n} arremessos (os que você corrigiu ficaram como estavam).` : 'Mão dominante salva.'); };
-$('corpoOn').checked = store('arremessos-corpo') !== '0'; $('corpoOn').onchange = e => store('arremessos-corpo', e.target.checked ? '1' : '0');
+$('corpoOn').checked = true; $('corpoOn').disabled = true; store('arremessos-corpo', '1');
 $('luz').value = store('arremessos-luz') || 'auto'; $('luz').onchange = e => store('arremessos-luz', e.target.value);
 // posição no chão da quadra (cesta na origem, quadra para baixo, direita do jogador = +x), a partir da visão da câmera
 // câmera: o celular é o mesmo, então a lente é a mesma; o tamanho do aro na imagem dá a distância
 const FNORM = 0.4552; // distância focal ÷ largura da imagem, medida no seu vídeo de referência (aro de 0,45 m a 7 m)
 let camAutoD = null;
 try { // versão do app: aparece embaixo do título; quando você volta ao app e há versão nova publicada, ele recarrega sozinho (se não estiver analisando nem ao vivo)
-const APPV = '2026-12-08.3';
+const APPV = '2026-12-08.4';
 setTimeout(() => { const el = document.getElementById('appV'); if (el) el.textContent = 'Versão ' + APPV; }, 0);
 async function appUpd() { try { if (!/github\.io$/.test(location.hostname) || document.hidden) return; if (typeof running !== 'undefined' && running) return; if (typeof live !== 'undefined' && live) return; if (typeof PRE !== 'undefined' && PRE) return; if (typeof markMode !== 'undefined' && markMode) return; if (typeof fast !== 'undefined' && fast) return;
   const t = await (await fetch(location.pathname, { cache: 'no-store' })).text(), m = t.match(/const APPV = '([^']+)'/); if (m && m[1] !== APPV) location.reload(); } catch (e) {} }
@@ -6626,6 +6626,9 @@ function bodyMetrics(F, t0) {
   if (!relF.length) return null;
   const top = f => Math.min(P(f, 15).y, P(f, 16).y);
   const R = relF.reduce((b, f) => top(f) < top(b) ? f : b); // quadro da soltura: mãos no ponto mais alto
+  // foi arremesso mesmo? 1 = mão acima da cabeça na soltura; 0 = com braços e ombros bem vistos, a mão nunca passou dos ombros (quique, passe, pegar a bola); null = não dá para saber
+  const arW = F.filter(f => f.t >= t0 - 1.2 && f.t <= t0 + 0.9 && vis(f, 15) > 0.6 && vis(f, 16) > 0.6 && vis(f, 11) > 0.6 && vis(f, 12) > 0.6), shA = f => Math.min(P(f, 11).y, P(f, 12).y);
+  const ar = vis(R, 0) > 0.4 && top(R) < P(R, 0).y ? 1 : arW.length >= 4 && arW.every(f => top(f) > shA(f) + body * 0.03) ? 0 : null;
   // mão: a sua mão dominante, a não ser que a outra esteja claramente por cima (punho e cotovelo) em pelo menos 2 quadros da soltura
   const dom = domHand(), offW = dom === 'D' ? 15 : 16, domW = dom === 'D' ? 16 : 15, offE = dom === 'D' ? 13 : 14, domE = dom === 'D' ? 14 : 13;
   const offUp = f => vis(f, 15) > 0.6 && vis(f, 16) > 0.6 && P(f, offW).y < P(f, domW).y - body * 0.10 && P(f, offE).y < P(f, domE).y - body * 0.03;
@@ -6711,7 +6714,7 @@ function bodyMetrics(F, t0) {
   const xs = FIG.map(i => P(R, i).x), ys = FIG.map(i => P(R, i).y), x0 = Math.min(...xs), y0 = Math.min(...ys), sc = Math.max(Math.max(...xs) - x0, Math.max(...ys) - y0) || 1;
   const phh = proc.height || 270;
   let B3 = {}; try { B3 = body3D(F, R); } catch (e) {}
-  return saneBody({ ...B3, tp: tp == null ? null : +tp.toFixed(2), pz: +pz.toFixed(2), fd: fd == null ? null : +fd.toFixed(3), rr: +(relH / HM).toFixed(3), jr: +(lift / hpx).toFixed(3), f: fp[0] != null ? [+(fp[0] / 480).toFixed(4), +(fp[1] / phh).toFixed(4)] : null, nz: nz ? [+(nz[0] / 480).toFixed(4), +(nz[1] / phh).toFixed(4)] : null, tq: tor2 > 5 ? +(tor2 / 480).toFixed(4) : null, sh: 1, ft2: fL[0] != null && fR[0] != null ? [+(fL[0] / 480).toFixed(4), +(fL[1] / phh).toFixed(4), +(fR[0] / 480).toFixed(4), +(fR[1] / phh).toFixed(4)] : null, o: fp[0] != null && hStand ? [+(fp[0] / 480).toFixed(4), +(fp[1] / phh).toFixed(4), +(hStand / phh).toFixed(4)] : null, h, e: e == null ? null : Math.round(e), k: isFinite(k) ? Math.round(k) : null, j: jcm > 95 || jUnk ? null : Math.round(jcm), r: +relH.toFixed(2), lm: FIG.map(i => [+((P(R, i).x - x0) / sc).toFixed(2), +((P(R, i).y - y0) / sc).toFixed(2)]) });
+  return saneBody({ ...B3, ar, tp: tp == null ? null : +tp.toFixed(2), pz: +pz.toFixed(2), fd: fd == null ? null : +fd.toFixed(3), rr: +(relH / HM).toFixed(3), jr: +(lift / hpx).toFixed(3), f: fp[0] != null ? [+(fp[0] / 480).toFixed(4), +(fp[1] / phh).toFixed(4)] : null, nz: nz ? [+(nz[0] / 480).toFixed(4), +(nz[1] / phh).toFixed(4)] : null, tq: tor2 > 5 ? +(tor2 / 480).toFixed(4) : null, sh: 1, ft2: fL[0] != null && fR[0] != null ? [+(fL[0] / 480).toFixed(4), +(fL[1] / phh).toFixed(4), +(fR[0] / 480).toFixed(4), +(fR[1] / phh).toFixed(4)] : null, o: fp[0] != null && hStand ? [+(fp[0] / 480).toFixed(4), +(fp[1] / phh).toFixed(4), +(hStand / phh).toFixed(4)] : null, h, e: e == null ? null : Math.round(e), k: isFinite(k) ? Math.round(k) : null, j: jcm > 95 || jUnk ? null : Math.round(jcm), r: +relH.toFixed(2), lm: FIG.map(i => [+((P(R, i).x - x0) / sc).toFixed(2), +((P(R, i).y - y0) / sc).toFixed(2)]) });
 }
 function showBody(s) {
   const b = s && s.body, box = $('fxBody');
@@ -6814,7 +6817,7 @@ async function bodyPass(file, info, cfg, tok, onShot) {
     } catch (e) { try { mkDec(); } catch (x) {} } // trecho com problema: decodificador novo e segue para o próximo arremesso
     const F = C.F; C = null;
     const m = bodyMetrics(F, s.t); try { s.trk = poseTrk(F); } catch (e) {}
-    if (m) { if (s.body && s.body.hf) m.h = s.body.h, m.hf = 1; else { m.hv = m.h; m.h = handRule(m.h, s.geo && s.geo.dist); } s.body = m; ok++; }
+    if (m) { if (s.body && s.body.hf) m.h = s.body.h, m.hf = 1; else { m.hv = m.h; m.h = handRule(m.h, s.geo && s.geo.dist); } s.body = m; ok++; if (m.ar === 0 && !s.made && !s.manual && !s.fixed && !s.rev) s.naoArr = 1; }
     done++; try { onShot && onShot(s, done, L2.length); } catch (e) {}
     await yieldNow();
   }
@@ -6822,7 +6825,7 @@ async function bodyPass(file, info, cfg, tok, onShot) {
   return ok;
 }
 // depois do placar pronto: movimentos em segundo plano, aparecendo aos poucos
-var BODY_ARGS = null, BODY_DEC = null;
+var BODY_ARGS = null, BODY_DEC = null, BODY_RETRY = 0;
 async function bgBody(file, info, cfg) {
   const tok = ++bodyTok, total = A.shots.filter(s => !s.manual && s.t > 0.5).length, t0 = performance.now();
   const note = t => { const el = $('bodyNote'); el.textContent = t; el.hidden = !t; };
@@ -6831,11 +6834,13 @@ async function bgBody(file, info, cfg) {
   let nb = 0;
   try { nb = await bodyPass(file, info, cfg, tok, (s, d) => { if (tok !== bodyTok) return; note(`Analisando os movimentos em segundo plano: ${d} de ${total}…`); if (d % 8 === 0) { try { applyGeo(); classifyAll(); render(); } catch (e) {} } }); } catch (e) { console.error(e); }
   if (tok !== bodyTok) return;
+  let nDesc = 0; for (let i = A.shots.length - 1; i >= 0; i--) if (A.shots[i].naoArr) { A.remove(i); nDesc++; } // o esqueleto viu que não foi arremesso (bola quicando, passe): sai da contagem e do mapa
+  if (nb < 0 && !BODY_RETRY) { BODY_RETRY = 1; const go = () => { window.removeEventListener('online', go); BODY_RETRY = 0; if (BODY_ARGS) bgBody(...BODY_ARGS); }; window.addEventListener('online', go); } // sem internet: tenta de novo sozinho quando a internet voltar
   for (const fn of [setFeet, learnFloor, applyGeo, classifyAll, renderFloor, render, saveCur]) { try { fn(); } catch (e) { console.error(e); } }
   keepAwake(false); setTimeout(() => ivClipsRun(), 2500);
   if (CO_EVAL) setTimeout(coEvalShow, 300); // vídeo mandado pelo Treinador: mostra a avaliação
-  if (nb <= 0) { const el = $('bodyNote'); el.hidden = false; el.innerHTML = (nb < 0 ? 'Não consegui carregar o reconhecimento do corpo (precisa de internet).' : 'Não consegui ver o seu corpo direito neste vídeo (grave com você inteiro na imagem).') + ' O placar está certo. <button id="bodyRetry" style="min-height:36px;margin-left:6px">Tentar de novo</button>'; $('bodyRetry').onclick = () => { if (BODY_ARGS) bgBody(...BODY_ARGS); }; return; }
-  note(nb < 0 ? 'Não consegui carregar o reconhecimento do corpo (precisa de internet). O placar está certo; os movimentos ficaram só pela bola.' : nb === 0 ? 'Não consegui ver o seu corpo direito neste vídeo: grave com você inteiro na imagem. O placar está certo.' : `Movimentos prontos (${nb} arremessos, em ${Math.round((performance.now() - t0) / 1000)} s).`);
+  if (nb <= 0) { const el = $('bodyNote'); el.hidden = false; el.innerHTML = (nb < 0 ? 'Não consegui carregar o reconhecimento do corpo (precisa de internet). Vou tentar de novo sozinho quando a internet voltar.' : 'Não consegui ver o seu corpo direito neste vídeo (grave com você inteiro na imagem).') + ' O placar está certo. <button id="bodyRetry" style="min-height:36px;margin-left:6px">Tentar de novo</button>'; $('bodyRetry').onclick = () => { if (BODY_ARGS) bgBody(...BODY_ARGS); }; return; }
+  note(nb < 0 ? 'Não consegui carregar o reconhecimento do corpo (precisa de internet). O placar está certo; os movimentos ficaram só pela bola.' : nb === 0 ? 'Não consegui ver o seu corpo direito neste vídeo: grave com você inteiro na imagem. O placar está certo.' : `Movimentos prontos (${nb} arremessos, em ${Math.round((performance.now() - t0) / 1000)} s). Lugar de cada arremesso pelos seus pés e pelas linhas marcadas.${nDesc ? ` ${nDesc} lance${nDesc > 1 ? 's' : ''} descartado${nDesc > 1 ? 's' : ''}: o esqueleto viu que não foi arremesso.` : ''}`);
   setTimeout(() => { if (tok === bodyTok) note(''); }, 10000);
 }
 // ---------- teste do reconhecimento do corpo: mostra o esqueleto num momento de arremesso do último vídeo ----------
@@ -7073,7 +7078,7 @@ async function fastAnalyze(file) {
   try { if (A.hoop && A.shots.length && !/class="bad"/.test($('diag').innerHTML)) { previewShot(0); status('Vídeo analisado: ' + (A.shots.length + (cur.prev || []).length) + ' arremessos' + ((cur.prev || []).length ? ` (${cur.prev.length} do trecho anterior)` : '') + '. Confira cada um logo abaixo do vídeo', 'on'); } } catch (e) {}
   $('narrBar').hidden = true; keepAwake(false); if (!stopped) setTimeout(() => autoBackup(), 4000); if (!stopped && store('arremessos-corpo') === '0') setTimeout(() => ivClipsRun(), 3000);
   if (!stopped) setTimeout(() => { try { checkAch(true); } catch (e) {} }, 800);
-  if (!stopped && $('corpoOn').checked && A.shots.length) bgBody(file, info, cfg);
+  if (!stopped && A.shots.length) bgBody(file, info, cfg); // esqueleto sempre, depois do placar
   else if (CO_EVAL) { if (stopped) CO_EVAL = false; else setTimeout(coEvalShow, 600); } // sem esqueleto (desligado ou sem arremessos): avalia só pela bola
   return true;
 }
