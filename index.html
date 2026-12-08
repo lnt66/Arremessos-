@@ -468,6 +468,12 @@ tr.cur td{background:#2b2012}
         <h2>🧑‍🏫 Meu treinador</h2>
         <div id="persBox"></div>
       </div>
+      <div class="card" data-tab="coach" id="coEvalCard">
+        <h2>📹 Avaliar um vídeo</h2>
+        <p class="note" style="margin-top:0">Mande um vídeo de treino: o app conta os arremessos, analisa o seu esqueleto e o treinador devolve a avaliação aqui, comparando com as suas cestas e com o vídeo anterior.</p>
+        <label class="btn main big pick">📹 Escolher vídeo para avaliar<input type="file" accept="video/*" id="coVid" aria-label="Escolher vídeo para o treinador avaliar"></label>
+        <div id="coEval" hidden style="margin-top:10px"></div>
+      </div>
       <div class="card" data-tab="coach">
         <h2>🔬 Raio-X do arremesso</h2>
         <div id="rxBox"></div>
@@ -1387,7 +1393,7 @@ $('luz').value = store('arremessos-luz') || 'auto'; $('luz').onchange = e => sto
 const FNORM = 0.4552; // distância focal ÷ largura da imagem, medida no seu vídeo de referência (aro de 0,45 m a 7 m)
 let camAutoD = null;
 try { // versão do app: aparece embaixo do título; quando você volta ao app e há versão nova publicada, ele recarrega sozinho (se não estiver analisando nem ao vivo)
-const APPV = '2026-12-07.19';
+const APPV = '2026-12-07.20';
 setTimeout(() => { const el = document.getElementById('appV'); if (el) el.textContent = 'Versão ' + APPV; }, 0);
 async function appUpd() { try { if (!/github\.io$/.test(location.hostname) || document.hidden) return; if (typeof running !== 'undefined' && running) return; if (typeof live !== 'undefined' && live) return; if (typeof PRE !== 'undefined' && PRE) return; if (typeof markMode !== 'undefined' && markMode) return; if (typeof fast !== 'undefined' && fast) return;
   const t = await (await fetch(location.pathname, { cache: 'no-store' })).text(), m = t.match(/const APPV = '([^']+)'/); if (m && m[1] !== APPV) location.reload(); } catch (e) {} }
@@ -1800,6 +1806,7 @@ try { window.__arcs = () => arcsSince(0); window.__cands = () => rimCands(); } c
 try { window.__shots = () => A.shots.map(x => ({ t: x.ta ? (x.t + x.ta) / 2 : x.t, made: x.made, p: x.p, f: x.f, occ: x.occ, dn: x.dNear, body: x.body })); } catch (e) {}
 async function openVid(f) { if (!f) return; if ($('mkAsk').checked) { try { await lineMarker(f); } catch (e) { console.error(e); msg('A marcação das linhas falhou; analisando sem ela.'); } } startFile(f); }
 $('fOpen').onchange = e => { const f = e.target.files[0]; e.target.value = ''; openVid(f); };
+$('coVid').onchange = e => { const f = e.target.files[0]; e.target.value = ''; if (!f) return; CO_EVAL = true; document.body.dataset.t = 'treino'; for (const x of $('tabs').children) x.classList.toggle('on', x.dataset.t === 'treino'); openVid(f); };
 $('fAny').onchange = e => { const f = e.target.files[0]; e.target.value = ''; openVid(f); };
 $('mkAsk').checked = store('arremessos-marcar-linhas') === '1'; $('fMk').onchange = async e => { const f = e.target.files[0]; e.target.value = ''; if (!f) return; if (await lineMarker(f)) { document.querySelector('[data-t="treino"]').click(); startFile(f); } };
 $('mkAsk').onchange = e => store('arremessos-marcar-linhas', e.target.checked ? '1' : '0');
@@ -5954,6 +5961,38 @@ function renderPers() {
   $('persN').onchange = e => { store('arremessos-pessoal-n', e.target.value); };
   $('persGo').onclick = () => progStart(persProg());
 }
+// ---------- AVALIAÇÃO DE VÍDEO pelo treinador: você manda o vídeo, ele analisa (placar + esqueleto) e devolve a avaliação aqui
+let CO_EVAL = false;
+function coEvalBuild() {
+  const S = A.shots.filter(x => !x.manual), B = S.filter(x => x.body), model = persModel(), F = persFocus(model, []), pc = (a, b) => b ? Math.round(100 * a / b) : null;
+  const ln = [2, 4, 6].map(r => { const q = S.filter(x => x.geo && pgLine(x.geo.dist) === r); return { r, n: q.length, c: q.filter(x => x.made).length }; }).filter(x => x.n);
+  const met = Object.keys(PM).map(k => { const v = B.map(x => persOk(k, x, model)).filter(o => o !== null); return { k, n: v.length, ok: v.filter(Boolean).length }; }).filter(x => x.n >= 4).map(x => ({ ...x, p: pc(x.ok, x.n) }));
+  const weak = met.slice().sort((a, b) => a.p - b.p).slice(0, 3).filter(x => x.p < 70), good = met.slice().sort((a, b) => b.p - a.p).slice(0, 2).filter(x => x.p >= 70);
+  const fo = met.find(x => x.k === F.k);
+  const score = x => Object.keys(PM).reduce((t, k) => t + (persOk(k, x, model) === true ? 1 : 0), 0), best = B.slice().sort((a, b) => score(b) - score(a))[0];
+  const L = (() => { try { return JSON.parse(store('arremessos-coach-video') || '[]'); } catch (e) { return []; } })(), prev = L[L.length - 1];
+  const r = { date: new Date().toISOString(), a: S.length, c: S.filter(x => x.made).length, nb: B.length, k: F.k, fo: fo ? fo.p : null, met: met.map(x => [x.k, x.p]) };
+  L.push(r); store('arremessos-coach-video', JSON.stringify(L.slice(-40)));
+  const prevMet = prev ? Object.fromEntries(prev.met || []) : {}, dlt = k => { const m = met.find(x => x.k === k); return m && prevMet[k] != null ? m.p - prevMet[k] : null; };
+  const fmtT2 = t => Math.floor(t / 60) + ':' + String(Math.floor(t % 60)).padStart(2, '0');
+  const say1 = `Avaliação do vídeo: ${r.c} de ${r.a}${r.a ? `, ${pc(r.c, r.a)} por cento` : ''}. ${good.length ? 'O melhor: ' + good.map(x => PM[x.k].n).join(' e ') + '. ' : ''}${weak.length ? 'Para melhorar: ' + PM[weak[0].k].n + '.' : B.length ? 'Tudo dentro do seu padrão de cesta.' : 'Não consegui ver o seu corpo neste vídeo.'}`;
+  return { html: `<p style="margin:0 0 6px"><b>${r.c} de ${r.a} cestas${r.a ? ` (${pc(r.c, r.a)}%)` : ''}</b> · esqueleto visto em ${r.nb} de ${r.a}${prev ? ` · no vídeo anterior: ${pc(prev.c, prev.a) ?? '–'}%` : ''}</p>
+      ${ln.length ? `<p class="note" style="margin:0 0 6px">${ln.map(x => `Linha de ${x.r} m: ${x.c}/${x.n} (${pc(x.c, x.n)}%)`).join(' · ')}</p>` : ''}
+      ${!B.length ? '<p class="note" style="color:#ffd23f">Não consegui ver o seu corpo neste vídeo: confira se você aparece inteiro e se a análise do esqueleto está ligada. O placar continua valendo.</p>' : `
+      ${good.length ? `<p style="margin:6px 0"><b style="color:var(--ok)">✓ O que está bom:</b> ${good.map(x => `${esc(PM[x.k].n)} (${x.p}% dentro do seu padrão de cesta)`).join('; ')}.</p>` : ''}
+      ${weak.length ? `<p style="margin:6px 0"><b style="color:#ffd23f">→ Para melhorar:</b></p><ul style="margin:0 0 6px 18px">${weak.map(x => { const d = dlt(x.k); return `<li><b>${esc(PM[x.k].n)}</b>: ${x.p}% dentro do padrão${d != null ? ` (${d >= 0 ? '+' : ''}${d} pontos desde o último vídeo)` : ''}. <i>${esc(PM[x.k].cue[0])}</i></li>`; }).join('')}</ul>` : '<p style="color:var(--ok)">Tudo que deu para medir está dentro do seu padrão de cesta.</p>'}
+      ${fo ? `<p class="note">Seu foco no Meu treinador (${esc(PM[F.k].n)}): ${fo.p}% certo neste vídeo. Meta: 75%.</p>` : ''}
+      ${best ? `<p class="note">Seu arremesso mais limpo do vídeo: ${fmtT2(best.t)} (${best.made ? 'cesta' : 'erro'}). Veja no Raio-X logo abaixo.</p>` : ''}`}`, say: say1, best };
+}
+function coEvalShow() {
+  CO_EVAL = false; const el = $('coEval'); if (!el) return; let R; try { R = coEvalBuild(); } catch (e) { console.error(e); return; }
+  el.innerHTML = R.html; el.hidden = false;
+  document.body.dataset.t = 'coach'; for (const x of $('tabs').children) x.classList.toggle('on', x.dataset.t === 'coach');
+  try { render(); } catch (e) {}
+  try { const S = rxShots(); if (R.best) { const i = S.findIndex(x => Math.abs(x.t - R.best.t) < 0.01); if (i >= 0) { RX_I = i; renderRaioX(); } } } catch (e) {}
+  setTimeout(() => { const c = $('coEvalCard'); if (c) window.scrollTo({ top: c.getBoundingClientRect().top + scrollY - 70, behavior: 'smooth' }); }, 100);
+  try { if ($('pgVoice').checked) say(R.say, true); } catch (e) {}
+}
 // ---------- RAIO-X de cada arremesso: as fases do movimento e cada medida comparada com as SUAS cestas
 let RX_I = null;
 function rxShots() { let S = []; try { S = hist.slice().sort((a, b) => a.date < b.date ? -1 : 1).slice(-6).flatMap(h => (h.shots || []).map(x => ({ ...unpack(x), date: h.date }))); } catch (e) {}
@@ -6737,6 +6776,7 @@ async function bgBody(file, info, cfg) {
   if (tok !== bodyTok) return;
   for (const fn of [setFeet, learnFloor, applyGeo, classifyAll, renderFloor, render, saveCur]) { try { fn(); } catch (e) { console.error(e); } }
   keepAwake(false); setTimeout(() => ivClipsRun(), 2500);
+  if (CO_EVAL) setTimeout(coEvalShow, 300); // vídeo mandado pelo Treinador: mostra a avaliação
   if (nb <= 0) { const el = $('bodyNote'); el.hidden = false; el.innerHTML = (nb < 0 ? 'Não consegui carregar o reconhecimento do corpo (precisa de internet).' : 'Não consegui ver o seu corpo direito neste vídeo (grave com você inteiro na imagem).') + ' O placar está certo. <button id="bodyRetry" style="min-height:36px;margin-left:6px">Tentar de novo</button>'; $('bodyRetry').onclick = () => { if (BODY_ARGS) bgBody(...BODY_ARGS); }; return; }
   note(nb < 0 ? 'Não consegui carregar o reconhecimento do corpo (precisa de internet). O placar está certo; os movimentos ficaram só pela bola.' : nb === 0 ? 'Não consegui ver o seu corpo direito neste vídeo: grave com você inteiro na imagem. O placar está certo.' : `Movimentos prontos (${nb} arremessos, em ${Math.round((performance.now() - t0) / 1000)} s).`);
   setTimeout(() => { if (tok === bodyTok) note(''); }, 10000);
@@ -6977,6 +7017,7 @@ async function fastAnalyze(file) {
   $('narrBar').hidden = true; keepAwake(false); if (!stopped) setTimeout(() => autoBackup(), 4000); if (!stopped && store('arremessos-corpo') === '0') setTimeout(() => ivClipsRun(), 3000);
   if (!stopped) setTimeout(() => { try { checkAch(true); } catch (e) {} }, 800);
   if (!stopped && $('corpoOn').checked && A.shots.length) bgBody(file, info, cfg);
+  else if (CO_EVAL) { if (stopped) CO_EVAL = false; else setTimeout(coEvalShow, 600); } // sem esqueleto (desligado ou sem arremessos): avalia só pela bola
   return true;
 }
 
