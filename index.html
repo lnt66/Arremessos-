@@ -1368,7 +1368,7 @@ $('luz').value = store('arremessos-luz') || 'auto'; $('luz').onchange = e => sto
 const FNORM = 0.4552; // distância focal ÷ largura da imagem, medida no seu vídeo de referência (aro de 0,45 m a 7 m)
 let camAutoD = null;
 try { // versão do app: aparece embaixo do título; quando você volta ao app e há versão nova publicada, ele recarrega sozinho (se não estiver analisando nem ao vivo)
-const APPV = '2026-12-07.10';
+const APPV = '2026-12-07.11';
 setTimeout(() => { const el = document.getElementById('appV'); if (el) el.textContent = 'Versão ' + APPV; }, 0);
 async function appUpd() { try { if (!/github\.io$/.test(location.hostname) || document.hidden) return; if (typeof running !== 'undefined' && running) return; if (typeof live !== 'undefined' && live) return; if (typeof PRE !== 'undefined' && PRE) return; if (typeof markMode !== 'undefined' && markMode) return; if (typeof fast !== 'undefined' && fast) return;
   const t = await (await fetch(location.pathname, { cache: 'no-store' })).text(), m = t.match(/const APPV = '([^']+)'/); if (m && m[1] !== APPV) location.reload(); } catch (e) {} }
@@ -6311,7 +6311,10 @@ function bodyMetrics(F, t0) {
     const nb = W.filter(g => Math.hypot(g.b.x - wx, g.b.y - wy) < 0.45 * pxm).sort((a, b) => Math.abs(a.t - R.t) - Math.abs(b.t - R.t))[0];
     if (nb) { const v = (base - nb.b.y) / pxm; if (v > 1.3 && v < 3.3) relH = v; } } catch (e) {}
   // onde você estava: os pés logo antes de sair do chão (ou logo antes de soltar a bola), não a caminhada até lá
-  const near = toI >= 0 ? G.filter(f => f.t >= G[toI].t - 0.25 && f.t <= G[toI].t) : F.filter(f => f.t >= R.t - 0.5 && f.t <= R.t - 0.05);
+  // sem decolagem clara: os últimos quadros com o pé NO CHÃO antes da soltura (no ar o pé sobe na imagem e o app acharia você mais longe da câmera, errando até 1 m)
+  const grounded = () => { const W = F.filter(f => f.t >= R.t - 0.9 && f.t <= R.t); if (!W.length) return []; const fy = f => { const ids = [29, 30, 31, 32].filter(i => f.lm[i] && f.lm[i].v > 0.3), U = ids.length ? ids : [27, 28]; return Math.max(...U.map(i => f.lm[i].y)); };
+    const gy = Math.max(...W.map(fy)), tol = Math.max(2, hpx * 0.03); return W.filter(f => fy(f) >= gy - tol).slice(-3); };
+  const near = toI >= 0 ? G.filter(f => f.t >= G[toI].t - 0.25 && f.t <= G[toI].t) : grounded();
   const plant = F.filter(f => f.t <= t0 - 0.3), PL2 = near.length >= 2 ? near : (plant.length ? plant.slice(-6) : F.slice(0, 3));
   const footOf = f => { const ids = [29, 30, 31, 32].filter(i => f.lm[i] && f.lm[i].v > 0.3), U = ids.length ? ids : [27, 28]; return [U.reduce((t, i) => t + f.lm[i].x, 0) / U.length, U.reduce((t, i) => t + f.lm[i].y, 0) / U.length]; };
   const oneFoot = (f, a, b, c) => [(P(f, a).x + P(f, b).x) / 2, Math.max(P(f, a).y, P(f, b).y, P(f, c).y)]; // calcanhar e ponta de cada pé
