@@ -1387,7 +1387,7 @@ $('luz').value = store('arremessos-luz') || 'auto'; $('luz').onchange = e => sto
 const FNORM = 0.4552; // distância focal ÷ largura da imagem, medida no seu vídeo de referência (aro de 0,45 m a 7 m)
 let camAutoD = null;
 try { // versão do app: aparece embaixo do título; quando você volta ao app e há versão nova publicada, ele recarrega sozinho (se não estiver analisando nem ao vivo)
-const APPV = '2026-12-07.26';
+const APPV = '2026-12-08.1';
 setTimeout(() => { const el = document.getElementById('appV'); if (el) el.textContent = 'Versão ' + APPV; }, 0);
 async function appUpd() { try { if (!/github\.io$/.test(location.hostname) || document.hidden) return; if (typeof running !== 'undefined' && running) return; if (typeof live !== 'undefined' && live) return; if (typeof PRE !== 'undefined' && PRE) return; if (typeof markMode !== 'undefined' && markMode) return; if (typeof fast !== 'undefined' && fast) return;
   const t = await (await fetch(location.pathname, { cache: 'no-store' })).text(), m = t.match(/const APPV = '([^']+)'/); if (m && m[1] !== APPV) location.reload(); } catch (e) {} }
@@ -6549,7 +6549,7 @@ function handVote(F, t0, body, R) {
   const s1 = up(W1), s2 = up(W2);
   let s3 = 0; if (R && v(R, 11) && v(R, 12)) { const [L, Rr] = arms(R), sw = Math.abs(Rr.s.x - L.s.x) || body * 0.25, wx = (L.w.y < Rr.w.y ? L.w.x : Rr.w.x); s3 = Math.max(-1, Math.min(1, (wx - (L.s.x + Rr.s.x) / 2) / sw)); } // + = bola sai do lado direito
   const S = s1 * 3 + s2 * 4 + s3 * 0.6; // em unidades de "altura do corpo"
-  const dom = domHand(), domSign = dom === 'D' ? 1 : -1, need = 0.35; // para trocar para a mão fraca, os sinais têm que concordar com folga
+  const dom = domHand(), domSign = dom === 'D' ? 1 : -1, need = 0.5; // para trocar para a mão fraca, os sinais têm que concordar com folga
   const n = [s1, s2, s3].filter(x => Math.sign(x) === -domSign && Math.abs(x) > 0.03).length;
   const weak = S * domSign < -need && n >= 2;
   return { h: weak ? (dom === 'D' ? 'E' : 'D') : dom, s: +S.toFixed(2), n };
@@ -6587,7 +6587,7 @@ function bodyMetrics(F, t0) {
   // mão: a sua mão dominante, a não ser que a outra esteja claramente por cima (punho e cotovelo) em pelo menos 2 quadros da soltura
   const dom = domHand(), offW = dom === 'D' ? 15 : 16, domW = dom === 'D' ? 16 : 15, offE = dom === 'D' ? 13 : 14, domE = dom === 'D' ? 14 : 13;
   const offUp = f => vis(f, 15) > 0.6 && vis(f, 16) > 0.6 && P(f, offW).y < P(f, domW).y - body * 0.10 && P(f, offE).y < P(f, domE).y - body * 0.03;
-  const hv = handVote(F, t0, body, R), h = hv ? hv.h : (offUp(R) && relF.filter(offUp).length >= 2 ? (dom === 'D' ? 'E' : 'D') : dom);
+  const hv = handVote(F, R.t, body, R), h = hv ? hv.h : dom; // votação em volta da SOLTURA (antes olhava o começo da subida, com as duas mãos na bola); sem sinal claro, é a sua mão
   const side = h === 'E' ? [11, 13, 15] : [12, 14, 16];
   const e = ang(P(R, side[0]), P(R, side[1]), P(R, side[2]));
   const pre = F.filter(f => f.t >= t0 - 0.9 && f.t <= R.t);
