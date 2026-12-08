@@ -1368,7 +1368,7 @@ $('luz').value = store('arremessos-luz') || 'auto'; $('luz').onchange = e => sto
 const FNORM = 0.4552; // distância focal ÷ largura da imagem, medida no seu vídeo de referência (aro de 0,45 m a 7 m)
 let camAutoD = null;
 try { // versão do app: aparece embaixo do título; quando você volta ao app e há versão nova publicada, ele recarrega sozinho (se não estiver analisando nem ao vivo)
-const APPV = '2026-12-07.9';
+const APPV = '2026-12-07.10';
 setTimeout(() => { const el = document.getElementById('appV'); if (el) el.textContent = 'Versão ' + APPV; }, 0);
 async function appUpd() { try { if (!/github\.io$/.test(location.hostname) || document.hidden) return; if (typeof running !== 'undefined' && running) return; if (typeof live !== 'undefined' && live) return; if (typeof PRE !== 'undefined' && PRE) return; if (typeof markMode !== 'undefined' && markMode) return; if (typeof fast !== 'undefined' && fast) return;
   const t = await (await fetch(location.pathname, { cache: 'no-store' })).text(), m = t.match(/const APPV = '([^']+)'/); if (m && m[1] !== APPV) location.reload(); } catch (e) {} }
@@ -3970,7 +3970,11 @@ function hudUpdate() {
   if (calib) return;
   if (!A.hoop) { $('hudL').innerHTML = (performance.now() - startT > 5000) ? '<span style="color:#ffb347">Não achei o aro: toque em ◎ Marcar aro</span>' : 'Procurando o aro…'; return; }
   if (!S.length && A.fromPrior && !calOk && !(liveProfile() && liveProfile().hoopFixed) && performance.now() - startT > 5000) { $('hudL').innerHTML = 'O círculo azul está no aro? Se não, toque em ◎ Marcar aro'; return; }
-  const L = S[S.length - 1]; $('hudL').innerHTML = L ? `<span style="color:${L.made ? 'var(--ok)' : 'var(--bad)'}">${L.made ? 'Cesta' : 'Erro'}</span>${L.geo ? ' · ' + L.geo.dist.toFixed(1).replace('.', ',') + ' m' : ''}` : '';
+  const L = S[S.length - 1]; let warn = '';
+  if (live) { const ph = proc.height || 270, el = (performance.now() - startT) / 1000; // avisos de enquadramento no ao vivo
+    if (A.hoop.y < ph * 0.15) warn = '⚠ Aro colado no alto da imagem: incline a câmera um pouco para cima';
+    else if (el > 8) { const R = A.plPts(el - 4, el).filter(g => g.pl), cut = R.filter(g => g.pl[3] >= ph - 3 || g.pl[1] <= 1).length; if (R.length > 10 && cut > R.length * 0.5) warn = '⚠ Você está saindo da imagem (pés ou cabeça cortados): afaste a câmera ou mude o ângulo'; } }
+  $('hudL').innerHTML = (L ? `<span style="color:${L.made ? 'var(--ok)' : 'var(--bad)'}">${L.made ? 'Cesta' : 'Erro'}</span>${L.geo ? ' · ' + L.geo.dist.toFixed(1).replace('.', ',') + ' m' : ''}` : '') + (warn ? `<br><span style="color:#ffd23f">${warn}</span>` : '');
 }
 $('hudStop').onclick = () => liveStop();
 let facing = store('arremessos-cam-lado') === 'user' ? 'user' : 'environment';
