@@ -1391,7 +1391,7 @@ $('luz').value = store('arremessos-luz') || 'auto'; $('luz').onchange = e => sto
 const FNORM = 0.4552; // distância focal ÷ largura da imagem, medida no seu vídeo de referência (aro de 0,45 m a 7 m)
 let camAutoD = null;
 try { // versão do app: aparece embaixo do título; quando você volta ao app e há versão nova publicada, ele recarrega sozinho (se não estiver analisando nem ao vivo)
-const APPV = '2026-12-08.2';
+const APPV = '2026-12-08.3';
 setTimeout(() => { const el = document.getElementById('appV'); if (el) el.textContent = 'Versão ' + APPV; }, 0);
 async function appUpd() { try { if (!/github\.io$/.test(location.hostname) || document.hidden) return; if (typeof running !== 'undefined' && running) return; if (typeof live !== 'undefined' && live) return; if (typeof PRE !== 'undefined' && PRE) return; if (typeof markMode !== 'undefined' && markMode) return; if (typeof fast !== 'undefined' && fast) return;
   const t = await (await fetch(location.pathname, { cache: 'no-store' })).text(), m = t.match(/const APPV = '([^']+)'/); if (m && m[1] !== APPV) location.reload(); } catch (e) {} }
@@ -3513,15 +3513,17 @@ const LM_CL = 6, LM_FT = 4.2, LM_FTL = 0.6, LM_FTW = 0.1; // linha branca do lan
 // lance livre só vale com os DOIS pés em cima da linha branca (folga de uns 25 cm pela precisão da medida)
 // lance livre de verdade: os dois pés em cima da linha branca E parado na hora do arremesso (sem salto, sem passada, sem cair para os lados)
 function isFTshot(x) {
-  if (!isFT(x) || !x.body) return false; const mv = x.mv || {}, fl = mv.fl || [], mk = mv.mk || {};
-  if (x.body.j != null && x.body.j > 6) return false;
+  const mv = x.mv || {}, fl = mv.fl || [], mk = mv.mk || {}; if (!isFT(x)) return false;
+  if (fl.includes('llp')) return true; // feito no treino de lances livres: a posição basta
+  if (!x.body) return false;
+  if (x.body.j != null && x.body.j > 12) return false; // um pulinho no lance livre é normal
   if (['stepback', 'sidestepback', 'upunder', 'fadeaway', 'oneleg', 'turnaround', 'sidestep', 'floater', 'bandeja', 'gancho'].includes(mv.ty)) return false;
   if (fl.some(f => ['run', 'lean', 'euro', 's12', 'hop'].includes(f))) return false;
-  if (mk.ldz != null && Math.hypot(mk.ldx || 0, mk.ldz) > 0.35) return false;
+  if (mk.ldz != null && Math.hypot(mk.ldx || 0, mk.ldz) > 0.6) return false;
   return true;
 }
 function isFT(s) {
-  const g = s && s.geo; if (!g) return false; const TOL = 0.25, on = (p, k) => p && Math.abs(p.cx) <= LM_FTL / 2 + TOL * k && Math.abs(p.cy - LM_FT) <= LM_FTW / 2 + TOL, mid = p => on(p, 0), foot = p => on(p, 0.6);
+  const g = s && s.geo; if (!g) return false; if (g.ft) return true; const TOL = 0.42, on = (p, k) => p && Math.abs(p.cx) <= LM_FTL / 2 + 0.45 + TOL * k && Math.abs(p.cy - LM_FT) <= LM_FTW / 2 + TOL, mid = p => on(p, 0), foot = p => on(p, 0.6); // folga do tamanho do erro de achar o pé (antes era apertada demais e perdia lances livres)
   const f2 = s.body && s.body.ft2; if (f2 && typeof marksGeo === 'function' && MARKS) { const a = marksGeo([f2[0], f2[1]]), b = marksGeo([f2[2], f2[3]]); if (a && b) return foot(a) && foot(b) && mid({ cx: (a.cx + b.cx) / 2, cy: (a.cy + b.cy) / 2 }); }
   const c = toCourt(g); return mid({ cx: c.x, cy: c.y });
 }
@@ -3693,7 +3695,7 @@ function shotGeo(s) {
 }
 // ---------- movimentos: tipo de arremesso, dribles e fintas (bola + esqueleto) ----------
 const MVT = { parado: 'Parado (set shot)', jumper: 'Jumper', catchshoot: 'Catch and shoot (recebe e arremessa)', pullup: 'Pull-up jumper (depois do drible)', onelegjumper: 'One leg jumper (sai de um pé)', stepback: 'Step back', sidestepback: 'Side step back (diagonal)', upunder: 'Up and under (finta e passa)', fadeaway: 'Fadeaway', oneleg: 'Fadeaway de uma perna', turnaround: 'Turnaround', sidestep: 'Side step', bandeja: 'Bandeja', floater: 'Floater', gancho: 'Gancho', skyhook: 'Sky hook (gancho com o braço esticado)' };
-const MVF = { pull: 'depois do drible', sem: 'sem drible', cross: 'crossover', hid: 'troca de mão escondida (provável entre as pernas ou por trás)', hes: 'hesitação', pf: 'pump fake', jab: 'jab step', spin: 'giro', euro: 'euro step', rev: 'bandeja reversa', fade: 'caindo para trás', run: 'correndo (runner)', hop: 'jump stop (para nos dois pés)', s12: 'passada 1-2 (stride stop)', one: 'sai de um pé só', two: 'sai dos dois pés', lean: 'inclinado para o lado (leaner)', btl: 'entre as pernas', btb: 'por trás das costas', dbl: 'step back duplo', oneh: 'uma mão só (a outra longe da bola)', quina: 'da quina (canto)', rot: 'rotina de lance livre', pgo: 'finta e um drible (pump and go)', rip: 'rip through (bola cruza o corpo)', dcross: 'crossover duplo', snatch: 'snatch back (puxa a bola para trás)', sham: 'shammgod', pound: 'dribles parado (pound)', piv: 'pivô', dside: 'side step duplo', dream: 'dream shake', fraca: 'mão fraca', scoop: 'scoop (por baixo)', froll: 'finger roll', ldir: 'entrou pela direita', clutch: 'troca de mão no ar', lesq: 'entrou pela esquerda', esc: 'drible de fuga para trás', ins: 'in and out (finta de crossover)' };
+const MVF = { llp: 'no treino de lances livres', pull: 'depois do drible', sem: 'sem drible', cross: 'crossover', hid: 'troca de mão escondida (provável entre as pernas ou por trás)', hes: 'hesitação', pf: 'pump fake', jab: 'jab step', spin: 'giro', euro: 'euro step', rev: 'bandeja reversa', fade: 'caindo para trás', run: 'correndo (runner)', hop: 'jump stop (para nos dois pés)', s12: 'passada 1-2 (stride stop)', one: 'sai de um pé só', two: 'sai dos dois pés', lean: 'inclinado para o lado (leaner)', btl: 'entre as pernas', btb: 'por trás das costas', dbl: 'step back duplo', oneh: 'uma mão só (a outra longe da bola)', quina: 'da quina (canto)', rot: 'rotina de lance livre', pgo: 'finta e um drible (pump and go)', rip: 'rip through (bola cruza o corpo)', dcross: 'crossover duplo', snatch: 'snatch back (puxa a bola para trás)', sham: 'shammgod', pound: 'dribles parado (pound)', piv: 'pivô', dside: 'side step duplo', dream: 'dream shake', fraca: 'mão fraca', scoop: 'scoop (por baixo)', froll: 'finger roll', ldir: 'entrou pela direita', clutch: 'troca de mão no ar', lesq: 'entrou pela esquerda', esc: 'drible de fuga para trás', ins: 'in and out (finta de crossover)' };
 function geoK() {
   const F = floorNow(), h = A.hoop; if (!F || !h || !proc.width) return null;
   const ph = proc.height || 270, cd = +$('cam').value || 7; return { f: h.w * cd / 0.45, ph, cd, y0: F.y0 * ph, hc: F.hc };
@@ -3915,8 +3917,8 @@ function classifyAll() {
   const K = geoK(); let from = -1e9;
   for (const s of A.shots) {
     if (s.manual) continue;
-    const keep = s.mv && s.mv.u ? s.mv.ty : null, keepF = s.mv && s.mv.uf ? s.mv.fl : null;
-    try { s.mv = classifyShot(s, K, from); if (keep) { s.mv.ty = keep; s.mv.u = 1; } if (keepF) { s.mv.fl = keepF; s.mv.uf = 1; } } catch (e) { console.error(e); }
+    const keep = s.mv && s.mv.u ? s.mv.ty : null, keepF = s.mv && s.mv.uf ? s.mv.fl : null, llp = s.mv && (s.mv.fl || []).includes('llp');
+    try { s.mv = classifyShot(s, K, from); if (keep) { s.mv.ty = keep; s.mv.u = 1; } if (keepF) { s.mv.fl = keepF; s.mv.uf = 1; } if (llp && !(s.mv.fl || []).includes('llp')) s.mv.fl = (s.mv.fl || []).concat('llp'); } catch (e) { console.error(e); }
     from = ((s.f && s.f.tc) || s.ta || s.t + 1) + 0.8;
   }
 }
@@ -6447,6 +6449,7 @@ try { renderCoach(); } catch (e) { console.error(e); }
 function progShot(sh) {
   if (!PROG || !PROG.started || PROG.done) return;
   const P = PROG, st = P.p.st[P.i], R = P.res[P.i], w = progWhere(sh);
+  if (st && st.d === 'll') { sh.mv = Object.assign({ fl: [] }, sh.mv || {}); if (!sh.mv.fl.includes('llp')) sh.mv.fl = sh.mv.fl.concat('llp'); } // arremesso do treino de lances livres
   let ok = true;
   if ($('pgPos').checked && w && P.p.mode !== 'time') { const LN = { p: 2, m: 4, l: 6 }[st.d], dOk = st.dm != null ? Math.abs(w.d - st.dm) <= 0.8 : !st.d || (st.d === 'll' ? isFT(sh) : (w.d >= DIST[st.d][0] - 0.4 && w.d <= DIST[st.d][1] + 0.4) || (LN != null && Math.abs(w.d - LN) <= 0.9)) /* pés na linha pintada sempre contam, com folga para o erro de achar o pé */, sOk = st.sd == null || w.side === st.sd; ok = dOk && sOk; }
   if (!ok) { R.out++; P.out++; pgSay(`Fora do lugar: você estava ${w.side != null ? SIDE_AT[w.side] : ''}, a ${w.d.toFixed(1).replace('.', ',')} metros.${st.sd != null && w.side !== st.sd ? ' Vá ' + SIDE_TO[st.sd] + '.' : ''}${st.dm != null ? ` O ponto é a ${st.dm.toFixed(1).replace('.', ',')} metros${st.sd != null ? ' ' + SIDE_AT[st.sd] : ''}.` : ''}${st.d && (w.d < DIST[st.d][0] || w.d > DIST[st.d][1]) ? (w.d < DIST[st.d][0] ? ' Mais longe da cesta.' : ' Mais perto da cesta.') : ''}`, false); progHud(); return; }
