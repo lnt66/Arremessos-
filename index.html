@@ -1368,7 +1368,7 @@ $('luz').value = store('arremessos-luz') || 'auto'; $('luz').onchange = e => sto
 const FNORM = 0.4552; // distância focal ÷ largura da imagem, medida no seu vídeo de referência (aro de 0,45 m a 7 m)
 let camAutoD = null;
 try { // versão do app: aparece embaixo do título; quando você volta ao app e há versão nova publicada, ele recarrega sozinho (se não estiver analisando nem ao vivo)
-const APPV = '2026-12-07.11';
+const APPV = '2026-12-07.12';
 setTimeout(() => { const el = document.getElementById('appV'); if (el) el.textContent = 'Versão ' + APPV; }, 0);
 async function appUpd() { try { if (!/github\.io$/.test(location.hostname) || document.hidden) return; if (typeof running !== 'undefined' && running) return; if (typeof live !== 'undefined' && live) return; if (typeof PRE !== 'undefined' && PRE) return; if (typeof markMode !== 'undefined' && markMode) return; if (typeof fast !== 'undefined' && fast) return;
   const t = await (await fetch(location.pathname, { cache: 'no-store' })).text(), m = t.match(/const APPV = '([^']+)'/); if (m && m[1] !== APPV) location.reload(); } catch (e) {} }
@@ -5059,7 +5059,13 @@ const PROGS = [
   { id: 'll', name: 'Lances livres', desc: '10 arremessos com os dois pés em cima da linha branca do lance livre (4,2 m).', mode: 'count', st: [ST(1, 'll', 10)] },
   { id: 'media', name: 'Média distância', desc: '10 arremessos de cada lado e de frente, a 4 metros.', mode: 'count', st: [ST(0, 'm', 10), ST(1, 'm', 10), ST(2, 'm', 10)] },
   { id: 'bandeja', name: 'Bandejas', desc: '10 bandejas, de qualquer lado.', mode: 'count', st: [ST(null, 'b', 10)] },
-  { id: 'min', name: '1 minuto', desc: 'Quantas cestas você faz em 60 segundos, de qualquer lugar.', mode: 'time', sec: 60, st: [ST(null, null, 999)] },
+  { id: 'min', name: '1 minuto', desc: 'Quantas cestas você faz em 60 segundos, de qualquer lugar. Você tem 20 segundos para se preparar.', mode: 'time', sec: 60, st: [ST(null, null, 999)] },
+  // ---- feitos para a sua quadra: linhas pintadas de 2, 4 e 6 m; na direita o espaço vai só até uns 4,5 m ----
+  { id: 'min4', name: '1 minuto da linha de 4 m', desc: 'Quantas cestas em 60 segundos, sempre da linha de 4 m: pegue o rebote e volte para a linha. 20 segundos para se preparar.', mode: 'time', sec: 60, st: [SK(null, 'm', 999, 'Sempre da linha de 4 metros: rebote e volte para a linha.')] },
+  { id: 'min2l', name: '1 minuto: 2 m e 4 m', desc: 'Quantas cestas em 60 segundos alternando: um da linha de 2 m, o próximo da de 4 m. 20 segundos para se preparar.', mode: 'time', sec: 60, st: [SK(null, null, 999, 'Alterne: um da linha de 2 metros, o próximo da de 4.')] },
+  { id: 'linhas', name: 'Linhas 2, 4 e 6 m', desc: '5 arremessos de cada linha pintada, de frente para a cesta: 2 m, 4 m e 6 m.', mode: 'count', st: [ST(1, 'p', 5), ST(1, 'm', 5), ST(1, 'l', 5)] },
+  { id: 'escada', name: 'Escada das linhas', desc: 'Acerte na linha de 2 m para subir para a de 4 m, depois a de 6 m, e volte descendo. Recorde = menos arremessos.', mode: 'make', st: [ST(1, 'p', 10), ST(1, 'm', 10), ST(1, 'l', 10), ST(1, 'm', 10), ST(1, 'p', 10)] },
+  { id: 'quadra', name: 'Volta na minha quadra', desc: 'Esquerda a 2, 4 e 6 m, de frente a 6 m e direita a 4 e 2 m (na direita o espaço é curto). 5 em cada.', mode: 'count', st: [ST(0, 'p', 5), ST(0, 'm', 5), ST(0, 'l', 5), ST(1, 'l', 5), ST(2, 'm', 5), ST(2, 'p', 5)] },
   { sk: 1, id: 'mikan', name: 'Mikan (bandejas alternadas)', desc: 'Bandeja de um lado, pega a bola e bandeja do outro. Quantas cestas em 60 segundos?', mode: 'time', sec: 60, st: [SK(null, 'b', 999, 'Bandeja de um lado, pega embaixo da cesta e bandeja do outro lado, sem parar.')] },
   { sk: 1, id: 'fraca', name: 'Bandeja com a mão fraca', desc: '10 bandejas só com a mão que você menos usa.', mode: 'count', st: [SK(null, 'b', 10, 'Só com a mão fraca. Última passada com a perna contrária à mão.')] },
   { sk: 1, id: 'euro', name: 'Euro step', desc: '10 bandejas com euro step: um passo para um lado, o outro cruzando para o outro.', mode: 'count', st: [SK(null, 'b', 10, 'Euro step: primeiro passo para um lado, o segundo cruzando para o outro, e bandeja.')] },
@@ -5658,7 +5664,15 @@ function progStart(p) {
   liveStart();
 }
 function progBegin() { // chamado quando o aro está pronto
-  if (!PROG || PROG.started) return; if (PROG.p.coach && cur) { cur.coach = 1; cur.aula = PROG.p.name; } PROG.started = true; PROG.t0 = performance.now(); liveSaid = A.shots.map(x => x.t); // o que veio antes não conta no treino
+  if (!PROG || PROG.started) return;
+  { // treinos por tempo: 20 segundos para se preparar antes de valer (contagem na voz e na tela); o que acontece nesse tempo não conta
+    const pr = PROG.p.mode === 'time' ? (PROG.p.prep != null ? PROG.p.prep : 20) : 0;
+    if (pr && !PROG.prepOk) { if (PROG.prepT) return; const P0 = PROG; P0.prepT = performance.now(); pgSay(`${P0.p.name}. Prepare-se: começa em ${pr} segundos.`, true);
+      const tick = () => { if (PROG !== P0 || !live) return; const left = pr - (performance.now() - P0.prepT) / 1000;
+        if (left <= 0) { P0.prepOk = 1; progBegin(); return; } const sN = Math.ceil(left);
+        if (sN !== P0.prepS) { P0.prepS = sN; if (sN === 10 || sN <= 3) pgSay(String(sN), true); const el = $('hudPg'); el.hidden = false; el.innerHTML = `${esc(P0.p.name)}<br><span class="big2">${sN} s</span><small>Prepare-se: ainda não vale</small>`; }
+        setTimeout(tick, 200); };
+      tick(); return; } } if (PROG.p.coach && cur) { cur.coach = 1; cur.aula = PROG.p.name; } PROG.started = true; PROG.t0 = performance.now(); liveSaid = A.shots.map(x => x.t); // o que veio antes não conta no treino
   const st = PROG.p.st[0];
   if (PROG.p.fin) pgSay(`${HG().intro} ${st.cue}`, true); else if (PROG.p.game) pgSay(`Jogo do ${PN}. Faça ${PROG.p.goal} pontos. Cesta vale 2, de 6 metros vale 3. Primeira jogada: ${st.gname}.`, true); else pgSay(PROG.p.mode === 'time' ? `${PROG.p.name}. Valendo! Você tem ${PROG.p.sec} segundos.` : `${PROG.p.name}. ${st.d === 'b' ? '' : 'Primeira posição: ' + stName(st) + '. '}${st.cue ? st.cue + ' ' : ''}${PROG.p.mode === 'make' ? 'Acerte para avançar.' : st.n + ' arremessos.'}`, true);
   progHud();
@@ -6127,7 +6141,7 @@ function progTick() { // contagem regressiva do treino de tempo
 }
 function progHud() {
   const P = PROG, el = $('hudPg'); if (!P) { el.hidden = true; return; } el.hidden = false;
-  if (!P.started) { el.innerHTML = `${esc(P.p.name)}<small>Esperando achar o aro…</small>`; return; }
+  if (!P.started) { el.innerHTML = P.prepT ? `${esc(P.p.name)}<br><span class="big2">${Math.max(1, P.prepS || 0)} s</span><small>Prepare-se: ainda não vale</small>` : `${esc(P.p.name)}<small>Esperando achar o aro…</small>`; return; }
   if (P.p.mode === 'time') { const left = Math.max(0, Math.ceil(P.p.sec - (performance.now() - P.t0) / 1000)); el.innerHTML = `${esc(P.p.name)}<br><span class="big2">${left} s</span> · ${P.c} cestas<small>${P.a} arremessos</small>`; return; }
   const st = P.p.st[P.i], R = P.res[P.i];
   if (P.p.fin) { el.innerHTML = `🏆 ${esc(HG().short)} · ${esc(st.q || '')}<br><span class="big2">${P.pts || 0} / ${HG().pts} pontos</span><small>${esc(st.gname)} · ${P.a} arremessos até agora</small>`; return; }
