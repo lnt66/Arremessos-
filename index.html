@@ -1393,7 +1393,7 @@ $('luz').value = store('arremessos-luz') || 'auto'; $('luz').onchange = e => sto
 const FNORM = 0.4552; // distância focal ÷ largura da imagem, medida no seu vídeo de referência (aro de 0,45 m a 7 m)
 let camAutoD = null;
 try { // versão do app: aparece embaixo do título; quando você volta ao app e há versão nova publicada, ele recarrega sozinho (se não estiver analisando nem ao vivo)
-const APPV = '2026-12-07.21';
+const APPV = '2026-12-07.23';
 setTimeout(() => { const el = document.getElementById('appV'); if (el) el.textContent = 'Versão ' + APPV; }, 0);
 async function appUpd() { try { if (!/github\.io$/.test(location.hostname) || document.hidden) return; if (typeof running !== 'undefined' && running) return; if (typeof live !== 'undefined' && live) return; if (typeof PRE !== 'undefined' && PRE) return; if (typeof markMode !== 'undefined' && markMode) return; if (typeof fast !== 'undefined' && fast) return;
   const t = await (await fetch(location.pathname, { cache: 'no-store' })).text(), m = t.match(/const APPV = '([^']+)'/); if (m && m[1] !== APPV) location.reload(); } catch (e) {} }
@@ -2209,7 +2209,9 @@ function delSess(id) {
 }
 let per = 0, openDet = null, mapMode = 'cur', mapView = store('arremessos-mapa-vista') || 'pts';
 // ---------- valores fisicamente impossíveis são anulados (não entram em recordes, médias, conquistas nem mapa) ----------
-function plaus() { const H = MYH(); return { rMin: 1.2, rMax: Math.min(3.6, H * 1.33 + 0.95), jMax: 95, dMax: 11 }; } // soltura: no máximo o alcance em pé + o maior salto possível
+// recorde de salto sem medida maluca: ignora o que passa muito do seu normal (e tudo acima de 60 cm)
+function jCut(v) { const a = v.filter(x => x != null && isFinite(x) && x > 0).sort((x, y) => x - y); if (a.length < 8) return 60; const q1 = a[Math.floor(a.length * 0.25)], q3 = a[Math.floor(a.length * 0.75)]; return Math.min(60, q3 + 2 * Math.max(4, q3 - q1)); }
+function plaus() { const H = MYH(); return { rMin: 1.2, rMax: Math.min(3.6, H * 1.33 + 0.95), jMax: 60, dMax: 11 }; } // salto num arremesso acima de 60 cm não é real (erro de medida) // soltura: no máximo o alcance em pé + o maior salto possível
 function saneBody(b) {
   if (!b || typeof b !== 'object') return b; const L = plaus(), H = MYH(); let o = b; const set = (k, v) => { if (o === b) o = { ...b }; o[k] = v; };
   const bad = (v, lo, hi) => v != null && !(isFinite(v) && v >= lo && v <= hi);
@@ -2767,7 +2769,7 @@ function renderRecs(H) {
   let ds = 1, dsb = 1; for (let i = 1; i < dayN.length; i++) { ds = Math.round((dayN[i] - dayN[i - 1]) / 864e5) === 1 ? ds + 1 : 1; dsb = Math.max(dsb, ds); }
   { const B = S.flatMap(h => shots(h).filter(x => x.b).map(x => ({ ...x, date: h.date })));
     const mx = (f, fmt) => { const g = B.filter(x => f(x) != null); if (!g.length) return; const b = g.reduce((a, x) => f(x) > f(a) ? x : a); return [fmt(f(b)), dd(b.date)]; };
-    const j = mx(x => x.b.j, v => v + ' cm'), r = mx(x => x.b.r, v => v.toFixed(2).replace('.', ',') + ' m');
+    const jc = jCut(B.map(x => x.b.j)), j = mx(x => x.b.j != null && x.b.j <= jc ? x.b.j : null, v => v + ' cm'), r = mx(x => x.b.r, v => v.toFixed(2).replace('.', ',') + ' m');
     if (j) rec.push(['Maior salto num arremesso', j[0], j[1]]); if (r) rec.push(['Soltura mais alta', r[0], r[1]]); }
   rec.push(['Mais dias seguidos treinando', dsb + (dsb === 1 ? ' dia' : ' dias'), '']);
   const wk = {}; for (const t of dayN) { const d = new Date(t); d.setDate(d.getDate() - ((d.getDay() + 6) % 7)); wk[d.getTime()] = (wk[d.getTime()] || 0) + 1; }
@@ -4867,7 +4869,7 @@ function achMore(H, S, PH, B) {
   o.ftl = M.filter(x => { try { return isFTshot(x); } catch (e) { return false; } }).length;
   for (const k of Object.keys(MVT)) o['ty_' + k] = M.filter(x => x.mv && x.mv.ty === k).length;
   for (const k of ['cross', 'btl', 'btb', 'hes', 'pf', 'jab', 'spin', 'euro', 'hop', 's12', 'run', 'lean']) o['fl_' + k] = S.filter(x => x.mv && (x.mv.fl || []).includes(k)).length;
-  o.jmax = Math.max(0, ...B.map(x => x.body.j || 0)); o.rmax = Math.max(0, ...B.map(x => x.body.r || 0));
+  { const jc = jCut(B.map(x => x.body.j)); o.jmax = Math.max(0, ...B.map(x => x.body.j != null && x.body.j <= jc ? x.body.j : 0)); } o.rmax = Math.max(0, ...B.map(x => x.body.r || 0));
   o.liveN = H.filter(h => /Ao vivo|Treino:/.test(h.src || '')).length;
   const hr = h => new Date(h.date).getHours(), wd = h => new Date(h.date).getDay();
   o.morningN = H.filter(h => hr(h) < 8).length; o.nightN = H.filter(h => hr(h) >= 20).length; o.weekendN = H.filter(h => wd(h) === 0 || wd(h) === 6).length;
@@ -5818,7 +5820,7 @@ function coachRefCmp(sh, L) { // diz a maior diferença para o seu melhor
   const R = coachRefs()[L.base || L.k], b = sh.body; if (!R || !b) return null; const D = [];
   if (b.e != null && R.e != null && R.e - b.e >= 8) D.push([(R.e - b.e) / 8, `cotovelo ${Math.round(R.e - b.e)} graus mais dobrado que no seu melhor`]);
   if (b.k != null && R.k != null && b.k - R.k >= 10) D.push([(b.k - R.k) / 10, `joelho ${Math.round(b.k - R.k)} graus menos dobrado que no seu melhor`]);
-  if (b.j != null && R.j != null && R.j - b.j >= 6) D.push([(R.j - b.j) / 6, `salto ${Math.round(R.j - b.j)} centímetros mais baixo que no seu melhor`]);
+  if (b.j != null && R.j != null && R.j <= 60 && R.j - b.j >= 6) D.push([(R.j - b.j) / 6, `salto ${Math.round(R.j - b.j)} centímetros mais baixo que no seu melhor`]);
   if (b.tp != null && R.tp != null && b.tp - R.tp >= 0.15) D.push([(b.tp - R.tp) / 0.15, 'soltura mais lenta que no seu melhor']);
   D.sort((a, c) => c[0] - a[0]); return D[0] ? D[0][1] : null;
 }
@@ -6243,8 +6245,12 @@ async function jumpTest() {
   for (let a = 1; a <= 3 && !stop; a++) { M(`Salto ${a} de 3: parado…`); say(`Salto ${a}. Parado.`, true); await sleep(2600); const tc = (performance.now() - t0) / 1000; say('Três, dois, um, salte!', true); M('Salte!'); await sleep(3200);
     const B = T.filter(q => q.t > tc - 2.2 && q.t < tc - 0.2), J = T.filter(q => q.t > tc + 0.5 && q.t < tc + 3.2); if (B.length < 4 || J.length < 3) { R.push(null); M('Não vi o corpo inteiro nesse.'); await sleep(1500); continue; }
     const hip0 = med(B.map(q => q.hip)), len = med(B.map(q => q.heel - q.sh)), pxm = len / (CALK() * MYH()), up = (hip0 - Math.min(...J.map(q => q.hip))) / pxm * 100;
-    const cm = up > 4 && up < 110 ? Math.round(up) : null; R.push(cm); M(cm ? `Salto ${a}: ${cm} cm` : 'Não deu para medir esse.'); say(cm ? `${cm} centímetros.` : 'Não deu para medir.', true); await sleep(2500); }
-  const ok = R.filter(x => x != null); if (!stop) { if (ok.length) { const best = Math.max(...ok); let H = []; try { H = JSON.parse(store('arremessos-salto-teste') || '[]'); } catch (e) {} const prev = H.length ? Math.max(...H.map(h => h.best)) : null;
+    // confere pelo tempo no ar (física: h = g·t²/8): o quadril sobe também com os braços e com o corpo vindo para a câmera; a menor medida vale
+    const gH = med(B.map(q => q.heel)), air = J.filter(q => q.heel < gH - len * 0.035), dtF = J.length > 1 ? (J[J.length - 1].t - J[0].t) / (J.length - 1) : 0.04;
+    const tAir = air.length >= 2 ? air[air.length - 1].t - air[0].t + dtF : null, hF = tAir != null ? 9.81 * tAir * tAir / 8 * 100 : null;
+    let hv = up; if (hF != null && hF > 3) hv = Math.min(up, hF * 1.15);
+    const cm = hv > 4 && hv < 80 ? Math.round(hv) : null; R.push(cm); M(cm ? `Salto ${a}: ${cm} cm` : 'Não deu para medir esse.'); say(cm ? `${cm} centímetros.` : 'Não deu para medir.', true); await sleep(2500); }
+  const ok = R.filter(x => x != null); if (!stop) { if (ok.length) { const best = Math.max(...ok); let H = []; try { H = JSON.parse(store('arremessos-salto-teste') || '[]'); } catch (e) {} const prev = H.filter(h => h.best <= 80).length ? Math.max(...H.filter(h => h.best <= 80).map(h => h.best)) : null;
       H.push({ date: new Date().toISOString(), best, all: R }); store('arremessos-salto-teste', JSON.stringify(H.slice(-200)));
       M(`Melhor: ${best} cm${prev != null ? (best > prev ? ' · novo recorde!' : ` · recorde ${prev} cm`) : ''}`); say(`Melhor salto: ${best} centímetros.${prev != null && best > prev ? ' Novo recorde!' : ''}`, true); }
     else M('Não consegui medir. Fique mais longe, com o corpo inteiro na imagem.'); }
@@ -6357,7 +6363,7 @@ function renderCoach() {
       ${cats.map(c => `<div style="display:flex;align-items:center;gap:8px;margin-top:10px"><h3 style="flex:1;margin:0">${DR_CAT[c]}</h3><button data-cat="${c}" style="min-height:40px">▶ Bloco todo</button></div>` + DRILLS.filter(d => d.c === c).map(drillRow).join('')).join('')}`; }
   else if (CO_SUB === 'evo') { const Lg = drLog(), wk = Date.now() - 7 * 864e5, mWk = {}; for (const d of Lg) if (new Date(d.date).getTime() >= wk) mWk[d.c] = (mWk[d.c] || 0) + d.sec / 60;
     const days = new Set([...Lg.map(d => d.date.slice(0, 10)), ...hist.filter(x => x.coach).map(x => x.date.slice(0, 10))]); let streak = 0; for (let i = 0; i < 400; i++) { const d = new Date(Date.now() - i * 864e5).toISOString().slice(0, 10); if (days.has(d)) streak++; else if (i) break; }
-    let JT = []; try { JT = JSON.parse(store('arremessos-salto-teste') || '[]'); } catch (e) {} const W = coWeak(by);
+    let JT = []; try { JT = JSON.parse(store('arremessos-salto-teste') || '[]').filter(j => j.best <= 80); } catch (e) {} // medidas impossíveis antigas ficam de fora const W = coWeak(by);
     const rows = COACH.filter(L => !L.base && L.ok).filter(L => by[L.k]).map(L => { const o = by[L.k], ses = Object.values(o.ses).slice(-6), ev = ses.filter(q => q[1]).map(q => Math.round(100 * q[0] / q[1])), f = Object.entries(o.fix).sort((a, b) => b[1] - a[1])[0];
       const trend = ev.length >= 2 ? ev[ev.length - 1] - ev[0] : null;
       return `<tr><td>${esc(L.n)}</td><td>${L.d === 'm' ? (Lv[L.k] || 0) + 1 : '–'}</td><td>${pct(o.c, o.n)}</td><td>${o.okn ? pct(o.ok, o.okn) : '–'}</td><td>${ev.length >= 2 ? `<small>${ev.join('→')}</small> ${trend > 0 ? '📈' : trend < 0 ? '📉' : ''}` : '–'}</td><td>${f ? FIX_TXT[f[0]] : '✓'}</td></tr>`; }).join('');
