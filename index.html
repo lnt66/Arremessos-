@@ -1391,7 +1391,7 @@ $('luz').value = store('arremessos-luz') || 'auto'; $('luz').onchange = e => sto
 const FNORM = 0.4552; // distância focal ÷ largura da imagem, medida no seu vídeo de referência (aro de 0,45 m a 7 m)
 let camAutoD = null;
 try { // versão do app: aparece embaixo do título; quando você volta ao app e há versão nova publicada, ele recarrega sozinho (se não estiver analisando nem ao vivo)
-const APPV = '2026-12-08.4';
+const APPV = '2026-12-08.5';
 setTimeout(() => { const el = document.getElementById('appV'); if (el) el.textContent = 'Versão ' + APPV; }, 0);
 async function appUpd() { try { if (!/github\.io$/.test(location.hostname) || document.hidden) return; if (typeof running !== 'undefined' && running) return; if (typeof live !== 'undefined' && live) return; if (typeof PRE !== 'undefined' && PRE) return; if (typeof markMode !== 'undefined' && markMode) return; if (typeof fast !== 'undefined' && fast) return;
   const t = await (await fetch(location.pathname, { cache: 'no-store' })).text(), m = t.match(/const APPV = '([^']+)'/); if (m && m[1] !== APPV) location.reload(); } catch (e) {} }
@@ -6834,7 +6834,7 @@ async function bgBody(file, info, cfg) {
   let nb = 0;
   try { nb = await bodyPass(file, info, cfg, tok, (s, d) => { if (tok !== bodyTok) return; note(`Analisando os movimentos em segundo plano: ${d} de ${total}…`); if (d % 8 === 0) { try { applyGeo(); classifyAll(); render(); } catch (e) {} } }); } catch (e) { console.error(e); }
   if (tok !== bodyTok) return;
-  let nDesc = 0; for (let i = A.shots.length - 1; i >= 0; i--) if (A.shots[i].naoArr) { A.remove(i); nDesc++; } // o esqueleto viu que não foi arremesso (bola quicando, passe): sai da contagem e do mapa
+  let nDesc = 0; for (let i = A.shots.length - 1; i >= 0; i--) { const x = A.shots[i]; if (x.naoArr && !x.made && !x.rev && !x.fixed && !x.manual) { A.remove(i); nDesc++; } else if (x.naoArr) delete x.naoArr; } // o esqueleto viu que não foi arremesso (bola quicando, passe): sai da contagem e do mapa
   if (nb < 0 && !BODY_RETRY) { BODY_RETRY = 1; const go = () => { window.removeEventListener('online', go); BODY_RETRY = 0; if (BODY_ARGS) bgBody(...BODY_ARGS); }; window.addEventListener('online', go); } // sem internet: tenta de novo sozinho quando a internet voltar
   for (const fn of [setFeet, learnFloor, applyGeo, classifyAll, renderFloor, render, saveCur]) { try { fn(); } catch (e) { console.error(e); } }
   keepAwake(false); setTimeout(() => ivClipsRun(), 2500);
