@@ -1387,7 +1387,7 @@ $('luz').value = store('arremessos-luz') || 'auto'; $('luz').onchange = e => sto
 const FNORM = 0.4552; // distância focal ÷ largura da imagem, medida no seu vídeo de referência (aro de 0,45 m a 7 m)
 let camAutoD = null;
 try { // versão do app: aparece embaixo do título; quando você volta ao app e há versão nova publicada, ele recarrega sozinho (se não estiver analisando nem ao vivo)
-const APPV = '2026-12-07.18';
+const APPV = '2026-12-07.19';
 setTimeout(() => { const el = document.getElementById('appV'); if (el) el.textContent = 'Versão ' + APPV; }, 0);
 async function appUpd() { try { if (!/github\.io$/.test(location.hostname) || document.hidden) return; if (typeof running !== 'undefined' && running) return; if (typeof live !== 'undefined' && live) return; if (typeof PRE !== 'undefined' && PRE) return; if (typeof markMode !== 'undefined' && markMode) return; if (typeof fast !== 'undefined' && fast) return;
   const t = await (await fetch(location.pathname, { cache: 'no-store' })).text(), m = t.match(/const APPV = '([^']+)'/); if (m && m[1] !== APPV) location.reload(); } catch (e) {} }
@@ -2208,7 +2208,7 @@ function saneBody(b) {
   const bad = (v, lo, hi) => v != null && !(isFinite(v) && v >= lo && v <= hi);
   if (bad(b.r, L.rMin, L.rMax)) { set('r', null); set('rr', null); } else if (b.rr != null && bad(b.rr * H, L.rMin, L.rMax)) set('rr', null);
   if (bad(b.j, 0, L.jMax)) { set('j', null); set('jr', null); } else if (bad(b.jr, 0, L.jMax / 100 / H * 1.2)) set('jr', null);
-  if (bad(b.tp, 0.08, 2.5)) set('tp', null); if (bad(b.e, 40, 185)) set('e', null); if (bad(b.k, 20, 185)) set('k', null); if (bad(b.fd, 0, 3)) set('fd', null);
+  if (bad(b.tp, 0.08, 2.5)) set('tp', null); if (bad(b.e, 40, 185)) set('e', null); if (bad(b.k, 20, 185)) set('k', null); if (bad(b.fd, 0, 3)) set('fd', null); if (bad(b.e3, 40, 185)) set('e3', null); if (bad(b.sf, 20, 185)) set('sf', null); if (bad(b.wf, 0, 120)) set('wf', null); if (bad(b.tl, 0, 60)) set('tl', null);
   return o;
 }
 function saneShot(x) { // arremesso guardado no histórico (lista compacta)
@@ -4089,7 +4089,7 @@ async function lpShot(sh) { // roda o esqueleto nos recortes do arremesso
   if (!LP.on) return false; const P = await loadPose().catch(() => null); if (!P) { LP.fail++; return false; }
   const Fr = LP.buf.filter(f => f.t >= sh.t - 1.8 && f.t <= sh.t + 0.9); if (Fr.length < 8) return false;
   const F = []; for (const f of Fr) { try { poseTs += 40; const r = P.detectForVideo(f.c, poseTs), lm = r && r.landmarks && r.landmarks[0];
-      F.push({ t: f.t, lm: lm ? lm.map(q => ({ x: f.crop[0] + q.x * f.crop[2], y: f.crop[1] + q.y * f.crop[3], v: q.visibility == null ? 1 : q.visibility })) : null }); } catch (e) {} await sleep(0); }
+      F.push({ t: f.t, lm: lm ? lm.map(q => ({ x: f.crop[0] + q.x * f.crop[2], y: f.crop[1] + q.y * f.crop[3], v: q.visibility == null ? 1 : q.visibility })) : null, w: wOf(r) }); } catch (e) {} await sleep(0); }
   const m = bodyMetrics(F, sh.t); try { sh.trk = poseTrk(F); } catch (e) {}
   if (PROG && PROG.p && PROG.p.coach) { try { sh._clip = Fr.map((f, i) => { const w = 200, h = Math.max(16, Math.round(w * f.c.height / f.c.width)), c2 = document.createElement('canvas'); c2.width = w; c2.height = h; c2.getContext('2d').drawImage(f.c, 0, 0, w, h); return { t: f.t, c: c2, crop: f.crop, lm: F[i] && F[i].t === f.t ? F[i].lm : (F.find(q => q.t === f.t) || {}).lm || null }; }); } catch (e) {} }
   if (!m) return false; if (sh.body && sh.body.hf) m.h = sh.body.h, m.hf = 1; else { m.hv = m.h; m.h = handRule(m.h, sh.geo && sh.geo.dist); } sh.body = m; LP.ok++;
@@ -4119,7 +4119,7 @@ async function esqResume() { // retoma a análise que ficou pela metade (app fec
     for (const r of R.sort((a, b) => a.at - b.at)) { n++;
       if (live) break; const hi = hist.findIndex(h => h.id === r.sess); if (hi < 0) { await esqDel(r.k); continue; }
       const F = []; for (const f of r.frames || []) { try { const bm = await createImageBitmap(f.b); poseTs += 40; const q = P.detectForVideo(bm, poseTs), lm = q && q.landmarks && q.landmarks[0]; bm.close();
-          F.push({ t: f.t, lm: lm ? lm.map(z => ({ x: f.crop[0] + z.x * f.crop[2], y: f.crop[1] + z.y * f.crop[3], v: z.visibility == null ? 1 : z.visibility })) : null }); } catch (e) {} }
+          F.push({ t: f.t, lm: lm ? lm.map(z => ({ x: f.crop[0] + z.x * f.crop[2], y: f.crop[1] + z.y * f.crop[3], v: z.visibility == null ? 1 : z.visibility })) : null, w: wOf(q) }); } catch (e) {} }
       const m = bodyMetrics(F, r.t);
       if (m) { const inMem = cur && cur.id === r.sess ? A.shots.find(x => Math.abs(x.t - r.t) < 0.25) : null;
         if (inMem) { if (inMem.body && inMem.body.hf) m.h = inMem.body.h, m.hf = 1; else { m.hv = m.h; m.h = handRule(m.h, inMem.geo && inMem.geo.dist); } inMem.body = m; try { inMem.trk = poseTrk(F); } catch (e) {} ok++; }
@@ -4147,7 +4147,7 @@ async function lpAfter() { // depois do treino: esqueleto em cada arremesso guar
   let ok = 0;
   for (let i = 0; i < L.length; i++) { const { sh, frames } = L[i]; const F = [];
     for (const f of frames) { try { const bm = await createImageBitmap(f.b); poseTs += 40; const r = P.detectForVideo(bm, poseTs), lm = r && r.landmarks && r.landmarks[0]; bm.close();
-        F.push({ t: f.t, lm: lm ? lm.map(q => ({ x: f.crop[0] + q.x * f.crop[2], y: f.crop[1] + q.y * f.crop[3], v: q.visibility == null ? 1 : q.visibility })) : null }); } catch (e) {} }
+        F.push({ t: f.t, lm: lm ? lm.map(q => ({ x: f.crop[0] + q.x * f.crop[2], y: f.crop[1] + q.y * f.crop[3], v: q.visibility == null ? 1 : q.visibility })) : null, w: wOf(r) }); } catch (e) {} }
     const m = bodyMetrics(F, sh.t); try { sh.trk = poseTrk(F); } catch (e) {}
     if (m) { if (sh.body && sh.body.hf) m.h = sh.body.h, m.hf = 1; else { m.hv = m.h; m.h = handRule(m.h, sh.geo && sh.geo.dist); } sh.body = m; ok++; }
     note(`Analisando os movimentos com o esqueleto: ${i + 1} de ${L.length}…`); await sleep(0);
@@ -5831,6 +5831,10 @@ const PM = { e: { n: 'braço esticado', u: '°', up: 1, cue: ['Braço esticado.'
   ln: { n: 'tronco reto', u: '°', up: 0, cue: ['Tronco reto.', 'Reto!'], low: 12, why: 'a inclinação do tronco', mk: 1, abs: 1 },
   ft: { n: 'segurar a finalização', u: ' s', up: 1, cue: ['Segure o punho lá em cima.', 'Finalização!'], low: 0.2, why: 'quanto tempo o braço fica lá em cima', mk: 1 },
   sp: { n: 'bola alta na armação', u: '%', up: 1, cue: ['Bola mais alta.', 'Bola alta!'], low: 0, why: 'a altura da bola antes de subir', mk: 1 },
+  e3: { n: 'braço esticado (3D)', u: '°', up: 1, cue: ['Estique o braço até o fim.', 'Braço inteiro!'], low: 150, why: 'o cotovelo na soltura, medido em 3D' },
+  sf: { n: 'braço alto na soltura', u: '°', up: 1, cue: ['Braço mais para cima.', 'Braço alto!'], low: 140, why: 'quanto o braço sobe em relação ao tronco' },
+  wf: { n: 'punho caído no fim', u: '°', up: 1, cue: ['Deixe o punho cair.', 'Punho caído!'], low: 35, why: 'o punho caindo depois de soltar' },
+  tl: { n: 'corpo reto no ar', u: '°', up: 0, cue: ['Corpo reto.', 'Corpo reto!'], low: 12, why: 'a inclinação do corpo (para qualquer lado)' },
   ra: { n: 'soltar no alto do salto', u: ' s', up: 0, cue: ['Solte no alto do salto.', 'No tempo certo!'], low: 0.12, why: 'o momento da soltura no salto', mk: 1, abs: 1 } };
 // o valor de cada medida num arremesso (corpo ou mecânica)
 const pmFmt = (k, v) => { const u = PM[k].u; return v == null ? '–' : u === ' m' ? v.toFixed(2).replace('.', ',') + ' m' : u === ' s' ? v.toFixed(2).replace('.', ',') + ' s' : Math.round(v) + u; };
@@ -5978,6 +5982,7 @@ function renderRaioX() {
   el.innerHTML = `<div style="display:flex;align-items:center;gap:8px"><button id="rxP" style="min-height:44px">◀</button><div style="flex:1;text-align:center"><b>${x.made ? '✓ Cesta' : '✕ Erro'}</b>${x.geo ? ' · ' + fmtM(x.geo.dist) : ''}<br><small style="color:var(--mute)">${dd(x.date)} · ${RX_I + 1} de ${S.length}</small></div><button id="rxN" style="min-height:44px">▶</button></div>
     ${bad.length ? `<p style="margin:8px 0"><b style="color:#ffd23f">O que mais mudou neste:</b> ${esc(PM[bad[0][1]].n)} (${pmFmt(bad[0][1], pmV(bad[0][1], x))}; nas suas cestas ${pmFmt(bad[0][1], model.m[bad[0][1]].mm)}).</p>` : '<p style="margin:8px 0;color:var(--ok)"><b>Dentro do seu padrão de cesta em tudo que deu para medir.</b></p>'}
     <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;text-align:center"><div><small>Este arremesso</small>${figSvg(b.lm, b.h, x.made ? '#4cd57a' : '#ff5a5a')}</div><div><small>Seu arremesso típico de cesta</small>${best && best.body ? figSvg(best.body.lm, best.body.h, '#3fd0e0') : '<p class="note">precisa de cestas com o esqueleto</p>'}</div></div>
+    ${b.vw != null ? `<p class="note" style="margin:6px 0">A câmera te viu ${b.vw < 25 ? 'de trás' : b.vw < 60 ? 'na diagonal' : 'de lado'} (${b.vw}°). Ângulos marcados com 3D valem em qualquer vista.</p>` : ''}
     <h3>Fases</h3>${ph || '<p class="note">sem o tempo do movimento neste arremesso</p>'}
     <h3>Medidas</h3><div class="scroll"><table class="wk rt"><thead><tr><th></th><th>Este</th><th>Suas cestas</th><th></th></tr></thead><tbody>${rows.join('')}</tbody></table></div>
     <p class="note">✓ dentro do que 70% das suas cestas alcançam · ✗ fora. O alinhamento (cotovelo, ombros, tronco) é medido de trás, o ângulo da sua câmera.</p>`;
@@ -6468,6 +6473,19 @@ async function loadPose() {
 }
 const handTxt = s => s.body && s.body.h ? (s.body.h === 'D' ? 'Dir.' : 'Esq.') + (s.body.hf ? '' : '') : '–';
 const ang = (a, b, c) => { const v1x = a.x - b.x, v1y = a.y - b.y, v2x = c.x - b.x, v2y = c.y - b.y; const d = Math.hypot(v1x, v1y) * Math.hypot(v2x, v2y); return d ? Math.acos(Math.max(-1, Math.min(1, (v1x * v2x + v1y * v2y) / d))) * 180 / Math.PI : null; };
+// esqueleto em 3D (metros, centrado no quadril): os ângulos valem igual de trás, de lado ou na diagonal
+function wOf(r) { const w = r && r.worldLandmarks && r.worldLandmarks[0]; return w ? w.map(p => [p.x, p.y, p.z]) : null; }
+function ang3(a, b, c) { if (!a || !b || !c) return null; const u = [a[0] - b[0], a[1] - b[1], a[2] - b[2]], v = [c[0] - b[0], c[1] - b[1], c[2] - b[2]], d = Math.hypot(...u) * Math.hypot(...v); return d ? Math.acos(Math.max(-1, Math.min(1, (u[0] * v[0] + u[1] * v[1] + u[2] * v[2]) / d))) * 180 / Math.PI : null; }
+function body3D(F, R) { // no quadro da soltura e logo depois
+  const W = F.filter(f => f.w && Math.abs(f.t - R.t) <= 0.09); if (!W.length) return {};
+  const rt = R.lm[16].y < R.lm[15].y, [sh, el, wr, ix, hp] = rt ? [12, 14, 16, 20, 24] : [11, 13, 15, 19, 23], mid = (f, a, b) => [(f.w[a][0] + f.w[b][0]) / 2, (f.w[a][1] + f.w[b][1]) / 2, (f.w[a][2] + f.w[b][2]) / 2];
+  const e3 = medN(W.map(f => ang3(f.w[sh], f.w[el], f.w[wr]))); // cotovelo de verdade (sem a distorção do ângulo da câmera)
+  const sf = medN(W.map(f => ang3(f.w[hp], f.w[sh], f.w[el]))); // quanto o braço subiu em relação ao tronco
+  const A = F.filter(f => f.w && f.t > R.t && f.t <= R.t + 0.4).map(f => 180 - ang3(f.w[el], f.w[wr], f.w[ix])).filter(v => v != null), wf = A.length ? Math.max(...A) : null; // punho caído depois de soltar
+  const tl = medN(W.map(f => { const h = mid(f, 23, 24), m = mid(f, 11, 12); return ang3(m, h, [h[0], h[1] - 1, h[2]]); })); // tronco × vertical, em qualquer direção
+  const vw = medN(W.map(f => { const dx = f.w[12][0] - f.w[11][0], dz = f.w[12][2] - f.w[11][2]; return Math.atan2(Math.abs(dz), Math.abs(dx)) * 180 / Math.PI; })); // 0 = câmera de trás/frente, 90 = de lado
+  const r = v => v == null || !isFinite(v) ? null : Math.round(v);
+  return { e3: r(e3), sf: r(sf), wf: r(wf), tl: r(tl), vw: r(vw) }; }
 function medN(a) { const z = a.filter(v => v != null && isFinite(v)).sort((x, y) => x - y); return z.length ? z[z.length >> 1] : null; }
 const FIG = [0, 11, 12, 13, 14, 15, 16, 23, 24, 25, 26, 27, 28];
 // MÃO DO ARREMESSO por votação de 3 sinais, olhando o lado na IMAGEM (o esqueleto às vezes troca esquerda/direita quando você está de costas):
@@ -6596,7 +6614,8 @@ function bodyMetrics(F, t0) {
   const hipX = f => (P(f, 23).x + P(f, 24).x) / 2, fd = Wf.length ? Math.abs(hipX(R) - hipX(Wf[di])) / body : null;
   const xs = FIG.map(i => P(R, i).x), ys = FIG.map(i => P(R, i).y), x0 = Math.min(...xs), y0 = Math.min(...ys), sc = Math.max(Math.max(...xs) - x0, Math.max(...ys) - y0) || 1;
   const phh = proc.height || 270;
-  return saneBody({ tp: tp == null ? null : +tp.toFixed(2), pz: +pz.toFixed(2), fd: fd == null ? null : +fd.toFixed(3), rr: +(relH / HM).toFixed(3), jr: +(lift / hpx).toFixed(3), f: fp[0] != null ? [+(fp[0] / 480).toFixed(4), +(fp[1] / phh).toFixed(4)] : null, nz: nz ? [+(nz[0] / 480).toFixed(4), +(nz[1] / phh).toFixed(4)] : null, tq: tor2 > 5 ? +(tor2 / 480).toFixed(4) : null, sh: 1, ft2: fL[0] != null && fR[0] != null ? [+(fL[0] / 480).toFixed(4), +(fL[1] / phh).toFixed(4), +(fR[0] / 480).toFixed(4), +(fR[1] / phh).toFixed(4)] : null, o: fp[0] != null && hStand ? [+(fp[0] / 480).toFixed(4), +(fp[1] / phh).toFixed(4), +(hStand / phh).toFixed(4)] : null, h, e: e == null ? null : Math.round(e), k: isFinite(k) ? Math.round(k) : null, j: jcm > 95 || jUnk ? null : Math.round(jcm), r: +relH.toFixed(2), lm: FIG.map(i => [+((P(R, i).x - x0) / sc).toFixed(2), +((P(R, i).y - y0) / sc).toFixed(2)]) });
+  let B3 = {}; try { B3 = body3D(F, R); } catch (e) {}
+  return saneBody({ ...B3, tp: tp == null ? null : +tp.toFixed(2), pz: +pz.toFixed(2), fd: fd == null ? null : +fd.toFixed(3), rr: +(relH / HM).toFixed(3), jr: +(lift / hpx).toFixed(3), f: fp[0] != null ? [+(fp[0] / 480).toFixed(4), +(fp[1] / phh).toFixed(4)] : null, nz: nz ? [+(nz[0] / 480).toFixed(4), +(nz[1] / phh).toFixed(4)] : null, tq: tor2 > 5 ? +(tor2 / 480).toFixed(4) : null, sh: 1, ft2: fL[0] != null && fR[0] != null ? [+(fL[0] / 480).toFixed(4), +(fL[1] / phh).toFixed(4), +(fR[0] / 480).toFixed(4), +(fR[1] / phh).toFixed(4)] : null, o: fp[0] != null && hStand ? [+(fp[0] / 480).toFixed(4), +(fp[1] / phh).toFixed(4), +(hStand / phh).toFixed(4)] : null, h, e: e == null ? null : Math.round(e), k: isFinite(k) ? Math.round(k) : null, j: jcm > 95 || jUnk ? null : Math.round(jcm), r: +relH.toFixed(2), lm: FIG.map(i => [+((P(R, i).x - x0) / sc).toFixed(2), +((P(R, i).y - y0) / sc).toFixed(2)]) });
 }
 function showBody(s) {
   const b = s && s.body, box = $('fxBody');
@@ -6657,7 +6676,7 @@ async function bodyPass(file, info, cfg, tok, onShot) {
     if (GAIN) { const im = cx2.getImageData(0, 0, cc.width, cc.height); boost(im.data); cx2.putImageData(im, 0, 0); }
     poseTs += 40;
     const res = P.detectForVideo(cc, poseTs), lm = res && res.landmarks && res.landmarks[0];
-    C.F.push({ t: vt, lm: lm ? lm.map(q => ({ x: crop[0] + q.x * crop[2], y: crop[1] + q.y * crop[3], v: q.visibility == null ? 1 : q.visibility })) : null });
+    C.F.push({ t: vt, lm: lm ? lm.map(q => ({ x: crop[0] + q.x * crop[2], y: crop[1] + q.y * crop[3], v: q.visibility == null ? 1 : q.visibility })) : null, w: wOf(res) });
   } finally { fr.close(); } };
   let dec = null; const mkDec = () => { try { if (dec) dec.close(); } catch (e) {} dec = BODY_DEC = new VideoDecoder({ output: onFrame, error: () => {} }); dec.configure(cfg); };
   try { mkDec(); } catch (e) { return 0; }
@@ -6666,7 +6685,7 @@ async function bodyPass(file, info, cfg, tok, onShot) {
   const wkShot = (w, msg) => new Promise(res => { const tm0 = setTimeout(() => res(false), 25000); w.onmessage = e => { const d = e.data; if (d.done) { clearTimeout(tm0); res(true); return; } if (d.b) { try { if (C) { cx2.drawImage(d.b, 0, 0, cc.width, cc.height);
       if (GAIN) { const im = cx2.getImageData(0, 0, cc.width, cc.height); boost(im.data); cx2.putImageData(im, 0, 0); }
       poseTs += 40; const crop = C.crop, r2 = P.detectForVideo(cc, poseTs), lm = r2 && r2.landmarks && r2.landmarks[0];
-      C.F.push({ t: d.t, lm: lm ? lm.map(q => ({ x: crop[0] + q.x * crop[2], y: crop[1] + q.y * crop[3], v: q.visibility == null ? 1 : q.visibility })) : null }); } } catch (x) {} finally { try { d.b.close(); } catch (x) {} } } };
+      C.F.push({ t: d.t, lm: lm ? lm.map(q => ({ x: crop[0] + q.x * crop[2], y: crop[1] + q.y * crop[3], v: q.visibility == null ? 1 : q.visibility })) : null, w: wOf(r2) }); } } catch (x) {} finally { try { d.b.close(); } catch (x) {} } } };
     w.postMessage(msg); });
   for (const s of L2) {
     if (tok !== bodyTok) break;
