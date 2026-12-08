@@ -469,6 +469,10 @@ tr.cur td{background:#2b2012}
         <div id="persBox"></div>
       </div>
       <div class="card" data-tab="coach">
+        <h2>🔬 Raio-X do arremesso</h2>
+        <div id="rxBox"></div>
+      </div>
+      <div class="card" data-tab="coach">
         <h2>🎙 Treinador</h2>
         <div class="chips" id="coSub" style="flex-wrap:wrap"><button data-s="hoje">Hoje</button><button data-s="arr">Arremessos</button><button data-s="bola">Bola e pés</button><button data-s="fis">Físico</button><button data-s="evo">Progresso</button><button data-s="pgm">Programas</button></div>
         <div id="coBox" style="margin-top:8px"></div>
@@ -1383,7 +1387,7 @@ $('luz').value = store('arremessos-luz') || 'auto'; $('luz').onchange = e => sto
 const FNORM = 0.4552; // distância focal ÷ largura da imagem, medida no seu vídeo de referência (aro de 0,45 m a 7 m)
 let camAutoD = null;
 try { // versão do app: aparece embaixo do título; quando você volta ao app e há versão nova publicada, ele recarrega sozinho (se não estiver analisando nem ao vivo)
-const APPV = '2026-12-07.17';
+const APPV = '2026-12-07.18';
 setTimeout(() => { const el = document.getElementById('appV'); if (el) el.textContent = 'Versão ' + APPV; }, 0);
 async function appUpd() { try { if (!/github\.io$/.test(location.hostname) || document.hidden) return; if (typeof running !== 'undefined' && running) return; if (typeof live !== 'undefined' && live) return; if (typeof PRE !== 'undefined' && PRE) return; if (typeof markMode !== 'undefined' && markMode) return; if (typeof fast !== 'undefined' && fast) return;
   const t = await (await fetch(location.pathname, { cache: 'no-store' })).text(), m = t.match(/const APPV = '([^']+)'/); if (m && m[1] !== APPV) location.reload(); } catch (e) {} }
@@ -2277,7 +2281,7 @@ function renderHistNow() {
   $('sessList').innerHTML = HL.length ? HL.map(h => { const p = pc(h.c, h.a), id = esc(h.id), open = openDet === h.id;
     return `<div class="sess"><div class="d">${h.coach ? '🎙 ' : ''}${esc(fmtD(h.date))}${h.coach ? ' · aula do treinador' + (coachInc() ? '' : ' (fora das estatísticas)') : ''}${cur && (h.ids || [h.id]).includes(cur.id) ? ' · atual' : ''}<small>${esc(h.src || '')} · ${+h.c || 0} de ${+h.a || 0}${h.fix ? ' · ' + (+h.fix) + ' corrigido' + (h.fix > 1 ? 's' : '') : ''}${(() => { const LL = lsLoadAll().filter(x => x.d === ymd(h.date)); return LL.length ? ' · <b style="color:#ff8a98">🩹 ' + LL.map(x => esc(lsNome(x)) + ' ' + x.i + '/10').join(', ') + '</b>' : ''; })()}${h.part && h.vt ? ' · <b style="color:#ffc531">parou em ' + fmtT(h.vt) + ' (mande o vídeo de novo para continuar)</b>' : ''}</small></div><div class="p">${p}</div><button data-o="${id}">${open ? 'Fechar' : 'Detalhes'}</button><button data-ls="${ymd(h.date)}">🩹 Lesão</button><button data-v="${id}">Mapa</button><button data-x="${id}">${delArm === h.id ? 'Confirmar apagar' : h.vids > 1 ? 'Apagar os ' + h.vids + ' vídeos' : 'Apagar treino'}</button>${open ? `<label class="row" style="flex:1 1 100%">Dia do treino <input type="date" data-dt="${esc(h.id)}" value="${ymd(h.date)}" style="font:16px Barlow,sans-serif;background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:8px;min-height:40px;padding:0 8px"></label>` : ''}${open && h.vids > 1 ? `<div class="vids" style="flex:1 1 100%"><h3 style="margin:8px 0 4px">Vídeos deste treino</h3>${h.ids.map(k => { const v = hist.find(x => x.id === k); if (!v) return ''; return `<div class="lr lr2"><span>${esc(new Date(v.date).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }))} · ${esc(v.src || 'vídeo')} · ${+v.c || 0} de ${+v.a || 0} <input type="date" data-dt="${esc(k)}" value="${ymd(v.date)}" title="mudar o dia só deste vídeo" style="font:14px Barlow,sans-serif;background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:8px;min-height:34px;padding:0 6px"></span><button data-x="${esc(k)}" class="danger" style="min-height:36px">${delArm === k ? 'Confirmar apagar' : 'Apagar este vídeo'}</button></div>`; }).join('')}</div>` : ''}${open ? sessDetail(h) : ''}</div>`; }).join('')
     : '<p class="note">Nenhum treino ' + (per ? 'neste período.' : 'salvo ainda.') + '</p>';
-  T0('stats', renderCoachStats); T0('coach', renderCoach); T0('coach', renderCoachStats); T0('coach', renderCoachMap); T0('coach', renderPers); T0('coach', renderProgresso);
+  T0('stats', renderCoachStats); T0('coach', renderCoach); T0('coach', renderCoachStats); T0('coach', renderCoachMap); T0('coach', renderPers); T0('coach', renderProgresso); T0('coach', renderRaioX);
   const T = (t, f) => { if (tab === t) try { f(); } catch (e) { console.error(e); } }; T('iverson', () => { usePly('iv'); renderIverson(); }); T('jordan', () => { usePly('mj'); renderIverson(); }); T('cassell', () => { usePly('sc'); renderIverson(); }); T('livingston', () => { usePly('sl'); renderIverson(); });
   T('stats', () => renderEvo(H)); T('stats', renderFT); T('stats', renderLsStats); T('lesoes', renderHoje); T('stats', () => renderRecs(histDays(histS()))); T('stats', renderMvStats); T('tec', renderMvStats); T('stats', renderSeason); T('stats', renderGoals); T('comp', renderNBA); bkCheck(); T('tec', renderTec); try { if (document.body.dataset.t === 'conq') renderConq(); if (document.body.dataset.t === 'perfil') renderPerfil(); } catch (e) { console.error(e); }
   T('quadra', renderLearn);
@@ -5820,7 +5824,18 @@ const PM = { e: { n: 'braço esticado', u: '°', up: 1, cue: ['Braço esticado.'
   j: { n: 'salto', u: ' cm', up: 1, cue: ['Suba mais.', 'Subiu bem!'], low: 8, why: 'o salto' },
   r: { n: 'soltar alto', u: ' m', up: 1, cue: ['Solte mais alto.', 'Soltou alto!'], low: null, why: 'a altura da soltura' },
   tp: { n: 'soltar rápido', u: ' s', up: 0, cue: ['Mais rápido.', 'Rápido, isso!'], low: 0.75, why: 'o tempo para soltar' },
-  fd: { n: 'cair no lugar', u: ' m', up: 0, cue: ['Caia no lugar.', 'Equilíbrio!'], low: 0.28, why: 'onde você cai' } };
+  fd: { n: 'cair no lugar', u: ' m', up: 0, cue: ['Caia no lugar.', 'Equilíbrio!'], low: 0.28, why: 'onde você cai' },
+  // alinhamento visto de trás (a câmera atrás de você é o melhor ângulo para isso)
+  ea: { n: 'cotovelo embaixo da bola', u: '%', up: 0, cue: ['Cotovelo embaixo da bola.', 'Cotovelo alinhado!'], low: 10, why: 'o cotovelo aberto para fora', mk: 1 },
+  sq: { n: 'ombros de frente', u: '%', up: 1, cue: ['Ombros de frente.', 'De frente, isso!'], low: 70, why: 'os ombros de frente para o aro', mk: 1 },
+  ln: { n: 'tronco reto', u: '°', up: 0, cue: ['Tronco reto.', 'Reto!'], low: 12, why: 'a inclinação do tronco', mk: 1, abs: 1 },
+  ft: { n: 'segurar a finalização', u: ' s', up: 1, cue: ['Segure o punho lá em cima.', 'Finalização!'], low: 0.2, why: 'quanto tempo o braço fica lá em cima', mk: 1 },
+  sp: { n: 'bola alta na armação', u: '%', up: 1, cue: ['Bola mais alta.', 'Bola alta!'], low: 0, why: 'a altura da bola antes de subir', mk: 1 },
+  ra: { n: 'soltar no alto do salto', u: ' s', up: 0, cue: ['Solte no alto do salto.', 'No tempo certo!'], low: 0.12, why: 'o momento da soltura no salto', mk: 1, abs: 1 } };
+// o valor de cada medida num arremesso (corpo ou mecânica)
+const pmFmt = (k, v) => { const u = PM[k].u; return v == null ? '–' : u === ' m' ? v.toFixed(2).replace('.', ',') + ' m' : u === ' s' ? v.toFixed(2).replace('.', ',') + ' s' : Math.round(v) + u; };
+const pmDif = (k, d) => { const u = PM[k].u; return u === ' m' ? Math.round(d * 100) + ' cm' : u === ' s' ? d.toFixed(2).replace('.', ',') + ' s' : u === '%' ? Math.round(d) + ' pontos' : Math.round(d) + u; };
+const pmV = (k, x) => { const f = PM[k]; let v = f.mk ? (x.mv && x.mv.mk ? x.mv.mk[k] : null) : (x.body ? x.body[k] : null); if (v == null || !isFinite(v)) return null; v = +v; return f.abs ? Math.abs(v) : v; };
 const PLV = [['p', 'da linha de 2 metros'], ['m', 'da linha de 4 metros'], ['l', 'da linha de 6 metros']];
 const persLog = () => { try { return JSON.parse(store('arremessos-pessoal-log') || '[]'); } catch (e) { return []; } };
 const medA = v => { const a = v.filter(x => x != null && isFinite(x)).sort((x, y) => x - y); return a.length ? a[a.length >> 1] : null; };
@@ -5828,10 +5843,10 @@ const meanA = v => v.length ? v.reduce((t, x) => t + x, 0) / v.length : null, sd
 // o SEU modelo: em cada medida, como são as suas cestas e os seus erros; o foco é a medida que mais separa cesta de erro
 function persModel() {
   let S = []; try { S = hist.flatMap(h => (h.shots || []).map(unpack)); } catch (e) {} if (A && A.shots) S = S.concat(A.shots);
-  S = S.filter(x => x.body && !x.manual);
+  S = S.filter(x => (x.body || (x.mv && x.mv.mk)) && !x.manual);
   const out = { n: S.length, m: {} };
   for (const k of Object.keys(PM)) {
-    const M = S.filter(x => x.made && x.body[k] != null).map(x => +x.body[k]), X = S.filter(x => !x.made && x.body[k] != null).map(x => +x.body[k]);
+    const M = S.filter(x => x.made && pmV(k, x) != null).map(x => pmV(k, x)), X = S.filter(x => !x.made && pmV(k, x) != null).map(x => pmV(k, x));
     const all = M.concat(X), sd = sdA(all) || 0, mm = meanA(M), mx = meanA(X);
     const ef = M.length >= 10 && X.length >= 10 && sd > 0 ? (mm - mx) / sd : null; // + : nas cestas o valor é maior
     const up = ef != null && Math.abs(ef) >= 0.35 ? ef > 0 : !!PM[k].up;
@@ -5845,14 +5860,14 @@ function persFocus(model, avoid) {
   if (last && last.next && !(avoid || []).includes(last.next)) return { k: last.next, why: last.nextWhy || `Continuação do último treino: ${PM[last.next] ? PM[last.next].n : ''} ainda não ficou firme (meta: 75% certo).` }; // o foco que ficou combinado no fim do último treino
   const C = Object.entries(model.m).filter(([k, v]) => v.ef != null && Math.abs(v.ef) >= 0.35 && !(avoid || []).includes(k)).sort((a, b) => Math.abs(b[1].ef) - Math.abs(a[1].ef));
   if (C.length) { const [k, v] = C[0], d = Math.abs(v.mm - v.mx), f = PM[k];
-    return { k, why: `Nas suas cestas ${f.why} é ${k === 'j' ? Math.round(d) + ' cm' : k === 'r' || k === 'fd' ? Math.round(d * 100) + ' cm' : k === 'tp' ? d.toFixed(2).replace('.', ',') + ' s' : Math.round(d) + '°'} ${v.up ? 'maior' : 'menor'} do que nos erros. É o que mais separa cesta de erro para você.` }; }
+    return { k, why: `Nas suas cestas ${f.why} é ${pmDif(k, d)} ${v.up ? 'maior' : 'menor'} do que nos erros. É o que mais separa cesta de erro para você.` }; }
   let fx = {}; try { for (const h of hist.filter(h => h.coach)) for (const x of h.cl || []) if (x.fix && PM[x.fix === 'kn' ? 'k' : x.fix]) fx[x.fix] = (fx[x.fix] || 0) + 1; } catch (e) {}
   const top = Object.entries(fx).filter(([k]) => !(avoid || []).includes(k)).sort((a, b) => b[1] - a[1])[0];
   if (top) return { k: top[0], why: 'Foi o que o treinador mais precisou corrigir nas suas aulas.' };
   return { k: (avoid || []).includes('e') ? 'k' : 'e', why: 'Ainda tenho poucos arremessos seus com o corpo: começo pelo braço, que vale para todo arremesso.' };
 }
 // o arremesso cumpriu o foco? compara com a SUA faixa boa (ou, sem dados ainda, com um mínimo de livro)
-function persOk(k, b, model) { const v = b && b[k]; if (v == null) return null; const m = model.m[k], f = PM[k];
+function persOk(k, sh, model) { const v = sh ? pmV(k, sh) : null; if (v == null) return null; const m = model.m[k], f = PM[k];
   if (m && m.ref != null) return m.up ? v >= m.ref : v <= m.ref;
   if (f.low == null) return null; return f.up ? v >= f.low : v <= f.low; }
 function persHoje() { try { hjLoad(); } catch (e) {} const H = typeof HJ !== 'undefined' && HJ && HJ.d === ymd(new Date()) && !HJ.ok && HJ.p && HJ.p.length ? HJ : null;
@@ -5874,7 +5889,7 @@ function persShot(sh) {
   R.a++; P.a++; if (sh.made) { R.c++; P.c++; }
   let t = sh.made ? 'Cesta.' : 'Errou.';
   if (st.ph === 'main') {
-    const ok = persOk(Q.k, b, Q.model); Q.ev.push({ ok, made: sh.made, v: b ? b[Q.k] : null, r: b ? b.r : null, j: b ? b.j : null, lv: Q.lv, t: Date.now() });
+    const ok = persOk(Q.k, sh, Q.model); Q.ev.push({ ok, made: sh.made, v: pmV(Q.k, sh), r: b ? b.r : null, j: b ? b.j : null, lv: Q.lv, t: Date.now() });
     if (b) Q.body.push({ r: b.r, j: b.j });
     t += ' ' + (ok === null ? 'Não vi seu corpo.' : ok ? f.cue[1] : f.cue[0]); // curto e na hora
     // nível: 4 de 5 no foco sobe; 1 de 5 desce
@@ -5931,9 +5946,42 @@ function renderPers() {
     <p class="note">Treino principal com o foco → 5 lances livres → resumo. Voz: diga <b>repete</b>, <b>pausa</b>, <b>continua</b>, <b>mais fácil</b>, <b>mais difícil</b> ou <b>próximo</b> (com o microfone ligado no Ao vivo).</p>
     <h3>Sua evolução</h3>${last.length ? `<p class="note" style="margin:0">Foco certo em cada treino (%)</p>${bars(last.map(pc), 'var(--cyan)')}<p class="note" style="margin:6px 0 0">Cestas no treino principal (%)</p>${bars(last.map(cp), 'var(--ok)')}
     <div class="scroll"><table class="wk rt"><thead><tr><th>Dia</th><th>Foco</th><th>Certo</th><th>Cestas</th><th>Soltura</th><th>Salto</th></tr></thead><tbody>${last.slice().reverse().map(x => `<tr><td>${dd(x.date)}</td><td>${esc(PM[x.k] ? PM[x.k].n : x.k)}${x.fat ? ' <small>😮‍💨</small>' : ''}</td><td><b>${pc(x) == null ? '–' : pc(x) + '%'}</b></td><td>${cp(x) == null ? '–' : cp(x) + '%'}</td><td>${x.r != null ? x.r.toFixed(2).replace('.', ',') + ' m' : '–'}</td><td>${x.j != null ? x.j + ' cm' : '–'}</td></tr>`).join('')}</tbody></table></div>` : '<p class="note">Aparece depois do primeiro treino pessoal.</p>'}
-    <details><summary>O que o app sabe do seu arremesso (${model.n} arremessos com o corpo)</summary><div class="scroll"><table class="wk rt"><thead><tr><th>Medida</th><th>Nas cestas</th><th>Nos erros</th><th>Pesa</th></tr></thead><tbody>${Object.entries(model.m).map(([k, v]) => { const f = PM[k], fm = x => x == null ? '–' : k === 'r' || k === 'fd' ? x.toFixed(2).replace('.', ',') + ' m' : k === 'tp' ? x.toFixed(2).replace('.', ',') + ' s' : Math.round(x) + f.u; return `<tr><td>${esc(f.n)}</td><td>${fm(v.mm)}</td><td>${fm(v.mx)}</td><td>${v.ef == null ? '<small>poucos dados</small>' : Math.abs(v.ef) >= 0.6 ? '<b>muito</b>' : Math.abs(v.ef) >= 0.35 ? 'um pouco' : 'quase nada'}</td></tr>`; }).join('')}</tbody></table></div></details>`;
+    <details><summary>O que o app sabe do seu arremesso (${model.n} arremessos com o corpo)</summary><div class="scroll"><table class="wk rt"><thead><tr><th>Medida</th><th>Nas cestas</th><th>Nos erros</th><th>Pesa</th></tr></thead><tbody>${Object.entries(model.m).map(([k, v]) => { const f = PM[k], fm = x => pmFmt(k, x); return `<tr><td>${esc(f.n)}</td><td>${fm(v.mm)}</td><td>${fm(v.mx)}</td><td>${v.ef == null ? '<small>poucos dados</small>' : Math.abs(v.ef) >= 0.6 ? '<b>muito</b>' : Math.abs(v.ef) >= 0.35 ? 'um pouco' : 'quase nada'}</td></tr>`; }).join('')}</tbody></table></div></details>`;
   $('persN').onchange = e => { store('arremessos-pessoal-n', e.target.value); };
   $('persGo').onclick = () => progStart(persProg());
+}
+// ---------- RAIO-X de cada arremesso: as fases do movimento e cada medida comparada com as SUAS cestas
+let RX_I = null;
+function rxShots() { let S = []; try { S = hist.slice().sort((a, b) => a.date < b.date ? -1 : 1).slice(-6).flatMap(h => (h.shots || []).map(x => ({ ...unpack(x), date: h.date }))); } catch (e) {}
+  if (cur && !hist.some(h => h.id === cur.id)) S = S.concat(A.shots.map(x => ({ ...x, date: new Date().toISOString() })));
+  return S.filter(x => x.body && x.body.lm); }
+function renderRaioX() {
+  const el = $('rxBox'); if (!el) return; const S = rxShots();
+  if (!S.length) { el.innerHTML = '<p class="note">Aparece depois de um treino com o esqueleto analisado.</p>'; return; }
+  if (RX_I == null || RX_I >= S.length) RX_I = S.length - 1; const x = S[RX_I], b = x.body, mk = (x.mv && x.mv.mk) || {}, model = persModel();
+  const best = (() => { try { return typical(S.filter(y => y.made)); } catch (e) { return null; } })();
+  // fases: subida → pausa → soltura → braço lá em cima; o ▲ marca o alto do salto
+  const tp = b.tp != null ? +b.tp : null, pz = b.pz != null ? +b.pz : 0, ft = mk.ft != null ? +mk.ft : null, ra = mk.ra != null ? +mk.ra : null;
+  let ph = '';
+  if (tp != null) { const tot = Math.max(0.2, tp + (ft || 0.2)), W = v => (100 * v / tot).toFixed(1) + '%', up = Math.max(0, tp - pz), apex = ra != null ? Math.min(Math.max(0, tp - ra), tot) : null;
+    ph = `<div style="position:relative;display:flex;height:26px;border-radius:6px;overflow:hidden;margin:6px 0 2px;font-size:11px;line-height:26px;text-align:center;color:#081018;font-weight:700">
+      <div style="width:${W(up)};background:#3fd0e0">subida</div>${pz > 0.02 ? `<div style="width:${W(pz)};background:#ffd23f">pausa</div>` : ''}<div style="width:3px;background:#fff"></div><div style="flex:1;background:#4cd57a">${ft != null ? 'finalização' : ''}</div>
+      ${apex != null ? `<span style="position:absolute;left:calc(${W(apex)} - 6px);top:-1px;color:#fff;font-size:14px">▲</span>` : ''}</div>
+      <small style="color:var(--mute)">subida ${up.toFixed(2).replace('.', ',')} s${pz > 0.02 ? ` · pausa ${pz.toFixed(2).replace('.', ',')} s` : ''} · | soltura${ra != null ? ` (${Math.abs(ra) < 0.06 ? 'no alto do salto' : ra < 0 ? Math.abs(ra).toFixed(2).replace('.', ',') + ' s antes do alto' : ra.toFixed(2).replace('.', ',') + ' s depois do alto'})` : ''}${ft != null ? ` · braço lá em cima ${ft.toFixed(2).replace('.', ',')} s` : ''} · ▲ alto do salto</small>`; }
+  // cada medida: este arremesso × as suas cestas
+  const rows = [], bad = [];
+  for (const k of Object.keys(PM)) { const v = pmV(k, x); if (v == null) continue; const m = model.m[k], ok = persOk(k, x, model), ref = m && m.mm != null ? m.mm : null;
+    if (ok === false && m && m.sd) bad.push([Math.abs(v - (m.ref != null ? m.ref : ref)) / m.sd, k]);
+    rows.push(`<tr><td>${esc(PM[k].n)}</td><td><b style="color:${ok === false ? 'var(--bad)' : ok ? 'var(--ok)' : 'inherit'}">${pmFmt(k, v)}</b></td><td>${pmFmt(k, ref)}</td><td>${ok === false ? '✗' : ok ? '✓' : ''}</td></tr>`); }
+  bad.sort((a, c) => c[0] - a[0]);
+  const dd = d => new Date(d).toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' });
+  el.innerHTML = `<div style="display:flex;align-items:center;gap:8px"><button id="rxP" style="min-height:44px">◀</button><div style="flex:1;text-align:center"><b>${x.made ? '✓ Cesta' : '✕ Erro'}</b>${x.geo ? ' · ' + fmtM(x.geo.dist) : ''}<br><small style="color:var(--mute)">${dd(x.date)} · ${RX_I + 1} de ${S.length}</small></div><button id="rxN" style="min-height:44px">▶</button></div>
+    ${bad.length ? `<p style="margin:8px 0"><b style="color:#ffd23f">O que mais mudou neste:</b> ${esc(PM[bad[0][1]].n)} (${pmFmt(bad[0][1], pmV(bad[0][1], x))}; nas suas cestas ${pmFmt(bad[0][1], model.m[bad[0][1]].mm)}).</p>` : '<p style="margin:8px 0;color:var(--ok)"><b>Dentro do seu padrão de cesta em tudo que deu para medir.</b></p>'}
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;text-align:center"><div><small>Este arremesso</small>${figSvg(b.lm, b.h, x.made ? '#4cd57a' : '#ff5a5a')}</div><div><small>Seu arremesso típico de cesta</small>${best && best.body ? figSvg(best.body.lm, best.body.h, '#3fd0e0') : '<p class="note">precisa de cestas com o esqueleto</p>'}</div></div>
+    <h3>Fases</h3>${ph || '<p class="note">sem o tempo do movimento neste arremesso</p>'}
+    <h3>Medidas</h3><div class="scroll"><table class="wk rt"><thead><tr><th></th><th>Este</th><th>Suas cestas</th><th></th></tr></thead><tbody>${rows.join('')}</tbody></table></div>
+    <p class="note">✓ dentro do que 70% das suas cestas alcançam · ✗ fora. O alinhamento (cotovelo, ombros, tronco) é medido de trás, o ângulo da sua câmera.</p>`;
+  $('rxP').onclick = () => { RX_I = Math.max(0, RX_I - 1); renderRaioX(); }; $('rxN').onclick = () => { RX_I = Math.min(S.length - 1, RX_I + 1); renderRaioX(); };
 }
 // ================= PROGRESSO: o que fazer agora, as suas metas por linha e a evolução semana a semana =================
 const PG_META = { 2: [50, 60, 70, 80], 4: [35, 45, 55, 65], 6: [20, 30, 40, 50] };
