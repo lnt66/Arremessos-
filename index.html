@@ -1368,7 +1368,7 @@ $('luz').value = store('arremessos-luz') || 'auto'; $('luz').onchange = e => sto
 const FNORM = 0.4552; // distância focal ÷ largura da imagem, medida no seu vídeo de referência (aro de 0,45 m a 7 m)
 let camAutoD = null;
 try { // versão do app: aparece embaixo do título; quando você volta ao app e há versão nova publicada, ele recarrega sozinho (se não estiver analisando nem ao vivo)
-const APPV = '2026-12-07.12';
+const APPV = '2026-12-07.13';
 setTimeout(() => { const el = document.getElementById('appV'); if (el) el.textContent = 'Versão ' + APPV; }, 0);
 async function appUpd() { try { if (!/github\.io$/.test(location.hostname) || document.hidden) return; if (typeof running !== 'undefined' && running) return; if (typeof live !== 'undefined' && live) return; if (typeof PRE !== 'undefined' && PRE) return; if (typeof markMode !== 'undefined' && markMode) return; if (typeof fast !== 'undefined' && fast) return;
   const t = await (await fetch(location.pathname, { cache: 'no-store' })).text(), m = t.match(/const APPV = '([^']+)'/); if (m && m[1] !== APPV) location.reload(); } catch (e) {} }
@@ -5063,8 +5063,8 @@ const PROGS = [
   // ---- feitos para a sua quadra: linhas pintadas de 2, 4 e 6 m; na direita o espaço vai só até uns 4,5 m ----
   { id: 'min4', name: '1 minuto da linha de 4 m', desc: 'Quantas cestas em 60 segundos, sempre da linha de 4 m: pegue o rebote e volte para a linha. 20 segundos para se preparar.', mode: 'time', sec: 60, st: [SK(null, 'm', 999, 'Sempre da linha de 4 metros: rebote e volte para a linha.')] },
   { id: 'min2l', name: '1 minuto: 2 m e 4 m', desc: 'Quantas cestas em 60 segundos alternando: um da linha de 2 m, o próximo da de 4 m. 20 segundos para se preparar.', mode: 'time', sec: 60, st: [SK(null, null, 999, 'Alterne: um da linha de 2 metros, o próximo da de 4.')] },
-  { id: 'linhas', name: 'Linhas 2, 4 e 6 m', desc: '5 arremessos de cada linha pintada, de frente para a cesta: 2 m, 4 m e 6 m.', mode: 'count', st: [ST(1, 'p', 5), ST(1, 'm', 5), ST(1, 'l', 5)] },
-  { id: 'escada', name: 'Escada das linhas', desc: 'Acerte na linha de 2 m para subir para a de 4 m, depois a de 6 m, e volte descendo. Recorde = menos arremessos.', mode: 'make', st: [ST(1, 'p', 10), ST(1, 'm', 10), ST(1, 'l', 10), ST(1, 'm', 10), ST(1, 'p', 10)] },
+  { id: 'linhas', name: 'Linhas 2, 4 e 6 m', desc: '5 arremessos de cada linha pintada: 2 m, 4 m e 6 m. Vale qualquer ponto da linha, com os pés em cima dela.', mode: 'count', st: [ST(null, 'p', 5), ST(null, 'm', 5), ST(null, 'l', 5)] },
+  { id: 'escada', name: 'Escada das linhas', desc: 'Acerte na linha de 2 m para subir para a de 4 m, depois a de 6 m, e volte descendo. Recorde = menos arremessos.', mode: 'make', st: [ST(null, 'p', 10), ST(null, 'm', 10), ST(null, 'l', 10), ST(null, 'm', 10), ST(null, 'p', 10)] },
   { id: 'quadra', name: 'Volta na minha quadra', desc: 'Esquerda a 2, 4 e 6 m, de frente a 6 m e direita a 4 e 2 m (na direita o espaço é curto). 5 em cada.', mode: 'count', st: [ST(0, 'p', 5), ST(0, 'm', 5), ST(0, 'l', 5), ST(1, 'l', 5), ST(2, 'm', 5), ST(2, 'p', 5)] },
   { sk: 1, id: 'mikan', name: 'Mikan (bandejas alternadas)', desc: 'Bandeja de um lado, pega a bola e bandeja do outro. Quantas cestas em 60 segundos?', mode: 'time', sec: 60, st: [SK(null, 'b', 999, 'Bandeja de um lado, pega embaixo da cesta e bandeja do outro lado, sem parar.')] },
   { sk: 1, id: 'fraca', name: 'Bandeja com a mão fraca', desc: '10 bandejas só com a mão que você menos usa.', mode: 'count', st: [SK(null, 'b', 10, 'Só com a mão fraca. Última passada com a perna contrária à mão.')] },
@@ -6104,7 +6104,7 @@ function progShot(sh) {
   if (!PROG || !PROG.started || PROG.done) return;
   const P = PROG, st = P.p.st[P.i], R = P.res[P.i], w = progWhere(sh);
   let ok = true;
-  if ($('pgPos').checked && w && P.p.mode !== 'time') { const dOk = st.dm != null ? Math.abs(w.d - st.dm) <= 0.8 : !st.d || (st.d === 'll' ? isFT(sh) : (w.d >= DIST[st.d][0] - 0.4 && w.d <= DIST[st.d][1] + 0.4)), sOk = st.sd == null || w.side === st.sd; ok = dOk && sOk; }
+  if ($('pgPos').checked && w && P.p.mode !== 'time') { const LN = { p: 2, m: 4, l: 6 }[st.d], dOk = st.dm != null ? Math.abs(w.d - st.dm) <= 0.8 : !st.d || (st.d === 'll' ? isFT(sh) : (w.d >= DIST[st.d][0] - 0.4 && w.d <= DIST[st.d][1] + 0.4) || (LN != null && Math.abs(w.d - LN) <= 0.9)) /* pés na linha pintada sempre contam, com folga para o erro de achar o pé */, sOk = st.sd == null || w.side === st.sd; ok = dOk && sOk; }
   if (!ok) { R.out++; P.out++; pgSay(`Fora do lugar: você estava ${w.side != null ? SIDE_AT[w.side] : ''}, a ${w.d.toFixed(1).replace('.', ',')} metros.${st.sd != null && w.side !== st.sd ? ' Vá ' + SIDE_TO[st.sd] + '.' : ''}${st.dm != null ? ` O ponto é a ${st.dm.toFixed(1).replace('.', ',')} metros${st.sd != null ? ' ' + SIDE_AT[st.sd] : ''}.` : ''}${st.d && (w.d < DIST[st.d][0] || w.d > DIST[st.d][1]) ? (w.d < DIST[st.d][0] ? ' Mais longe da cesta.' : ' Mais perto da cesta.') : ''}`, false); progHud(); return; }
   if (P.p.coach) { coachShot(sh); return; }
   if (st.need && $('pgPos').checked && sh.mv && (sh.mv.fl || []).some(f => f === 'pull' || f === 'sem') && !sh.mv.fl.includes(st.need)) { R.out++; P.out++; pgSay(st.need === 'pull' ? 'Não contou: faltou o drible antes.' : 'Não contou: este é sem drible.', false); progHud(); return; }
