@@ -1393,7 +1393,7 @@ $('luz').value = store('arremessos-luz') || 'auto'; $('luz').onchange = e => sto
 const FNORM = 0.4552; // distância focal ÷ largura da imagem, medida no seu vídeo de referência (aro de 0,45 m a 7 m)
 let camAutoD = null;
 try { // versão do app: aparece embaixo do título; quando você volta ao app e há versão nova publicada, ele recarrega sozinho (se não estiver analisando nem ao vivo)
-const APPV = '2026-12-07.23';
+const APPV = '2026-12-07.24';
 setTimeout(() => { const el = document.getElementById('appV'); if (el) el.textContent = 'Versão ' + APPV; }, 0);
 async function appUpd() { try { if (!/github\.io$/.test(location.hostname) || document.hidden) return; if (typeof running !== 'undefined' && running) return; if (typeof live !== 'undefined' && live) return; if (typeof PRE !== 'undefined' && PRE) return; if (typeof markMode !== 'undefined' && markMode) return; if (typeof fast !== 'undefined' && fast) return;
   const t = await (await fetch(location.pathname, { cache: 'no-store' })).text(), m = t.match(/const APPV = '([^']+)'/); if (m && m[1] !== APPV) location.reload(); } catch (e) {} }
@@ -6609,13 +6609,16 @@ function bodyMetrics(F, t0) {
   // no ar, o corpo tem o mesmo tamanho e o tornozelo sobe. Funciona mesmo andando para a frente ou para trás (com as marcas no chão, fica ainda mais preciso)
   let jcm = lift / hpx * HM * 100, jUnk = false;
   try {
-    const LT = HM * 0.30, FL = floorNow(), kk0 = (FL.hc - 0.02) / LT, Q = F.filter(f => vis(f, 11) > 0.5 && vis(f, 12) > 0.5 && (ank(f) - P(f, 0).y) > 15).map(f => ({ t: f.t, bp: (P(f, 23).y + P(f, 24).y) / 2 - (P(f, 11).y + P(f, 12).y) / 2, a: lowF(f) })).filter(q => q.bp > 6); // tamanho pelo tronco (nariz até o quadril): não muda quando o pé estica no salto
+    const LT = HM * 0.405, FL = floorNow(), kk0 = (FL.hc - 0.02) / LT, Q = F.filter(f => vis(f, 23) > 0.4 && vis(f, 24) > 0.4 && (ank(f) - P(f, 0).y) > 15).map(f => ({ t: f.t, bp: (P(f, 23).y + P(f, 24).y) / 2 - P(f, 0).y, a: lowF(f) })).filter(q => q.bp > 8); // tamanho pelo quadril até a cabeça: os ombros sobem junto com os braços no arremesso e enganavam a escala // tamanho pelo tronco (nariz até o quadril): não muda quando o pé estica no salto
     // chão aprendido no próprio arremesso: com os pés no chão, altura do tornozelo na imagem = a + k × tamanho do corpo (vale em qualquer distância)
     const gnd = Q.filter(q => q.t <= R.t - 0.75 || q.t >= R.t + 0.5);
     if (gnd.length >= 4) {
       const mb = gnd.reduce((t, q) => t + q.bp, 0) / gnd.length, spread = Math.max(...gnd.map(q => q.bp)) - Math.min(...gnd.map(q => q.bp));
       let k = kk0; if (spread > mb * 0.08) { const ma = gnd.reduce((t, q) => t + q.a, 0) / gnd.length; let sxy = 0, sxx = 0; for (const q of gnd) { sxy += (q.bp - mb) * (q.a - ma); sxx += (q.bp - mb) ** 2; } const kf = sxy / sxx; if (kf > 0.6 && kf < 4.5) k = kf; }
-      const a0 = medN(gnd.map(q => q.a - k * q.bp)), lmm = q => ((a0 + k * q.bp) - q.a) * LT / q.bp;
+      // escala fixa no salto: os braços subindo levantam os ombros e "esticam" o tronco na imagem; usa o tamanho do tronco dos quadros com os pés no chão (antes e depois), não o do quadro no ar
+      const gb0 = gnd.filter(q => q.t <= R.t - 0.75), gb1 = gnd.filter(q => q.t >= R.t + 0.5), bA = gb0.length ? medN(gb0.map(q => q.bp)) : mb, bB = gb1.length ? medN(gb1.map(q => q.bp)) : bA;
+      const bpAt = t => t <= R.t - 0.75 || t >= R.t + 0.5 ? null : bA + (bB - bA) * Math.min(1, Math.max(0, (t - (R.t - 0.75)) / 1.25));
+      const a0 = medN(gnd.map(q => q.a - k * q.bp)), lmm = q => { const bp = bpAt(q.t) || q.bp; return ((a0 + k * bp) - q.a) * LT / bp; };
       // salto pela física: no ar o pé faz uma parábola com a gravidade conhecida (z = J − 4,9·(t − pico)²). Ajusta essa curva em todos os quadros em volta da soltura:
       // a tremida do esqueleto se cancela entre os quadros, em vez de um quadro tremido virar "salto"
       const Qs = Q.slice().sort((x, y) => x.t - y.t), gq = Qs.filter(q => q.t <= R.t - 0.75 || q.t >= R.t + 0.5).map(lmm), g0 = gq.length >= 3 ? medN(gq) : 0;
@@ -6633,7 +6636,10 @@ function bodyMetrics(F, t0) {
     const thP = hpx * 0.04, cross = (i, gr) => { const a = G[i - 1], b = G[i], ya = gr - lowF(a), yb = gr - lowF(b); return ya === yb ? b.t : a.t + (thP - ya) / (yb - ya) * (b.t - a.t); };
     let iU = -1, iD = -1; for (let i = Math.max(1, toI - 1); i <= laI + 1 && i < G.length; i++) { const y = gA - lowF(G[i]), yp = gA - lowF(G[i - 1]); if (iU < 0 && yp < thP && y >= thP) iU = i; if (iU >= 0 && i > iU && (gB - lowF(G[i - 1])) >= thP && (gB - lowF(G[i])) < thP) { iD = i; break; } }
     if (iU > 0 && iD > 0) { const T = cross(iD, gB) - cross(iU, gA); if (T > 0.2 && T < 1.0) jFl = (9.81 * T * T / 8 + thP / hpx * HM) * 100; } } } catch (e) {}
-  if (jFl != null && jcm > 0) { if (Math.abs(jFl - jcm) < Math.max(8, jcm * 0.35)) jcm = jcm * 0.65 + jFl * 0.35; else jcm = Math.min(jcm, jFl); } // as duas medidas concordam: média; se discordam muito, fica a menor (nunca aumentar o salto por erro)
+  // duas medidas independentes: a curva do pé (depende da escala da imagem) e o tempo no ar (física pura, não depende da escala)
+  // concordam (até 5 cm ou 25%): média; discordam um pouco: fica a menor; discordam muito: não mede (melhor sem número do que número errado)
+  if (jFl != null && jcm > 0) { const d = Math.abs(jFl - jcm), mx = Math.max(jFl, jcm); if (d <= Math.max(5, mx * 0.25)) jcm = (jcm + jFl) / 2; else if (d <= Math.max(9, mx * 0.45)) jcm = Math.min(jcm, jFl); else jUnk = true; }
+  else if (jFl != null && jcm === 0 && jFl >= 12 && !jUnk) jcm = 0; // a curva não viu salto: o tempo no ar sozinho não manda
   // soltura: centro da bola quando sai da mão, medido do chão; sem a bola, o punho mais 17 cm (mão e meia bola)
   // escala (pixels por metro) pela sua altura em pé: ombros até o calcanhar = 81,8% da altura. É 3× mais longo que o tronco, então erra 3× menos;
   // e ombros e calcanhares aparecem bem mesmo de costas para a câmera. Sem quadros em pé suficientes, usa o tronco como antes.
