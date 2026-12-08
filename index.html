@@ -1393,7 +1393,7 @@ $('luz').value = store('arremessos-luz') || 'auto'; $('luz').onchange = e => sto
 const FNORM = 0.4552; // distância focal ÷ largura da imagem, medida no seu vídeo de referência (aro de 0,45 m a 7 m)
 let camAutoD = null;
 try { // versão do app: aparece embaixo do título; quando você volta ao app e há versão nova publicada, ele recarrega sozinho (se não estiver analisando nem ao vivo)
-const APPV = '2026-12-07.20';
+const APPV = '2026-12-07.21';
 setTimeout(() => { const el = document.getElementById('appV'); if (el) el.textContent = 'Versão ' + APPV; }, 0);
 async function appUpd() { try { if (!/github\.io$/.test(location.hostname) || document.hidden) return; if (typeof running !== 'undefined' && running) return; if (typeof live !== 'undefined' && live) return; if (typeof PRE !== 'undefined' && PRE) return; if (typeof markMode !== 'undefined' && markMode) return; if (typeof fast !== 'undefined' && fast) return;
   const t = await (await fetch(location.pathname, { cache: 'no-store' })).text(), m = t.match(/const APPV = '([^']+)'/); if (m && m[1] !== APPV) location.reload(); } catch (e) {} }
@@ -5982,14 +5982,14 @@ function coEvalBuild() {
       ${good.length ? `<p style="margin:6px 0"><b style="color:var(--ok)">✓ O que está bom:</b> ${good.map(x => `${esc(PM[x.k].n)} (${x.p}% dentro do seu padrão de cesta)`).join('; ')}.</p>` : ''}
       ${weak.length ? `<p style="margin:6px 0"><b style="color:#ffd23f">→ Para melhorar:</b></p><ul style="margin:0 0 6px 18px">${weak.map(x => { const d = dlt(x.k); return `<li><b>${esc(PM[x.k].n)}</b>: ${x.p}% dentro do padrão${d != null ? ` (${d >= 0 ? '+' : ''}${d} pontos desde o último vídeo)` : ''}. <i>${esc(PM[x.k].cue[0])}</i></li>`; }).join('')}</ul>` : '<p style="color:var(--ok)">Tudo que deu para medir está dentro do seu padrão de cesta.</p>'}
       ${fo ? `<p class="note">Seu foco no Meu treinador (${esc(PM[F.k].n)}): ${fo.p}% certo neste vídeo. Meta: 75%.</p>` : ''}
-      ${best ? `<p class="note">Seu arremesso mais limpo do vídeo: ${fmtT2(best.t)} (${best.made ? 'cesta' : 'erro'}). Veja no Raio-X logo abaixo.</p>` : ''}`}`, say: say1, best };
+      ${best ? `<p class="note">Seu arremesso mais limpo do vídeo: ${fmtT2(best.t)} (${best.made ? 'cesta' : 'erro'}). O resumo do corpo está no Raio-X logo abaixo.</p>` : ''}`}`, say: say1, best };
 }
 function coEvalShow() {
   CO_EVAL = false; const el = $('coEval'); if (!el) return; let R; try { R = coEvalBuild(); } catch (e) { console.error(e); return; }
   el.innerHTML = R.html; el.hidden = false;
   document.body.dataset.t = 'coach'; for (const x of $('tabs').children) x.classList.toggle('on', x.dataset.t === 'coach');
   try { render(); } catch (e) {}
-  try { const S = rxShots(); if (R.best) { const i = S.findIndex(x => Math.abs(x.t - R.best.t) < 0.01); if (i >= 0) { RX_I = i; renderRaioX(); } } } catch (e) {}
+  try { store('arremessos-rx-per', 'ult'); renderRaioX(); } catch (e) {}
   setTimeout(() => { const c = $('coEvalCard'); if (c) window.scrollTo({ top: c.getBoundingClientRect().top + scrollY - 70, behavior: 'smooth' }); }, 100);
   try { if ($('pgVoice').checked) say(R.say, true); } catch (e) {}
 }
@@ -5998,35 +5998,39 @@ let RX_I = null;
 function rxShots() { let S = []; try { S = hist.slice().sort((a, b) => a.date < b.date ? -1 : 1).slice(-6).flatMap(h => (h.shots || []).map(x => ({ ...unpack(x), date: h.date }))); } catch (e) {}
   if (cur && !hist.some(h => h.id === cur.id)) S = S.concat(A.shots.map(x => ({ ...x, date: new Date().toISOString() })));
   return S.filter(x => x.body && x.body.lm); }
-function renderRaioX() {
-  const el = $('rxBox'); if (!el) return; const S = rxShots();
-  if (!S.length) { el.innerHTML = '<p class="note">Aparece depois de um treino com o esqueleto analisado.</p>'; return; }
-  if (RX_I == null || RX_I >= S.length) RX_I = S.length - 1; const x = S[RX_I], b = x.body, mk = (x.mv && x.mv.mk) || {}, model = persModel();
-  const best = (() => { try { return typical(S.filter(y => y.made)); } catch (e) { return null; } })();
-  // fases: subida → pausa → soltura → braço lá em cima; o ▲ marca o alto do salto
-  const tp = b.tp != null ? +b.tp : null, pz = b.pz != null ? +b.pz : 0, ft = mk.ft != null ? +mk.ft : null, ra = mk.ra != null ? +mk.ra : null;
+function renderRaioX() { // RESUMO de todos os arremessos: fases médias, cada medida (quanto fica no seu padrão de cesta) e cesta × erro lado a lado
+  const el = $('rxBox'); if (!el) return; const per = store('arremessos-rx-per') || 'ult';
+  let S = []; try { const H = hist.slice().sort((a, b) => a.date < b.date ? -1 : 1), cut = Date.now() - 30 * 864e5;
+    const Hs = per === 'ult' ? H.slice(-1) : H.filter(h => new Date(h.date) >= cut); S = Hs.flatMap(h => (h.shots || []).map(x => ({ ...unpack(x), date: h.date }))); } catch (e) {}
+  if (cur && !hist.some(h => h.id === cur.id) && A.shots.length) S = per === 'ult' ? A.shots.slice() : S.concat(A.shots);
+  const B = S.filter(x => x.body && !x.manual), model = persModel(), pc = (a, b) => b ? Math.round(100 * a / b) : null;
+  const chips = `<div class="chips" id="rxPer"><button data-p="ult" class="${per === 'ult' ? 'on' : ''}">Último treino</button><button data-p="30" class="${per === '30' ? 'on' : ''}">Últimos 30 dias</button></div>`;
+  if (!B.length) { el.innerHTML = chips + '<p class="note">Aparece depois de um treino com o esqueleto analisado.</p>'; bindRx(); return; }
+  const Mk = B.filter(x => x.made), Xs = B.filter(x => !x.made), md = f => medA(B.map(f)), n2 = v => v == null ? '–' : v.toFixed(2).replace('.', ',');
+  // fases médias
+  const tp = md(x => x.body.tp), pz = md(x => x.body.pz) || 0, ra = md(x => x.mv && x.mv.mk ? x.mv.mk.ra : null), ft = md(x => x.mv && x.mv.mk ? x.mv.mk.ft : null);
   let ph = '';
   if (tp != null) { const tot = Math.max(0.2, tp + (ft || 0.2)), W = v => (100 * v / tot).toFixed(1) + '%', up = Math.max(0, tp - pz), apex = ra != null ? Math.min(Math.max(0, tp - ra), tot) : null;
-    ph = `<div style="position:relative;display:flex;height:26px;border-radius:6px;overflow:hidden;margin:6px 0 2px;font-size:11px;line-height:26px;text-align:center;color:#081018;font-weight:700">
-      <div style="width:${W(up)};background:#3fd0e0">subida</div>${pz > 0.02 ? `<div style="width:${W(pz)};background:#ffd23f">pausa</div>` : ''}<div style="width:3px;background:#fff"></div><div style="flex:1;background:#4cd57a">${ft != null ? 'finalização' : ''}</div>
-      ${apex != null ? `<span style="position:absolute;left:calc(${W(apex)} - 6px);top:-1px;color:#fff;font-size:14px">▲</span>` : ''}</div>
-      <small style="color:var(--mute)">subida ${up.toFixed(2).replace('.', ',')} s${pz > 0.02 ? ` · pausa ${pz.toFixed(2).replace('.', ',')} s` : ''} · | soltura${ra != null ? ` (${Math.abs(ra) < 0.06 ? 'no alto do salto' : ra < 0 ? Math.abs(ra).toFixed(2).replace('.', ',') + ' s antes do alto' : ra.toFixed(2).replace('.', ',') + ' s depois do alto'})` : ''}${ft != null ? ` · braço lá em cima ${ft.toFixed(2).replace('.', ',')} s` : ''} · ▲ alto do salto</small>`; }
-  // cada medida: este arremesso × as suas cestas
-  const rows = [], bad = [];
-  for (const k of Object.keys(PM)) { const v = pmV(k, x); if (v == null) continue; const m = model.m[k], ok = persOk(k, x, model), ref = m && m.mm != null ? m.mm : null;
-    if (ok === false && m && m.sd) bad.push([Math.abs(v - (m.ref != null ? m.ref : ref)) / m.sd, k]);
-    rows.push(`<tr><td>${esc(PM[k].n)}</td><td><b style="color:${ok === false ? 'var(--bad)' : ok ? 'var(--ok)' : 'inherit'}">${pmFmt(k, v)}</b></td><td>${pmFmt(k, ref)}</td><td>${ok === false ? '✗' : ok ? '✓' : ''}</td></tr>`); }
-  bad.sort((a, c) => c[0] - a[0]);
-  const dd = d => new Date(d).toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' });
-  el.innerHTML = `<div style="display:flex;align-items:center;gap:8px"><button id="rxP" style="min-height:44px">◀</button><div style="flex:1;text-align:center"><b>${x.made ? '✓ Cesta' : '✕ Erro'}</b>${x.geo ? ' · ' + fmtM(x.geo.dist) : ''}<br><small style="color:var(--mute)">${dd(x.date)} · ${RX_I + 1} de ${S.length}</small></div><button id="rxN" style="min-height:44px">▶</button></div>
-    ${bad.length ? `<p style="margin:8px 0"><b style="color:#ffd23f">O que mais mudou neste:</b> ${esc(PM[bad[0][1]].n)} (${pmFmt(bad[0][1], pmV(bad[0][1], x))}; nas suas cestas ${pmFmt(bad[0][1], model.m[bad[0][1]].mm)}).</p>` : '<p style="margin:8px 0;color:var(--ok)"><b>Dentro do seu padrão de cesta em tudo que deu para medir.</b></p>'}
-    <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;text-align:center"><div><small>Este arremesso</small>${figSvg(b.lm, b.h, x.made ? '#4cd57a' : '#ff5a5a')}</div><div><small>Seu arremesso típico de cesta</small>${best && best.body ? figSvg(best.body.lm, best.body.h, '#3fd0e0') : '<p class="note">precisa de cestas com o esqueleto</p>'}</div></div>
-    ${b.vw != null ? `<p class="note" style="margin:6px 0">A câmera te viu ${b.vw < 25 ? 'de trás' : b.vw < 60 ? 'na diagonal' : 'de lado'} (${b.vw}°). Ângulos marcados com 3D valem em qualquer vista.</p>` : ''}
-    <h3>Fases</h3>${ph || '<p class="note">sem o tempo do movimento neste arremesso</p>'}
-    <h3>Medidas</h3><div class="scroll"><table class="wk rt"><thead><tr><th></th><th>Este</th><th>Suas cestas</th><th></th></tr></thead><tbody>${rows.join('')}</tbody></table></div>
-    <p class="note">✓ dentro do que 70% das suas cestas alcançam · ✗ fora. O alinhamento (cotovelo, ombros, tronco) é medido de trás, o ângulo da sua câmera.</p>`;
-  $('rxP').onclick = () => { RX_I = Math.max(0, RX_I - 1); renderRaioX(); }; $('rxN').onclick = () => { RX_I = Math.min(S.length - 1, RX_I + 1); renderRaioX(); };
+    ph = `<div style="position:relative;display:flex;height:26px;border-radius:6px;overflow:hidden;margin:6px 0 2px;font-size:11px;line-height:26px;text-align:center;color:#081018;font-weight:700"><div style="width:${W(up)};background:#3fd0e0">subida</div>${pz > 0.02 ? `<div style="width:${W(pz)};background:#ffd23f">pausa</div>` : ''}<div style="width:3px;background:#fff"></div><div style="flex:1;background:#4cd57a">${ft != null ? 'finalização' : ''}</div>${apex != null ? `<span style="position:absolute;left:calc(${W(apex)} - 6px);top:-1px;color:#fff;font-size:14px">▲</span>` : ''}</div>
+      <small style="color:var(--mute)">Típico: subida ${n2(up)} s${pz > 0.02 ? ` · pausa ${n2(pz)} s` : ''} · soltura${ra != null ? ` ${Math.abs(ra) < 0.06 ? 'no alto do salto' : ra < 0 ? n2(Math.abs(ra)) + ' s antes do alto' : n2(ra) + ' s depois do alto'}` : ''}${ft != null ? ` · braço lá em cima ${n2(ft)} s` : ''} · ▲ alto do salto</small>`; }
+  // cada medida: quanto dos arremessos fica no seu padrão de cesta; cesta × erro
+  const rows = [];
+  for (const k of Object.keys(PM)) { const v = B.map(x => persOk(k, x, model)).filter(o => o !== null); if (v.length < 3) continue; const p = pc(v.filter(Boolean).length, v.length), m = model.m[k];
+    const vm = medA(Mk.map(x => pmV(k, x))), vx = medA(Xs.map(x => pmV(k, x)));
+    rows.push({ k, p, n: v.length, vm, vx, ef: m && m.ef != null ? Math.abs(m.ef) : 0 }); }
+  rows.sort((a, b) => a.p - b.p);
+  const worst = rows.filter(r => r.p < 70).slice(0, 2), best = rows.slice().sort((a, b) => b.p - a.p).filter(r => r.p >= 75).slice(0, 2);
+  const tm = (() => { try { return { mk: typical(Mk), xs: typical(Xs) }; } catch (e) { return {}; } })();
+  el.innerHTML = chips + `<p style="margin:8px 0 4px"><b>${S.length} arremessos</b> · ${S.filter(x => x.made).length} cestas · esqueleto em ${B.length}</p>
+    ${worst.length ? `<p style="margin:4px 0"><b style="color:#ffd23f">→ O que mais precisa de atenção:</b> ${worst.map(r => `${esc(PM[r.k].n)} (${r.p}% no padrão)`).join('; ')}.</p>` : ''}
+    ${best.length ? `<p style="margin:4px 0"><b style="color:var(--ok)">✓ O que já está firme:</b> ${best.map(r => `${esc(PM[r.k].n)} (${r.p}%)`).join('; ')}.</p>` : ''}
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;text-align:center;margin-top:6px"><div><small>Sua cesta típica</small>${tm.mk && tm.mk.body ? figSvg(tm.mk.body.lm, tm.mk.body.h, '#4cd57a') : '<p class="note">sem cestas com o esqueleto</p>'}</div><div><small>Seu erro típico</small>${tm.xs && tm.xs.body ? figSvg(tm.xs.body.lm, tm.xs.body.h, '#ff5a5a') : '<p class="note">sem erros com o esqueleto</p>'}</div></div>
+    <h3>Fases (média)</h3>${ph || '<p class="note">sem o tempo do movimento</p>'}
+    <h3>Cada medida</h3><div class="scroll"><table class="wk rt"><thead><tr><th></th><th>No padrão</th><th>Cestas</th><th>Erros</th></tr></thead><tbody>${rows.map(r => `<tr><td>${esc(PM[r.k].n)}</td><td><b style="color:${r.p >= 75 ? 'var(--ok)' : r.p < 50 ? 'var(--bad)' : '#ffd23f'}">${r.p}%</b><br><small>${r.n} arr.</small></td><td>${pmFmt(r.k, r.vm)}</td><td>${pmFmt(r.k, r.vx)}</td></tr>`).join('')}</tbody></table></div>
+    <p class="note">"No padrão" = quantos arremessos ficaram dentro do que 70% das suas cestas alcançam. Cestas × erros mostra o valor típico de cada um.</p>`;
+  bindRx();
 }
+function bindRx() { const c = $('rxPer'); if (c) for (const b of c.children) b.onclick = () => { store('arremessos-rx-per', b.dataset.p); renderRaioX(); }; }
 // ================= PROGRESSO: o que fazer agora, as suas metas por linha e a evolução semana a semana =================
 const PG_META = { 2: [50, 60, 70, 80], 4: [35, 45, 55, 65], 6: [20, 30, 40, 50] };
 function pgData(days) {
