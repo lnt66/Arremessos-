@@ -465,6 +465,10 @@ tr.cur td{background:#2b2012}
         <div id="pgBox"></div>
       </div>
       <div class="card" data-tab="coach">
+        <h2>🗓 Relatório da semana</h2>
+        <div id="wkBox"></div>
+      </div>
+      <div class="card" data-tab="coach">
         <h2>🧑‍🏫 Meu treinador</h2>
         <div id="persBox"></div>
       </div>
@@ -1387,7 +1391,7 @@ $('luz').value = store('arremessos-luz') || 'auto'; $('luz').onchange = e => sto
 const FNORM = 0.4552; // distância focal ÷ largura da imagem, medida no seu vídeo de referência (aro de 0,45 m a 7 m)
 let camAutoD = null;
 try { // versão do app: aparece embaixo do título; quando você volta ao app e há versão nova publicada, ele recarrega sozinho (se não estiver analisando nem ao vivo)
-const APPV = '2026-12-08.1';
+const APPV = '2026-12-08.2';
 setTimeout(() => { const el = document.getElementById('appV'); if (el) el.textContent = 'Versão ' + APPV; }, 0);
 async function appUpd() { try { if (!/github\.io$/.test(location.hostname) || document.hidden) return; if (typeof running !== 'undefined' && running) return; if (typeof live !== 'undefined' && live) return; if (typeof PRE !== 'undefined' && PRE) return; if (typeof markMode !== 'undefined' && markMode) return; if (typeof fast !== 'undefined' && fast) return;
   const t = await (await fetch(location.pathname, { cache: 'no-store' })).text(), m = t.match(/const APPV = '([^']+)'/); if (m && m[1] !== APPV) location.reload(); } catch (e) {} }
@@ -2283,7 +2287,7 @@ function renderHistNow() {
   $('sessList').innerHTML = HL.length ? HL.map(h => { const p = pc(h.c, h.a), id = esc(h.id), open = openDet === h.id;
     return `<div class="sess"><div class="d">${h.coach ? '🎙 ' : ''}${esc(fmtD(h.date))}${h.coach ? ' · aula do treinador' + (coachInc() ? '' : ' (fora das estatísticas)') : ''}${cur && (h.ids || [h.id]).includes(cur.id) ? ' · atual' : ''}<small>${esc(h.src || '')} · ${+h.c || 0} de ${+h.a || 0}${h.fix ? ' · ' + (+h.fix) + ' corrigido' + (h.fix > 1 ? 's' : '') : ''}${(() => { const LL = lsLoadAll().filter(x => x.d === ymd(h.date)); return LL.length ? ' · <b style="color:#ff8a98">🩹 ' + LL.map(x => esc(lsNome(x)) + ' ' + x.i + '/10').join(', ') + '</b>' : ''; })()}${h.part && h.vt ? ' · <b style="color:#ffc531">parou em ' + fmtT(h.vt) + ' (mande o vídeo de novo para continuar)</b>' : ''}</small></div><div class="p">${p}</div><button data-o="${id}">${open ? 'Fechar' : 'Detalhes'}</button><button data-ls="${ymd(h.date)}">🩹 Lesão</button><button data-v="${id}">Mapa</button><button data-x="${id}">${delArm === h.id ? 'Confirmar apagar' : h.vids > 1 ? 'Apagar os ' + h.vids + ' vídeos' : 'Apagar treino'}</button>${open ? `<label class="row" style="flex:1 1 100%">Dia do treino <input type="date" data-dt="${esc(h.id)}" value="${ymd(h.date)}" style="font:16px Barlow,sans-serif;background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:8px;min-height:40px;padding:0 8px"></label>` : ''}${open && h.vids > 1 ? `<div class="vids" style="flex:1 1 100%"><h3 style="margin:8px 0 4px">Vídeos deste treino</h3>${h.ids.map(k => { const v = hist.find(x => x.id === k); if (!v) return ''; return `<div class="lr lr2"><span>${esc(new Date(v.date).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }))} · ${esc(v.src || 'vídeo')} · ${+v.c || 0} de ${+v.a || 0} <input type="date" data-dt="${esc(k)}" value="${ymd(v.date)}" title="mudar o dia só deste vídeo" style="font:14px Barlow,sans-serif;background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:8px;min-height:34px;padding:0 6px"></span><button data-x="${esc(k)}" class="danger" style="min-height:36px">${delArm === k ? 'Confirmar apagar' : 'Apagar este vídeo'}</button></div>`; }).join('')}</div>` : ''}${open ? sessDetail(h) : ''}</div>`; }).join('')
     : '<p class="note">Nenhum treino ' + (per ? 'neste período.' : 'salvo ainda.') + '</p>';
-  T0('stats', renderCoachStats); T0('coach', renderCoach); T0('coach', renderCoachStats); T0('coach', renderCoachMap); T0('coach', renderPers); T0('coach', renderProgresso); T0('coach', renderRaioX);
+  T0('stats', renderCoachStats); T0('coach', renderCoach); T0('coach', renderCoachStats); T0('coach', renderCoachMap); T0('coach', renderPers); T0('coach', renderProgresso); T0('coach', renderWeek); T0('coach', renderRaioX);
   const T = (t, f) => { if (tab === t) try { f(); } catch (e) { console.error(e); } }; T('iverson', () => { usePly('iv'); renderIverson(); }); T('jordan', () => { usePly('mj'); renderIverson(); }); T('cassell', () => { usePly('sc'); renderIverson(); }); T('livingston', () => { usePly('sl'); renderIverson(); });
   T('stats', () => renderEvo(H)); T('stats', renderFT); T('stats', renderLsStats); T('lesoes', renderHoje); T('stats', () => renderRecs(histDays(histS()))); T('stats', renderMvStats); T('tec', renderMvStats); T('stats', renderSeason); T('stats', renderGoals); T('comp', renderNBA); bkCheck(); T('tec', renderTec); try { if (document.body.dataset.t === 'conq') renderConq(); if (document.body.dataset.t === 'perfil') renderPerfil(); } catch (e) { console.error(e); }
   T('quadra', renderLearn);
@@ -6032,6 +6036,41 @@ function renderRaioX() { // RESUMO de todos os arremessos: fases médias, cada m
   bindRx();
 }
 function bindRx() { const c = $('rxPer'); if (c) for (const b of c.children) b.onclick = () => { store('arremessos-rx-per', b.dataset.p); renderRaioX(); }; }
+// ---------- RELATÓRIO DA SEMANA: a semana passada inteira e a atual até agora
+function wkStats(a, b) { // arremessos e cestas entre a e b (ms), por linha; dias treinados
+  const H = histS().filter(h => { const t = new Date(h.date).getTime(); return t >= a && t < b; });
+  const S = H.flatMap(h => (h.shots || []).map(x => ({ ...unpack(x), date: h.date })));
+  const ln = [2, 4, 6].map(r => { const q = S.filter(x => x.geo && pgLine(x.geo.dist) === r); return { r, n: q.length, c: q.filter(x => x.made).length }; });
+  return { a: S.length, c: S.filter(x => x.made).length, days: new Set(H.map(h => new Date(h.date).toDateString())).size, ln, S };
+}
+function renderWeek() {
+  const el = $('wkBox'); if (!el) return; const W0 = weekStart(new Date()).getTime(), D = 7 * 864e5, pc = (c, a) => a ? Math.round(100 * c / a) : null;
+  const L = wkStats(W0 - D, W0), P = wkStats(W0 - 2 * D, W0 - D), N = wkStats(W0, W0 + D);
+  const avg4 = [1, 2, 3, 4].map(i => wkStats(W0 - (i + 1) * D, W0 - i * D).a), base = avg4.filter(x => x).length ? avg4.reduce((t, x) => t + x, 0) / Math.max(1, avg4.filter(x => x).length) : null;
+  const dd = t => new Date(t).toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' }), dl = (x, y) => x == null || y == null ? '' : ` <small style="color:${x >= y ? 'var(--ok)' : 'var(--bad)'}">(${x >= y ? '+' : ''}${x - y} vs semana anterior)</small>`;
+  // corpo: medida que mais melhorou e a que mais piorou (dentro do seu padrão de cesta), só com dados do Treinador (do zero)
+  let body = '';
+  try { const model = persModel(), inP = S => { const o = {}; for (const k of Object.keys(PM)) { const v = S.filter(x => afterZ(x.date) && (x.body || x.mv)).map(x => persOk(k, x, model)).filter(z => z !== null); if (v.length >= 6) o[k] = 100 * v.filter(Boolean).length / v.length; } return o; };
+    const a1 = inP(L.S), a0 = inP(P.S), ch = Object.keys(a1).filter(k => a0[k] != null).map(k => [k, a1[k] - a0[k]]).sort((x, y) => y[1] - x[1]);
+    if (ch.length) { const up = ch[0], dn = ch[ch.length - 1]; body = `${up[1] >= 5 ? `<li>Mais melhorou: <b>${esc(PM[up[0]].n)}</b> (+${Math.round(up[1])} pontos no seu padrão de cesta).</li>` : ''}${dn[1] <= -5 ? `<li>Piorou: <b>${esc(PM[dn[0]].n)}</b> (${Math.round(dn[1])} pontos). Vale atenção.</li>` : ''}`; } } catch (e) {}
+  const PL = persLog().filter(x => { const t = new Date(x.date).getTime(); return t >= W0 - D && t < W0; }), fat = PL.reduce((t, x) => t + (x.fat || 0), 0);
+  const F = (() => { try { return persFocus(persModel(), []); } catch (e) { return null; } })();
+  const heavy = base && L.a > base * 1.3, light = base && L.a < base * 0.6;
+  el.innerHTML = `<p class="note" style="margin-top:0">Semana de ${dd(W0 - D)} a ${dd(W0 - 864e5)}</p>
+    ${L.a ? `<div style="display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin:6px 0">
+      <div style="background:#141a22;border-radius:10px;padding:8px;text-align:center"><b style="font-size:22px">${L.a}</b><br><small>arremessos</small></div>
+      <div style="background:#141a22;border-radius:10px;padding:8px;text-align:center"><b style="font-size:22px">${pc(L.c, L.a)}%</b><br><small>de cestas</small></div>
+      <div style="background:#141a22;border-radius:10px;padding:8px;text-align:center"><b style="font-size:22px">${L.days}</b><br><small>dias treinados</small></div></div>
+    <ul style="margin:4px 0 6px 18px">
+      <li>Cestas: ${pc(L.c, L.a)}%${dl(pc(L.c, L.a), P.a ? pc(P.c, P.a) : null)}.</li>
+      ${L.ln.filter(x => x.n >= 5).map(x => { const q = P.ln.find(y => y.r === x.r); return `<li>Linha de ${x.r} m: ${pc(x.c, x.n)}% em ${x.n}${dl(pc(x.c, x.n), q && q.n >= 5 ? pc(q.c, q.n) : null)}.</li>`; }).join('')}
+      ${body}
+      ${PL.length ? `<li>Treinos pessoais: ${PL.length}${fat ? ` · ${fat} alerta${fat > 1 ? 's' : ''} de cansaço` : ''}.</li>` : ''}
+      ${heavy ? `<li style="color:#ffd23f">⚠ Semana pesada: ${L.a} arremessos, ${Math.round(100 * L.a / base - 100)}% acima da sua média. Pegue mais leve nesta semana para proteger ombro, punho e joelhos.</li>` : light ? `<li>Semana leve: ${L.a} arremessos (sua média é ${Math.round(base)}).</li>` : ''}
+    </ul>` : '<p class="note">Sem treinos na semana passada.</p>'}
+    ${F ? `<p style="margin:6px 0"><b>Foco desta semana:</b> ${esc(PM[F.k].n)}.</p>` : ''}
+    <p class="note">Esta semana até agora: ${N.a} arremessos${N.a ? `, ${pc(N.c, N.a)}% de cestas, ${N.days} dia${N.days > 1 ? 's' : ''}` : ''}.</p>`;
+}
 // ================= PROGRESSO: o que fazer agora, as suas metas por linha e a evolução semana a semana =================
 const PG_META = { 2: [50, 60, 70, 80], 4: [35, 45, 55, 65], 6: [20, 30, 40, 50] };
 function pgData(days) {
