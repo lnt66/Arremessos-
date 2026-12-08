@@ -1368,7 +1368,7 @@ $('luz').value = store('arremessos-luz') || 'auto'; $('luz').onchange = e => sto
 const FNORM = 0.4552; // distância focal ÷ largura da imagem, medida no seu vídeo de referência (aro de 0,45 m a 7 m)
 let camAutoD = null;
 try { // versão do app: aparece embaixo do título; quando você volta ao app e há versão nova publicada, ele recarrega sozinho (se não estiver analisando nem ao vivo)
-const APPV = '2026-12-07.8';
+const APPV = '2026-12-07.9';
 setTimeout(() => { const el = document.getElementById('appV'); if (el) el.textContent = 'Versão ' + APPV; }, 0);
 async function appUpd() { try { if (!/github\.io$/.test(location.hostname) || document.hidden) return; if (typeof running !== 'undefined' && running) return; if (typeof live !== 'undefined' && live) return; if (typeof PRE !== 'undefined' && PRE) return; if (typeof markMode !== 'undefined' && markMode) return; if (typeof fast !== 'undefined' && fast) return;
   const t = await (await fetch(location.pathname, { cache: 'no-store' })).text(), m = t.match(/const APPV = '([^']+)'/); if (m && m[1] !== APPV) location.reload(); } catch (e) {} }
@@ -3985,7 +3985,7 @@ $('hudFlip').onclick = async e => {
   e.stopPropagation(); if (!live || mk) return;
   facing = facing === 'environment' ? 'user' : 'environment'; store('arremessos-cam-lado', facing); paintCam();
   try {
-    const ns = await navigator.mediaDevices.getUserMedia({ video: { facingMode: facing, width: { ideal: 960 }, height: { ideal: 540 }, frameRate: { ideal: 30 } }, audio: false });
+    const ns = await navigator.mediaDevices.getUserMedia({ video: { facingMode: facing, width: { ideal: 1920 }, height: { ideal: 1080 }, frameRate: { ideal: 30 } }, audio: false });
     await recStop(); if (stream) stream.getTracks().forEach(t => t.stop()); stream = ns; vid.srcObject = ns; await vid.play().catch(() => {}); recStart(ns);
   } catch (x) { $('hudL').textContent = 'Não consegui trocar a câmera'; return; }
   A.setProfile(liveProfile()); A.relearn(); A.reset(); liveSaid = []; calStart(); // outra visão da quadra: placar e calibração recomeçam
@@ -4045,7 +4045,7 @@ function lpGrab() {
   const box = A.plBox(now - 0.35, now + 0.01); if (!box) return;
   const bw = box[2] - box[0], bh = box[3] - box[1], cxm = (box[0] + box[2]) / 2, cym = (box[1] + box[3]) / 2, hh = Math.max(bh * 1.5, bw * 1.2, 60), ww = Math.max(bw * 1.6, hh * 0.8), ph = proc.height || 270;
   const crop = [Math.max(0, cxm - ww / 2), Math.max(0, cym - hh / 2), 0, 0]; crop[2] = Math.min(480 - crop[0], ww); crop[3] = Math.min(ph - crop[1], hh);
-  const k = vid.videoWidth / 480, sc = Math.min(1, (AV.esqModo === 'vivo' ? 320 : 448) / Math.max(crop[2] * k, crop[3] * k)), c = document.createElement('canvas'); c.width = Math.max(16, Math.round(crop[2] * k * sc)); c.height = Math.max(16, Math.round(crop[3] * k * sc));
+  const k = vid.videoWidth / 480, sc = Math.min(1, (AV.esqModo === 'vivo' ? 320 : 512) / Math.max(crop[2] * k, crop[3] * k)), c = document.createElement('canvas'); c.width = Math.max(16, Math.round(crop[2] * k * sc)); c.height = Math.max(16, Math.round(crop[3] * k * sc));
   const g = c.getContext('2d'); g.drawImage(vid, crop[0] * k, crop[1] * k, crop[2] * k, crop[3] * k, 0, 0, c.width, c.height);
   if (NIGHT.g > 1.05) nightAdd(g, c, c.width, c.height); // à noite, clareia o recorte também
   LP.buf.push({ t: now, crop, c }); const keepS = AV.esqModo === 'vivo' || (PROG && PROG.p && PROG.p.coach) ? 4.5 : 3.4; while (LP.buf.length && LP.buf[0].t < now - keepS) LP.buf.shift();
@@ -4543,12 +4543,12 @@ async function liveStart() {
   try { AC = AC || new (window.AudioContext || window.webkitAudioContext)(); AC.resume(); } catch (e) {}
   stopNarration(); $('narrBar').hidden = true; markMode = false; $('markBar').hidden = true;
   stopAll(); msg('');
-  try { stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: facing, width: { ideal: 960 }, height: { ideal: 540 }, frameRate: { ideal: 30 } }, audio: false }); }
+  try { stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: facing, width: { ideal: 1920 }, height: { ideal: 1080 }, frameRate: { ideal: 30 } }, audio: false }); }
   catch (e) { exitFull(); msg('A câmera não abriu. Abra o app pelo endereço do GitHub no Chrome e permita o uso da câmera.'); return; }
   vid.srcObject = stream; vid.removeAttribute('src'); live = true;
   await vid.play().catch(() => {}); recParts = []; recBar(); recStart(stream);
   try { wakeL = await navigator.wakeLock.request('screen'); } catch (e) { wakeL = null; }
-  LP.buf = []; LP.saved = []; LP.q = []; LP.busy = false; LP.ok = 0; LP.fail = 0; LP.on = AV.esq !== false || !!(PROG && PROG.p && PROG.p.coach); if (LP.on) loadPose().catch(() => {}); const lpT = setInterval(() => { if (!live) { clearInterval(lpT); setTimeout(() => { LP.buf = []; }, 1500); return; } try { lpGrab(); } catch (e) {} }, AV.esqModo === 'vivo' ? 83 : 50);
+  LP.buf = []; LP.saved = []; LP.q = []; LP.busy = false; LP.ok = 0; LP.fail = 0; LP.on = AV.esq !== false || !!(PROG && PROG.p && PROG.p.coach); if (LP.on) loadPose().catch(() => {}); const lpT = setInterval(() => { if (!live) { clearInterval(lpT); setTimeout(() => { LP.buf = []; }, 1500); return; } try { lpGrab(); } catch (e) {} }, AV.esqModo === 'vivo' ? 83 : 40); // depois do treino: 25 fotos por segundo de você (salto e soltura mais exatos)
   SNAP.buf = []; SNAP.touchAt = 0; const snapT = setInterval(() => { if (!live) return clearInterval(snapT); try { snapGrab(); } catch (e) {} }, 400);
   window.__calDone = 0; vcStart(); GATE = { aro: false, lin: false, ask: false, bad: 0 }; try { gateHide(); } catch (e) {} talkMem = { recD: null, recS: null, lastInc: 0, lastDica: 0 }; NIGHT.g = 1; const nightT = setInterval(() => { if (!live) { clearInterval(nightT); vid.style.filter = ''; return; } try { nightTick(); vid.style.filter = nightFilter() === 'none' ? '' : nightFilter(); } catch (e) {} }, 2000); setTimeout(camLight, 3500);
   window.__ancOk = 0; A.setProfile(liveProfile()); prep(); cur.src = 'Ao vivo'; liveSaid = []; liveEnding = false; calStart(); vid.playbackRate = 1;
