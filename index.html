@@ -1393,7 +1393,7 @@ $('luz').value = store('arremessos-luz') || 'auto'; $('luz').onchange = e => sto
 const FNORM = 0.4552; // distância focal ÷ largura da imagem, medida no seu vídeo de referência (aro de 0,45 m a 7 m)
 let camAutoD = null;
 try { // versão do app: aparece embaixo do título; quando você volta ao app e há versão nova publicada, ele recarrega sozinho (se não estiver analisando nem ao vivo)
-const APPV = '2026-12-07.24';
+const APPV = '2026-12-07.25';
 setTimeout(() => { const el = document.getElementById('appV'); if (el) el.textContent = 'Versão ' + APPV; }, 0);
 async function appUpd() { try { if (!/github\.io$/.test(location.hostname) || document.hidden) return; if (typeof running !== 'undefined' && running) return; if (typeof live !== 'undefined' && live) return; if (typeof PRE !== 'undefined' && PRE) return; if (typeof markMode !== 'undefined' && markMode) return; if (typeof fast !== 'undefined' && fast) return;
   const t = await (await fetch(location.pathname, { cache: 'no-store' })).text(), m = t.match(/const APPV = '([^']+)'/); if (m && m[1] !== APPV) location.reload(); } catch (e) {} }
@@ -2296,6 +2296,13 @@ function renderHistNow() {
   T('quadra', renderLearn);
 }
 // ---------- aulas do treinador: estatística separada, e a opção de somar (ou não) nas gerais
+// aba Treinador começa do zero: só conta o que acontecer depois deste marco (os dados antigos ficam guardados, só não entram aqui)
+function COZ() { let z = +store('arremessos-coach-zero') || 0; if (!z) { z = Date.now(); store('arremessos-coach-zero', String(z));
+    for (const k of ['arremessos-coach-nivel', 'arremessos-pessoal-nivel', 'arremessos-coach-ref']) { const v = store(k); if (v != null) { store(k + '-antes', v); try { localStorage.removeItem(k); } catch (e) {} } } }
+  return z; }
+const afterZ = d => d != null && new Date(d).getTime() >= COZ();
+const histZ = () => hist.filter(h => afterZ(h.date));
+try { COZ(); } catch (e) {} // marca o zero na primeira abertura desta versão
 function coachInc() { return store('arremessos-coach-inc') !== '0'; }
 function histS() { return coachInc() ? hist : hist.filter(h => !h.coach); }
 function T0(t, f) { if (document.body.dataset.t === t) try { f(); } catch (e) { console.error(e); } }
@@ -2303,7 +2310,7 @@ function T0(t, f) { if (document.body.dataset.t === t) try { f(); } catch (e) { 
 function renderCoachMap() {
   const el = $('coCourt'); if (!el) return; const v = store('arremessos-coach-mapa') || 'pts';
   for (const b of $('coMapV').children) { b.classList.toggle('on', b.dataset.v === v); b.onclick = () => { store('arremessos-coach-mapa', b.dataset.v); renderCoachMap(); }; }
-  const L = hist.filter(h => h.coach).flatMap(h => (h.shots || []).map(unpack)); if (cur && cur.coach && !hist.some(h => h.id === cur.id)) L.push(...A.shots);
+  const L = histZ().filter(h => h.coach).flatMap(h => (h.shots || []).map(unpack)); if (cur && cur.coach && !hist.some(h => h.id === cur.id)) L.push(...A.shots);
   court(L, 'coCourt', v);
   const G = L.filter(x => x.geo), pc = q => q.length ? Math.round(100 * q.filter(x => x.made).length / q.length) + '%' : '–';
   const zones = [['Linha de 2 m', x => x.geo.dist < 3], ['Linha de 4 m', x => x.geo.dist >= 3 && x.geo.dist < 5], ['Linha de 6 m', x => x.geo.dist >= 5]], sides = ['Esquerda', 'Frente', 'Direita'];
@@ -2311,7 +2318,7 @@ function renderCoachMap() {
 }
 function renderCoachStats() {
   const cb = $('coInc'); if (cb) { cb.checked = coachInc(); cb.onchange = () => { store('arremessos-coach-inc', cb.checked ? '1' : '0'); renderHist(); try { render(); } catch (e) {} }; }
-  const el = $('coStats'); if (!el) return; const S = hist.filter(h => h.coach).sort((a, b) => a.date < b.date ? -1 : 1);
+  const el = $('coStats'); if (!el) return; const S = histZ().filter(h => h.coach).sort((a, b) => a.date < b.date ? -1 : 1);
   if (!S.length) { el.innerHTML = '<p class="note">Nenhuma aula ainda. Comece pelo card "🎙 Treinador de técnica" na aba Treinos.</p>'; return; }
   const a = S.reduce((t, h) => t + (+h.a || 0), 0), c = S.reduce((t, h) => t + (+h.c || 0), 0), Lg = S.flatMap(h => (h.cl || []).map(x => ({ ...x, date: h.date })));
   const by = {}; for (const x of Lg) { const o = by[x.k] = by[x.k] || { n: 0, c: 0, ok: 0, okn: 0, fix: {}, e: [], kn: [], j: [], tp: [], ses: {} }; o.n++; if (x.made) o.c++; if (x.mvOk != null) { o.okn++; if (x.mvOk) o.ok++; } if (x.fix) o.fix[x.fix] = (o.fix[x.fix] || 0) + 1;
@@ -2550,7 +2557,7 @@ function myStyle(recent, tres) { // tres: a partir de quantos metros conta como 
   R.u = nm >= 25 ? { sb: sh(x => x.mv.ty === 'stepback' || x.mv.ty === 'sidestepback'), fa: sh(x => x.mv.ty === 'fadeaway' || has(x, 'fade')), fl: sh(x => x.mv.ty === 'floater'), eu: sh(x => has(x, 'euro')), hk: sh(x => x.mv.ty === 'gancho'), la: sh(x => x.mv.ty === 'bandeja'), pu: nb.length >= 15 ? nb.filter(x => has(x, 'pull')).length / nb.length : 0, cs: nb.length >= 15 ? nb.filter(x => has(x, 'sem')).length / nb.length : null, cr: sh(x => has(x, 'cross')), pf: sh(x => has(x, 'pf')), jb: sh(x => has(x, 'jab')), sp: sh(x => has(x, 'spin')), hs: sh(x => has(x, 'hes')), ss: sh(x => x.mv.ty === 'sidestep') } : null;
   const lg = G.filter(x => x.geo.dist >= 4); R.corner = lg.length >= 20 ? lg.filter(x => { const cc = toCourt(x.geo); return Math.atan2(Math.abs(cc.x), Math.max(0.01, cc.y)) * 180 / Math.PI >= 60; }).length / lg.length : null;
   const ftz = G.filter(x => isFTshot(x)); R.ft = ftz.length >= 10 ? ftz.filter(x => x.made).length / ftz.length : null;
-  const J = L.filter(x => x.body && x.body.j != null); R.jump = J.length >= 10 ? J.reduce((t, x) => t + x.body.j, 0) / J.length : null;
+  const J = L.filter(x => x.body && x.body.j != null); R.jump = null; // salto fora das comparações gerais
   return R;
 }
 let NSC = null;
@@ -2713,7 +2720,7 @@ function renderSeason() {
     ${tile('Maior sequência de cestas', C.best + (P ? dl(C.best, P.best, v => String(v)) : ''))}
     ${tile('Cesta mais longe', C.far == null ? '–' : f1(C.far) + ' m')}
     ${tile('Distância média', C.dist == null ? '–' : f1(C.dist) + ' m' + (P && P.dist != null ? dl(C.dist, P.dist, v => f1(v) + ' m', 0) : ''))}
-    ${tile('Salto médio', C.jump == null ? '–' : Math.round(C.jump) + ' cm' + (P && P.jump != null ? dl(C.jump, P.jump, v => Math.round(v) + ' cm') : ''))}
+
     ${tile('Tempo treinado', hm(C.dur))}
     ${C.mvp ? `<p style="margin:8px 0 0">🏆 <b>MVP do mês:</b> o treino de ${fmtD(C.mvp.date)} · ${Math.round(100 * C.mvp.c / C.mvp.a)}% em ${C.mvp.a} arremessos.</p>` : ''}
     ${P ? `<p class="note">Setas: comparação com ${nm(pk)}.</p>` : '<p class="note">No mês que vem aparece a comparação com esta temporada.</p>'}` : `<p class="note">Nenhum treino neste mês ainda. A temporada começa no primeiro treino.</p>`}
@@ -2770,7 +2777,7 @@ function renderRecs(H) {
   { const B = S.flatMap(h => shots(h).filter(x => x.b).map(x => ({ ...x, date: h.date })));
     const mx = (f, fmt) => { const g = B.filter(x => f(x) != null); if (!g.length) return; const b = g.reduce((a, x) => f(x) > f(a) ? x : a); return [fmt(f(b)), dd(b.date)]; };
     const jc = jCut(B.map(x => x.b.j)), j = mx(x => x.b.j != null && x.b.j <= jc ? x.b.j : null, v => v + ' cm'), r = mx(x => x.b.r, v => v.toFixed(2).replace('.', ',') + ' m');
-    if (j) rec.push(['Maior salto num arremesso', j[0], j[1]]); if (r) rec.push(['Soltura mais alta', r[0], r[1]]); }
+    if (r) rec.push(['Soltura mais alta', r[0], r[1]]); } // salto só na aba Treinador
   rec.push(['Mais dias seguidos treinando', dsb + (dsb === 1 ? ' dia' : ' dias'), '']);
   const wk = {}; for (const t of dayN) { const d = new Date(t); d.setDate(d.getDate() - ((d.getDay() + 6) % 7)); wk[d.getTime()] = (wk[d.getTime()] || 0) + 1; }
   rec.push(['Mais dias de treino numa semana', Math.max(...Object.values(wk)), '']);
@@ -4916,7 +4923,6 @@ const ACH_FAM = [ // [id, categoria, ícone, nome, descrição com {n}, valor, d
   ['ftl', 'zon', '🎳', 'Na linha', '{n} lances livres certos (pés na linha, parado)', s => s.ftl, [5, 10, 25, 50, 100, 250, 500, 1000]],
   ...Object.entries({ parado: '🧍', jumper: '🦘', stepback: '↩️', fadeaway: '🌬️', oneleg: '🦩', turnaround: '🔄', sidestep: '↔️', floater: '🎈', gancho: '🪝', bandeja: '🏃' }).map(([k, ic]) => ['ty' + k, 'mov', ic, MVT[k], '{n} cestas: ' + MVT[k].toLowerCase(), s => s['ty_' + k] || 0, [5, 25, 100, 250]]),
   ...[['cross', '✖️', 'Crossover'], ['btl', '🦵', 'Entre as pernas'], ['btb', '🔙', 'Por trás das costas'], ['hes', '⏸️', 'Hesitação'], ['pf', '🎭', 'Finta de arremesso'], ['jab', '👣', 'Jab step'], ['spin', '🌀', 'Giro'], ['euro', '🇪🇺', 'Euro step'], ['hop', '🛑', 'Jump stop'], ['s12', '🥁', 'Passada 1-2'], ['run', '💨', 'Runner'], ['lean', '📐', 'Leaner']].map(([k, ic, n]) => ['fl' + k, 'mov', ic, n, n.toLowerCase() + ' em {n} arremessos', s => s['fl_' + k] || 0, [1, 10, 50, 100]]),
-  ['salto', 'fis', '🦘', 'Impulsão', 'salto de {n} cm', s => s.jmax, [10, 15, 20, 25, 30, 35, 40, 45, 50, 60]],
   ['solt', 'fis', '🙌', 'Soltura alta', 'bola saindo da mão a {n} m', s => Math.floor(s.rmax * 100) / 100, [2, 2.1, 2.2, 2.3, 2.4, 2.5, 2.6, 2.7]],
   ['cons', 'fis', '🧠', 'Mecânica', 'consistência {n}', s => s.cons, [40, 45, 50, 55, 60, 65, 70, 75, 80, 85, 90]],
   ['canh', 'fis', '🤚', 'Mão fraca', '{n} cestas com a mão esquerda', s => s.lefty, [1, 5, 10, 25, 50, 100]],
@@ -5023,7 +5029,7 @@ function renderTec2() {
   { const a = av(x => mk(x) && mk(x).sq); if (a) R.push(row('Ombros de frente para o aro', Math.round(a.m) + '%', a.m >= 80 ? 'de frente' : a.m >= 60 ? 'um pouco de lado' : 'bem de lado', a.m < 60 ? 'bad' : 'ok')); }
   { const a = av(x => mk(x) && mk(x).ft); if (a) R.push(row('Braço lá em cima depois de soltar', n2(a.m) + ' s', a.m >= 0.3 ? 'segura a finalização: ótimo' : a.m >= 0.15 ? 'segura pouco' : 'abaixa o braço logo: segure o punho caído', a.m < 0.15 ? 'bad' : 'ok')); }
   { const a = av(x => x.body && x.body.k); if (a) R.push(row('Joelho dobrado antes de subir', Math.round(a.m) + '°', a.m <= 115 ? 'carrega bem as pernas' : a.m <= 140 ? 'dobra pouco' : 'quase sem dobrar: falta força das pernas', a.m > 140 ? 'bad' : 'ok')); }
-  { const a = av(x => x.body && x.body.j); if (a) R.push(row('Salto (pés fora do chão)', Math.round(a.m) + ' cm', a.m >= 15 ? 'bom salto' : a.m >= 6 ? 'salto curto' : 'quase parado', 'ok')); }
+
   { const a = av(x => mk(x) && mk(x).ldz != null ? Math.hypot(mk(x).ldx, mk(x).ldz) : null); if (a) R.push(row('Pouso × saída (equilíbrio)', n2(a.m) + ' m', a.m <= 0.3 ? 'pousa onde saiu: equilibrado' : a.m <= 0.6 ? 'pousa um pouco deslocado' : 'pousa longe de onde saiu: desequilíbrio', a.m > 0.6 ? 'bad' : 'ok')); }
   { const a = av(x => mk(x) && mk(x).ln != null ? Math.abs(mk(x).ln) : null); if (a) R.push(row('Tronco inclinado na soltura', Math.round(a.m) + '°', a.m <= 8 ? 'reto' : a.m <= 15 ? 'um pouco inclinado' : 'inclinado: só em arremesso difícil', a.m > 15 ? 'bad' : 'ok')); }
   $('tcMech').innerHTML = R.length ? R.join('') + `<p class="note">Média dos seus últimos ${L.length} arremessos. Verde = bom; vermelho = o que mais vale corrigir.</p>` : '<p class="note">Aparece depois de um vídeo analisado com a leitura do corpo ligada.</p>';
@@ -5814,7 +5820,7 @@ function coachTips(sh, L) { // um conserto (o mais importante) e um elogio
   return { fix: F[0] || null, good: G[0] || null };
 }
 // ---------- o seu melhor arremesso de cada movimento: a referência para comparar
-const coachRefs = () => { try { return JSON.parse(store('arremessos-coach-ref') || '{}'); } catch (e) { return {}; } };
+const coachRefs = () => { try { const o = JSON.parse(store('arremessos-coach-ref') || '{}'); for (const k in o) if (!afterZ(o[k].date)) delete o[k]; return o; } catch (e) { return {}; } };
 const coachQ = b => (b.e != null ? Math.min(b.e, 175) : 150) / 175 + (b.k != null ? Math.max(0, 160 - b.k) / 60 : 0.4) + (b.j != null ? Math.min(b.j, 60) / 60 : 0.3) + (b.fd != null ? Math.max(0, 0.4 - b.fd) : 0.2) + (b.tp != null ? Math.max(0, 1 - b.tp) : 0.3);
 function coachRefCmp(sh, L) { // diz a maior diferença para o seu melhor
   const R = coachRefs()[L.base || L.k], b = sh.body; if (!R || !b) return null; const D = [];
@@ -5850,12 +5856,12 @@ const pmFmt = (k, v) => { const u = PM[k].u; return v == null ? '–' : u === ' 
 const pmDif = (k, d) => { const u = PM[k].u; return u === ' m' ? Math.round(d * 100) + ' cm' : u === ' s' ? d.toFixed(2).replace('.', ',') + ' s' : u === '%' ? Math.round(d) + ' pontos' : Math.round(d) + u; };
 const pmV = (k, x) => { const f = PM[k]; let v = f.mk ? (x.mv && x.mv.mk ? x.mv.mk[k] : null) : (x.body ? x.body[k] : null); if (v == null || !isFinite(v)) return null; v = +v; return f.abs ? Math.abs(v) : v; };
 const PLV = [['p', 'da linha de 2 metros'], ['m', 'da linha de 4 metros'], ['l', 'da linha de 6 metros']];
-const persLog = () => { try { return JSON.parse(store('arremessos-pessoal-log') || '[]'); } catch (e) { return []; } };
+const persLog = () => { try { return JSON.parse(store('arremessos-pessoal-log') || '[]').filter(x => afterZ(x.date)); } catch (e) { return []; } };
 const medA = v => { const a = v.filter(x => x != null && isFinite(x)).sort((x, y) => x - y); return a.length ? a[a.length >> 1] : null; };
 const meanA = v => v.length ? v.reduce((t, x) => t + x, 0) / v.length : null, sdA = v => { const m = meanA(v); return v.length > 1 ? Math.sqrt(v.reduce((t, x) => t + (x - m) ** 2, 0) / (v.length - 1)) : null; };
 // o SEU modelo: em cada medida, como são as suas cestas e os seus erros; o foco é a medida que mais separa cesta de erro
 function persModel() {
-  let S = []; try { S = hist.flatMap(h => (h.shots || []).map(unpack)); } catch (e) {} if (A && A.shots) S = S.concat(A.shots);
+  let S = []; try { S = histZ().flatMap(h => (h.shots || []).map(unpack)); } catch (e) {} if (A && A.shots && cur && !hist.some(h => h.id === cur.id)) S = S.concat(A.shots);
   S = S.filter(x => (x.body || (x.mv && x.mv.mk)) && !x.manual);
   const out = { n: S.length, m: {} };
   for (const k of Object.keys(PM)) {
@@ -5874,7 +5880,7 @@ function persFocus(model, avoid) {
   const C = Object.entries(model.m).filter(([k, v]) => v.ef != null && Math.abs(v.ef) >= 0.35 && !(avoid || []).includes(k)).sort((a, b) => Math.abs(b[1].ef) - Math.abs(a[1].ef));
   if (C.length) { const [k, v] = C[0], d = Math.abs(v.mm - v.mx), f = PM[k];
     return { k, why: `Nas suas cestas ${f.why} é ${pmDif(k, d)} ${v.up ? 'maior' : 'menor'} do que nos erros. É o que mais separa cesta de erro para você.` }; }
-  let fx = {}; try { for (const h of hist.filter(h => h.coach)) for (const x of h.cl || []) if (x.fix && PM[x.fix === 'kn' ? 'k' : x.fix]) fx[x.fix] = (fx[x.fix] || 0) + 1; } catch (e) {}
+  let fx = {}; try { for (const h of histZ().filter(h => h.coach)) for (const x of h.cl || []) if (x.fix && PM[x.fix === 'kn' ? 'k' : x.fix]) fx[x.fix] = (fx[x.fix] || 0) + 1; } catch (e) {}
   const top = Object.entries(fx).filter(([k]) => !(avoid || []).includes(k)).sort((a, b) => b[1] - a[1])[0];
   if (top) return { k: top[0], why: 'Foi o que o treinador mais precisou corrigir nas suas aulas.' };
   return { k: (avoid || []).includes('e') ? 'k' : 'e', why: 'Ainda tenho poucos arremessos seus com o corpo: começo pelo braço, que vale para todo arremesso.' };
@@ -5972,7 +5978,7 @@ function coEvalBuild() {
   const weak = met.slice().sort((a, b) => a.p - b.p).slice(0, 3).filter(x => x.p < 70), good = met.slice().sort((a, b) => b.p - a.p).slice(0, 2).filter(x => x.p >= 70);
   const fo = met.find(x => x.k === F.k);
   const score = x => Object.keys(PM).reduce((t, k) => t + (persOk(k, x, model) === true ? 1 : 0), 0), best = B.slice().sort((a, b) => score(b) - score(a))[0];
-  const L = (() => { try { return JSON.parse(store('arremessos-coach-video') || '[]'); } catch (e) { return []; } })(), prev = L[L.length - 1];
+  const L = (() => { try { return JSON.parse(store('arremessos-coach-video') || '[]'); } catch (e) { return []; } })(), prev = L.filter(x => afterZ(x.date)).pop();
   const r = { date: new Date().toISOString(), a: S.length, c: S.filter(x => x.made).length, nb: B.length, k: F.k, fo: fo ? fo.p : null, met: met.map(x => [x.k, x.p]) };
   L.push(r); store('arremessos-coach-video', JSON.stringify(L.slice(-40)));
   const prevMet = prev ? Object.fromEntries(prev.met || []) : {}, dlt = k => { const m = met.find(x => x.k === k); return m && prevMet[k] != null ? m.p - prevMet[k] : null; };
@@ -6002,7 +6008,7 @@ function rxShots() { let S = []; try { S = hist.slice().sort((a, b) => a.date < 
   return S.filter(x => x.body && x.body.lm); }
 function renderRaioX() { // RESUMO de todos os arremessos: fases médias, cada medida (quanto fica no seu padrão de cesta) e cesta × erro lado a lado
   const el = $('rxBox'); if (!el) return; const per = store('arremessos-rx-per') || 'ult';
-  let S = []; try { const H = hist.slice().sort((a, b) => a.date < b.date ? -1 : 1), cut = Date.now() - 30 * 864e5;
+  let S = []; try { const H = histZ().sort((a, b) => a.date < b.date ? -1 : 1), cut = Date.now() - 30 * 864e5;
     const Hs = per === 'ult' ? H.slice(-1) : H.filter(h => new Date(h.date) >= cut); S = Hs.flatMap(h => (h.shots || []).map(x => ({ ...unpack(x), date: h.date }))); } catch (e) {}
   if (cur && !hist.some(h => h.id === cur.id) && A.shots.length) S = per === 'ult' ? A.shots.slice() : S.concat(A.shots);
   const B = S.filter(x => x.body && !x.manual), model = persModel(), pc = (a, b) => b ? Math.round(100 * a / b) : null;
@@ -6036,8 +6042,8 @@ function bindRx() { const c = $('rxPer'); if (c) for (const b of c.children) b.o
 // ================= PROGRESSO: o que fazer agora, as suas metas por linha e a evolução semana a semana =================
 const PG_META = { 2: [50, 60, 70, 80], 4: [35, 45, 55, 65], 6: [20, 30, 40, 50] };
 function pgData(days) {
-  const now = Date.now(), S = histS().filter(h => now - new Date(h.date) <= days * 864e5).flatMap(h => (h.shots || []).map(x => ({ ...unpack(x), date: h.date })));
-  if (cur && !histS().some(h => h.id === cur.id) && A.shots.length) S.push(...A.shots.map(x => ({ ...x, date: new Date().toISOString() })));
+  const now = Date.now(), S = histS().filter(h => afterZ(h.date) && now - new Date(h.date) <= days * 864e5).flatMap(h => (h.shots || []).map(x => ({ ...unpack(x), date: h.date })));
+  if (cur && !hist.some(h => h.id === cur.id) && A.shots.length) S.push(...A.shots.map(x => ({ ...x, date: new Date().toISOString() })));
   return S;
 }
 const pgLine = d => d < 3 ? 2 : d < 5 ? 4 : 6;
@@ -6057,7 +6063,7 @@ function pgSuggest() {
   const sd = [0, 1, 2].map(i => { const q = S.filter(x => sideIdx(toCourt(x.geo)) === i); return { i, n: q.length, p: q.length ? q.filter(x => x.made).length / q.length : null }; }).filter(x => x.n >= 10);
   if (sd.length >= 2) { sd.sort((a, b) => a.p - b.p); if (sd[sd.length - 1].p - sd[0].p >= 0.15) out.push({ t: `↔️ Lado ${['esquerdo', 'da frente', 'direito'][sd[0].i]}`, why: `${Math.round(100 * sd[0].p)}% contra ${Math.round(100 * sd[sd.length - 1].p)}% no seu melhor lado.`, go: () => progStart(PROGS.find(p => p.id === 'quadra')), w: 2 }); }
   // 4) ritmo: treino de 1 minuto na semana
-  let H = []; try { H = JSON.parse(store('arremessos-prog-hist') || '[]'); } catch (e) {}
+  let H = []; try { H = JSON.parse(store('arremessos-prog-hist') || '[]').filter(x => afterZ(x.date)); } catch (e) {}
   const tm = H.filter(x => x.mode === 'time' && Date.now() - new Date(x.date) <= 7 * 864e5);
   if (!tm.length) out.push({ t: '⏱ 1 minuto da linha de 4 m', why: 'Nenhum treino de ritmo nesta semana: arremessar rápido e certo é o que acontece no jogo.', go: () => progStart(PROGS.find(p => p.id === 'min4')), w: 1.2 });
   // 5) volume da semana
@@ -6258,7 +6264,7 @@ async function jumpTest() {
 }
 // ---------- desenvolvimento: nível, acerto do movimento por aula, pontos fracos
 function coDev() {
-  const S = hist.filter(h => h.coach && h.cl).sort((a, b) => a.date < b.date ? -1 : 1), by = {};
+  const S = histZ().filter(h => h.coach && h.cl).sort((a, b) => a.date < b.date ? -1 : 1), by = {};
   for (const h of S) { const day = h.date.slice(0, 10); for (const x of h.cl) { const L = coachL(x.k), k = L ? (L.base || L.k) : x.k, o = by[k] = by[k] || { n: 0, c: 0, ok: 0, okn: 0, ses: {}, fix: {}, last: null }; o.n++; if (x.made) o.c++; if (x.mvOk != null) { o.okn++; if (x.mvOk) o.ok++; } if (x.fix) o.fix[x.fix] = (o.fix[x.fix] || 0) + 1; const q = o.ses[day] = o.ses[day] || [0, 0, 0, 0]; q[2]++; if (x.made) q[3]++; if (x.mvOk != null) { q[1]++; if (x.mvOk) q[0]++; } o.last = h.date; } }
   return by;
 }
@@ -6363,7 +6369,7 @@ function renderCoach() {
       ${cats.map(c => `<div style="display:flex;align-items:center;gap:8px;margin-top:10px"><h3 style="flex:1;margin:0">${DR_CAT[c]}</h3><button data-cat="${c}" style="min-height:40px">▶ Bloco todo</button></div>` + DRILLS.filter(d => d.c === c).map(drillRow).join('')).join('')}`; }
   else if (CO_SUB === 'evo') { const Lg = drLog(), wk = Date.now() - 7 * 864e5, mWk = {}; for (const d of Lg) if (new Date(d.date).getTime() >= wk) mWk[d.c] = (mWk[d.c] || 0) + d.sec / 60;
     const days = new Set([...Lg.map(d => d.date.slice(0, 10)), ...hist.filter(x => x.coach).map(x => x.date.slice(0, 10))]); let streak = 0; for (let i = 0; i < 400; i++) { const d = new Date(Date.now() - i * 864e5).toISOString().slice(0, 10); if (days.has(d)) streak++; else if (i) break; }
-    let JT = []; try { JT = JSON.parse(store('arremessos-salto-teste') || '[]').filter(j => j.best <= 80); } catch (e) {} // medidas impossíveis antigas ficam de fora const W = coWeak(by);
+    let JT = []; try { JT = JSON.parse(store('arremessos-salto-teste') || '[]').filter(j => j.best <= 80 && afterZ(j.date)); } catch (e) {} // medidas impossíveis antigas ficam de fora const W = coWeak(by);
     const rows = COACH.filter(L => !L.base && L.ok).filter(L => by[L.k]).map(L => { const o = by[L.k], ses = Object.values(o.ses).slice(-6), ev = ses.filter(q => q[1]).map(q => Math.round(100 * q[0] / q[1])), f = Object.entries(o.fix).sort((a, b) => b[1] - a[1])[0];
       const trend = ev.length >= 2 ? ev[ev.length - 1] - ev[0] : null;
       return `<tr><td>${esc(L.n)}</td><td>${L.d === 'm' ? (Lv[L.k] || 0) + 1 : '–'}</td><td>${pct(o.c, o.n)}</td><td>${o.okn ? pct(o.ok, o.okn) : '–'}</td><td>${ev.length >= 2 ? `<small>${ev.join('→')}</small> ${trend > 0 ? '📈' : trend < 0 ? '📉' : ''}` : '–'}</td><td>${f ? FIX_TXT[f[0]] : '✓'}</td></tr>`; }).join('');
