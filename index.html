@@ -461,6 +461,10 @@ tr.cur td{background:#2b2012}
         <div id="ivBox"></div>
       </div>
       <div class="card" data-tab="coach">
+        <h2>🧑‍🏫 Meu treinador</h2>
+        <div id="persBox"></div>
+      </div>
+      <div class="card" data-tab="coach">
         <h2>🎙 Treinador</h2>
         <div class="chips" id="coSub" style="flex-wrap:wrap"><button data-s="hoje">Hoje</button><button data-s="arr">Arremessos</button><button data-s="bola">Bola e pés</button><button data-s="fis">Físico</button><button data-s="evo">Progresso</button><button data-s="pgm">Programas</button></div>
         <div id="coBox" style="margin-top:8px"></div>
@@ -1375,7 +1379,7 @@ $('luz').value = store('arremessos-luz') || 'auto'; $('luz').onchange = e => sto
 const FNORM = 0.4552; // distância focal ÷ largura da imagem, medida no seu vídeo de referência (aro de 0,45 m a 7 m)
 let camAutoD = null;
 try { // versão do app: aparece embaixo do título; quando você volta ao app e há versão nova publicada, ele recarrega sozinho (se não estiver analisando nem ao vivo)
-const APPV = '2026-12-07.14';
+const APPV = '2026-12-07.15';
 setTimeout(() => { const el = document.getElementById('appV'); if (el) el.textContent = 'Versão ' + APPV; }, 0);
 async function appUpd() { try { if (!/github\.io$/.test(location.hostname) || document.hidden) return; if (typeof running !== 'undefined' && running) return; if (typeof live !== 'undefined' && live) return; if (typeof PRE !== 'undefined' && PRE) return; if (typeof markMode !== 'undefined' && markMode) return; if (typeof fast !== 'undefined' && fast) return;
   const t = await (await fetch(location.pathname, { cache: 'no-store' })).text(), m = t.match(/const APPV = '([^']+)'/); if (m && m[1] !== APPV) location.reload(); } catch (e) {} }
@@ -2269,7 +2273,7 @@ function renderHistNow() {
   $('sessList').innerHTML = HL.length ? HL.map(h => { const p = pc(h.c, h.a), id = esc(h.id), open = openDet === h.id;
     return `<div class="sess"><div class="d">${h.coach ? '🎙 ' : ''}${esc(fmtD(h.date))}${h.coach ? ' · aula do treinador' + (coachInc() ? '' : ' (fora das estatísticas)') : ''}${cur && (h.ids || [h.id]).includes(cur.id) ? ' · atual' : ''}<small>${esc(h.src || '')} · ${+h.c || 0} de ${+h.a || 0}${h.fix ? ' · ' + (+h.fix) + ' corrigido' + (h.fix > 1 ? 's' : '') : ''}${(() => { const LL = lsLoadAll().filter(x => x.d === ymd(h.date)); return LL.length ? ' · <b style="color:#ff8a98">🩹 ' + LL.map(x => esc(lsNome(x)) + ' ' + x.i + '/10').join(', ') + '</b>' : ''; })()}${h.part && h.vt ? ' · <b style="color:#ffc531">parou em ' + fmtT(h.vt) + ' (mande o vídeo de novo para continuar)</b>' : ''}</small></div><div class="p">${p}</div><button data-o="${id}">${open ? 'Fechar' : 'Detalhes'}</button><button data-ls="${ymd(h.date)}">🩹 Lesão</button><button data-v="${id}">Mapa</button><button data-x="${id}">${delArm === h.id ? 'Confirmar apagar' : h.vids > 1 ? 'Apagar os ' + h.vids + ' vídeos' : 'Apagar treino'}</button>${open ? `<label class="row" style="flex:1 1 100%">Dia do treino <input type="date" data-dt="${esc(h.id)}" value="${ymd(h.date)}" style="font:16px Barlow,sans-serif;background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:8px;min-height:40px;padding:0 8px"></label>` : ''}${open && h.vids > 1 ? `<div class="vids" style="flex:1 1 100%"><h3 style="margin:8px 0 4px">Vídeos deste treino</h3>${h.ids.map(k => { const v = hist.find(x => x.id === k); if (!v) return ''; return `<div class="lr lr2"><span>${esc(new Date(v.date).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }))} · ${esc(v.src || 'vídeo')} · ${+v.c || 0} de ${+v.a || 0} <input type="date" data-dt="${esc(k)}" value="${ymd(v.date)}" title="mudar o dia só deste vídeo" style="font:14px Barlow,sans-serif;background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:8px;min-height:34px;padding:0 6px"></span><button data-x="${esc(k)}" class="danger" style="min-height:36px">${delArm === k ? 'Confirmar apagar' : 'Apagar este vídeo'}</button></div>`; }).join('')}</div>` : ''}${open ? sessDetail(h) : ''}</div>`; }).join('')
     : '<p class="note">Nenhum treino ' + (per ? 'neste período.' : 'salvo ainda.') + '</p>';
-  T0('stats', renderCoachStats); T0('coach', renderCoach); T0('coach', renderCoachStats); T0('coach', renderCoachMap);
+  T0('stats', renderCoachStats); T0('coach', renderCoach); T0('coach', renderCoachStats); T0('coach', renderCoachMap); T0('coach', renderPers);
   const T = (t, f) => { if (tab === t) try { f(); } catch (e) { console.error(e); } }; T('iverson', () => { usePly('iv'); renderIverson(); }); T('jordan', () => { usePly('mj'); renderIverson(); }); T('cassell', () => { usePly('sc'); renderIverson(); }); T('livingston', () => { usePly('sl'); renderIverson(); });
   T('stats', () => renderEvo(H)); T('stats', renderFT); T('stats', renderLsStats); T('lesoes', renderHoje); T('stats', () => renderRecs(histDays(histS()))); T('stats', renderMvStats); T('tec', renderMvStats); T('stats', renderSeason); T('stats', renderGoals); T('comp', renderNBA); bkCheck(); T('tec', renderTec); try { if (document.body.dataset.t === 'conq') renderConq(); if (document.body.dataset.t === 'perfil') renderPerfil(); } catch (e) { console.error(e); }
   T('quadra', renderLearn);
@@ -4194,6 +4198,7 @@ function vcMove(t) { // acha o movimento falado pelo nome
 }
 function vcCmd(raw) {
   if (!live || mk) return; if (window.speechSynthesis && speechSynthesis.speaking) return; // não confunde com a voz do próprio app
+  try { if (persVoice(vcN(raw))) return; } catch (e) {}
   const t = vcN(raw), S = A.shots, said = S.filter(x => liveSaid.some(u => Math.abs(u - x.t) < 1)), s = said[said.length - 1]; if (!s) return; const i = S.indexOf(s);
   const ok = txt => { $('hudL').innerHTML = `<span style="color:var(--cyan)">🎙 ${txt}</span>`; if ($('spk').checked) say(txt, true); render(); saveCur(); hudUpdate(); };
   if (/\b(conta|faltou|nao contou)\b/.test(t) && /\b(cesta|acertei|erro|errei)\b/.test(t)) { const mk2 = /\b(cesta|acertei)\b/.test(t), tn = (performance.now() - startT) / 1000; const j = A.addManual(mk2, tn), ns = A.shots[j];
@@ -4621,6 +4626,7 @@ async function liveStart() {
 }
 function liveStop() {
   clearInterval(liveT); liveT = null; if (mk) mkEnd(); calib = null; vcStop();
+  try { if (PROG && !PROG.done && PROG.p.pers && PROG.started && PROG.p.P.ev.length >= 5) { const tx = persEnd(); msg('🧑‍🏫 ' + tx); } } catch (e) { console.error(e); } // parou antes do fim: o treino pessoal entra na evolução assim mesmo
   const wasProg = PROG; if (PROG && !PROG.done) progEnd(true); PROG = null; $('hudPg').hidden = true;
   if (!live) return; setTimeout(() => autoBackup(), 6000);
   running = false; const end = (performance.now() - startT) / 1000;
@@ -5803,6 +5809,128 @@ function coachRefCmp(sh, L) { // diz a maior diferença para o seu melhor
 }
 function coachRefUpd(sh, L, mvOk) { const b = sh.body; if (!b || !sh.made || mvOk === false) return false; const k = L.base || L.k, Rf = coachRefs(), q = coachQ(b);
   if (Rf[k] && Rf[k].q >= q) return false; Rf[k] = { q: +q.toFixed(3), e: b.e, k: b.k, j: b.j, tp: b.tp, fd: b.fd, date: new Date().toISOString() }; store('arremessos-coach-ref', JSON.stringify(Rf)); return true; }
+// ================= MEU TREINADOR (pessoal): aprende com os SEUS arremessos, escolhe UM foco, responde curto na hora, sobe/desce o nível, percebe o cansaço e guarda a sua evolução =================
+// as medidas do corpo que ele acompanha; 'up' = quanto maior, melhor (antes de olhar os seus dados)
+const PM = { e: { n: 'braço esticado', u: '°', up: 1, cue: ['Braço esticado.', 'Braço lá em cima!'], low: 145, why: 'o cotovelo' },
+  k: { n: 'dobrar os joelhos', u: '°', up: 0, cue: ['Mais perna.', 'Perna boa!'], low: 140, why: 'a dobra dos joelhos' },
+  j: { n: 'salto', u: ' cm', up: 1, cue: ['Suba mais.', 'Subiu bem!'], low: 8, why: 'o salto' },
+  r: { n: 'soltar alto', u: ' m', up: 1, cue: ['Solte mais alto.', 'Soltou alto!'], low: null, why: 'a altura da soltura' },
+  tp: { n: 'soltar rápido', u: ' s', up: 0, cue: ['Mais rápido.', 'Rápido, isso!'], low: 0.75, why: 'o tempo para soltar' },
+  fd: { n: 'cair no lugar', u: ' m', up: 0, cue: ['Caia no lugar.', 'Equilíbrio!'], low: 0.28, why: 'onde você cai' } };
+const PLV = [['p', 'da linha de 2 metros'], ['m', 'da linha de 4 metros'], ['l', 'da linha de 6 metros']];
+const persLog = () => { try { return JSON.parse(store('arremessos-pessoal-log') || '[]'); } catch (e) { return []; } };
+const medA = v => { const a = v.filter(x => x != null && isFinite(x)).sort((x, y) => x - y); return a.length ? a[a.length >> 1] : null; };
+const meanA = v => v.length ? v.reduce((t, x) => t + x, 0) / v.length : null, sdA = v => { const m = meanA(v); return v.length > 1 ? Math.sqrt(v.reduce((t, x) => t + (x - m) ** 2, 0) / (v.length - 1)) : null; };
+// o SEU modelo: em cada medida, como são as suas cestas e os seus erros; o foco é a medida que mais separa cesta de erro
+function persModel() {
+  let S = []; try { S = hist.flatMap(h => (h.shots || []).map(unpack)); } catch (e) {} if (A && A.shots) S = S.concat(A.shots);
+  S = S.filter(x => x.body && !x.manual);
+  const out = { n: S.length, m: {} };
+  for (const k of Object.keys(PM)) {
+    const M = S.filter(x => x.made && x.body[k] != null).map(x => +x.body[k]), X = S.filter(x => !x.made && x.body[k] != null).map(x => +x.body[k]);
+    const all = M.concat(X), sd = sdA(all) || 0, mm = meanA(M), mx = meanA(X);
+    const ef = M.length >= 10 && X.length >= 10 && sd > 0 ? (mm - mx) / sd : null; // + : nas cestas o valor é maior
+    const up = ef != null && Math.abs(ef) >= 0.35 ? ef > 0 : !!PM[k].up;
+    const mk = M.length >= 6 ? M.slice().sort((a, b) => a - b) : null, ref = mk ? mk[Math.round((mk.length - 1) * (up ? 0.3 : 0.7))] : null; // a sua faixa boa: o que 70% das suas cestas alcançam
+    out.m[k] = { M: M.length, X: X.length, mm, mx, ef, up, ref, sd };
+  }
+  return out;
+}
+function persFocus(model, avoid) {
+  const L = persLog(), last = L[L.length - 1];
+  if (last && last.next && !(avoid || []).includes(last.next)) return { k: last.next, why: last.nextWhy || `Continuação do último treino: ${PM[last.next] ? PM[last.next].n : ''} ainda não ficou firme (meta: 75% certo).` }; // o foco que ficou combinado no fim do último treino
+  const C = Object.entries(model.m).filter(([k, v]) => v.ef != null && Math.abs(v.ef) >= 0.35 && !(avoid || []).includes(k)).sort((a, b) => Math.abs(b[1].ef) - Math.abs(a[1].ef));
+  if (C.length) { const [k, v] = C[0], d = Math.abs(v.mm - v.mx), f = PM[k];
+    return { k, why: `Nas suas cestas ${f.why} é ${k === 'j' ? Math.round(d) + ' cm' : k === 'r' || k === 'fd' ? Math.round(d * 100) + ' cm' : k === 'tp' ? d.toFixed(2).replace('.', ',') + ' s' : Math.round(d) + '°'} ${v.up ? 'maior' : 'menor'} do que nos erros. É o que mais separa cesta de erro para você.` }; }
+  let fx = {}; try { for (const h of hist.filter(h => h.coach)) for (const x of h.cl || []) if (x.fix && PM[x.fix === 'kn' ? 'k' : x.fix]) fx[x.fix] = (fx[x.fix] || 0) + 1; } catch (e) {}
+  const top = Object.entries(fx).filter(([k]) => !(avoid || []).includes(k)).sort((a, b) => b[1] - a[1])[0];
+  if (top) return { k: top[0], why: 'Foi o que o treinador mais precisou corrigir nas suas aulas.' };
+  return { k: (avoid || []).includes('e') ? 'k' : 'e', why: 'Ainda tenho poucos arremessos seus com o corpo: começo pelo braço, que vale para todo arremesso.' };
+}
+// o arremesso cumpriu o foco? compara com a SUA faixa boa (ou, sem dados ainda, com um mínimo de livro)
+function persOk(k, b, model) { const v = b && b[k]; if (v == null) return null; const m = model.m[k], f = PM[k];
+  if (m && m.ref != null) return m.up ? v >= m.ref : v <= m.ref;
+  if (f.low == null) return null; return f.up ? v >= f.low : v <= f.low; }
+function persHoje() { try { hjLoad(); } catch (e) {} const H = typeof HJ !== 'undefined' && HJ && HJ.d === ymd(new Date()) && !HJ.ok && HJ.p && HJ.p.length ? HJ : null;
+  return H ? { low: H.p.some(p => HJ_LOW.includes(p)), arm: H.p.some(p => HJ_ARM.includes(p)), i: +H.i || 0 } : null; }
+function persProg() {
+  const model = persModel(), hj = persHoje(), avoid = hj && hj.low ? ['j', 'fd'] : [], F = persFocus(model, avoid);
+  let lv = Math.min(2, +store('arremessos-pessoal-nivel') || 0); if (hj && lv > 1) lv = 1; // com dor hoje: no máximo 4 m
+  const n = +store('arremessos-pessoal-n') || 30, f = PM[F.k];
+  const intro = `Treino pessoal. ${hj ? 'Você marcou dor hoje: vou pegar mais leve. ' : ''}Foco de hoje: ${f.n}. ${F.why}`;
+  const st = [SK(null, 'p', 5, `${intro} Aquecimento: 5 arremessos da linha de 2 metros, sem pressa.`), SK(null, PLV[lv][0], n, `Agora o treino. ${n} arremessos ${PLV[lv][1]}. Só pense em ${f.n}.`), SK(null, 'll', 5, 'Para fechar: 5 lances livres, calmo.')];
+  st[0].ph = 'aq'; st[1].ph = 'main'; st[2].ph = 'fim';
+  return { sk: 1, coach: 1, pers: 1, id: 'pessoal', name: 'Treino pessoal', desc: 'Seu treinador individual.', mode: 'count', st, P: { k: F.k, why: F.why, lv, model, hj, ev: [], body: [], said: '' } };
+}
+function persSay(t) { const P = PROG; if (P && P.p.P) P.p.P.said = t; pgSay(t, false); }
+// um arremesso no treino pessoal
+function persShot(sh) {
+  const P = PROG, Q = P.p.P, st = P.p.st[P.i], R = P.res[P.i], b = sh.body, f = PM[Q.k];
+  if (Q.pause) return;
+  R.a++; P.a++; if (sh.made) { R.c++; P.c++; }
+  let t = sh.made ? 'Cesta.' : 'Errou.';
+  if (st.ph === 'main') {
+    const ok = persOk(Q.k, b, Q.model); Q.ev.push({ ok, made: sh.made, v: b ? b[Q.k] : null, r: b ? b.r : null, j: b ? b.j : null, lv: Q.lv, t: Date.now() });
+    if (b) Q.body.push({ r: b.r, j: b.j });
+    t += ' ' + (ok === null ? 'Não vi seu corpo.' : ok ? f.cue[1] : f.cue[0]); // curto e na hora
+    // nível: 4 de 5 no foco sobe; 1 de 5 desce
+    const E = Q.ev.filter(x => x.ok !== null && x.lv === Q.lv).slice(-5);
+    if (E.length === 5) { const g = E.filter(x => x.ok).length;
+      if (g >= 4 && Q.lv < 2 && !(Q.hj && Q.lv >= 1)) { Q.lv++; st.d = PLV[Q.lv][0]; t += ` Subindo: agora ${PLV[Q.lv][1]}.`; }
+      else if (g <= 1 && Q.lv > 0) { Q.lv--; st.d = PLV[Q.lv][0]; t += ` Vamos chegar mais perto: ${PLV[Q.lv][1]}.`; } }
+    // cansaço: a soltura ou o salto caem em relação ao começo do treino
+    const B = Q.body; if (B.length >= 11 && (!Q.fatT || Date.now() - Q.fatT > 240000)) {
+      const r0 = medA(B.slice(0, 6).map(x => x.r)), r1 = medA(B.slice(-5).map(x => x.r)), j0 = medA(B.slice(0, 6).map(x => x.j)), j1 = medA(B.slice(-5).map(x => x.j));
+      const dr = r0 != null && r1 != null ? r0 - r1 : 0, dj = j0 != null && j1 != null && j0 >= 8 ? (j0 - j1) / j0 : 0;
+      if (dr >= 0.1 || dj >= 0.35) { Q.fatT = Date.now(); Q.fat = (Q.fat || 0) + 1; t += ` Sinal de cansaço: ${dr >= 0.1 ? `a soltura caiu ${Math.round(dr * 100)} centímetros` : `o salto caiu ${Math.round(dj * 100)} por cento`}. Descanse um minuto, beba água.`; } }
+  }
+  if (R.a < st.n) { persSay(t); progHud(); return; }
+  if (P.i + 1 < P.p.st.length) { P.i++; const ns = P.p.st[P.i]; if (ns.ph === 'main') ns.d = PLV[Q.lv][0]; persSay(t + ' ' + ns.cue); progHud(); return; }
+  persSay(t + ' ' + persEnd()); progEnd(false); try { renderCoach(); renderPers(); } catch (e) {}
+}
+// fim: 3 frases — o que melhorou, o que falta, o foco do próximo — e guarda na sua evolução
+function persEnd() {
+  const P = PROG, Q = P.p.P, f = PM[Q.k], E = Q.ev.filter(x => x.ok !== null), ok = E.filter(x => x.ok).length, pc = E.length ? Math.round(100 * ok / E.length) : null;
+  const h = E.length >> 1, a1 = h ? E.slice(0, h).filter(x => x.ok).length / h : null, a2 = E.length - h ? E.slice(h).filter(x => x.ok).length / (E.length - h) : null;
+  const L = persLog(), prev = [...L].reverse().find(x => x.k === Q.k && x.okn), pPrev = prev ? Math.round(100 * prev.ok / prev.okn) : null;
+  const M = Q.ev, mc = M.filter(x => x.made).length, rM = medA(Q.body.map(x => x.r)), jM = medA(Q.body.map(x => x.j));
+  let s1 = pc == null ? 'Não consegui ver o seu corpo neste treino: confira o enquadramento.' : pPrev != null && pc > pPrev ? `Melhorou: ${f.n} certo em ${pc} por cento, contra ${pPrev} no último treino.` : a1 != null && a2 > a1 + 0.1 ? `Melhorou dentro do treino: ${f.n} foi de ${Math.round(a1 * 100)} para ${Math.round(a2 * 100)} por cento.` : `${f.n[0].toUpperCase() + f.n.slice(1)} certo em ${pc} por cento.`;
+  // o próximo foco: se este ficou bom (75% em 15 ou mais), passa para a próxima medida que mais pesa
+  const done = pc != null && E.length >= 15 && pc >= 75; let next = Q.k, nextWhy = '';
+  if (done) { const F2 = persFocus({ m: Object.fromEntries(Object.entries(Q.model.m).filter(([k]) => k !== Q.k)) }, (Q.hj && Q.hj.low ? ['j', 'fd'] : []).concat([Q.k])); next = F2.k; nextWhy = F2.why; }
+  const s2 = done ? `${f.n[0].toUpperCase() + f.n.slice(1)} está firme.` : `Ainda falta firmar ${f.n}${pc != null ? `: a meta é 75 por cento` : ''}.`;
+  const s3 = done ? `Próximo treino: foco em ${PM[next].n}.` : `Próximo treino: continuamos em ${f.n}.`;
+  L.push({ date: new Date().toISOString(), k: Q.k, ok, okn: E.length, a: M.length, c: mc, lv: Q.lv, r: rM, j: jM, fat: Q.fat || 0, next, nextWhy });
+  store('arremessos-pessoal-log', JSON.stringify(L.slice(-120))); store('arremessos-pessoal-nivel', String(Q.lv));
+  return `Fim do treino. ${M.length ? `${mc} de ${M.length} no treino principal.` : ''} ${s1} ${s2} ${s3}`;
+}
+// voz: "repete", "pausa", "continua", "mais fácil", "mais difícil", "próximo"
+function persVoice(t) { const P = PROG; if (!P || !P.p.pers || !P.started) return false; const Q = P.p.P, st = P.p.st[P.i];
+  if (/\b(repete|repita|de novo)\b/.test(t)) { pgSay(Q.said || st.cue, true); return true; }
+  if (/\b(pausa|pausar|para um pouco)\b/.test(t)) { Q.pause = 1; pgSay('Pausado. Diga continua quando voltar.', true); return true; }
+  if (/\b(continua|continuar|voltei)\b/.test(t)) { Q.pause = 0; pgSay('Valendo de novo. Foco em ' + PM[Q.k].n + '.', true); return true; }
+  if (/\bmais facil\b/.test(t)) { if (st.ph === 'main' && Q.lv > 0) { Q.lv--; st.d = PLV[Q.lv][0]; } pgSay('Certo: ' + PLV[Q.lv][1] + '.', true); return true; }
+  if (/\bmais dificil\b/.test(t)) { if (st.ph === 'main' && Q.lv < 2) { Q.lv++; st.d = PLV[Q.lv][0]; } pgSay('Certo: ' + PLV[Q.lv][1] + '.', true); return true; }
+  if (/\b(proximo|pula|pular)\b/.test(t)) { if (P.i + 1 < P.p.st.length) { P.i++; const ns = P.p.st[P.i]; if (ns.ph === 'main') ns.d = PLV[Q.lv][0]; pgSay(ns.cue, true); progHud(); } else { pgSay(persEnd(), true); progEnd(false); } return true; }
+  return false; }
+// a tela: começar, foco atual e a sua evolução treino a treino
+function renderPers() {
+  const el = $('persBox'); if (!el) return; const L = persLog(), model = persModel(), hj = persHoje(), F = persFocus(model, hj && hj.low ? ['j', 'fd'] : []), lv = Math.min(2, +store('arremessos-pessoal-nivel') || 0), n = +store('arremessos-pessoal-n') || 30;
+  const pc = x => x.okn ? Math.round(100 * x.ok / x.okn) : null, cp = x => x.a ? Math.round(100 * x.c / x.a) : null, dd = d => new Date(d).toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' });
+  const bars = (vals, col) => `<div style="display:flex;align-items:flex-end;gap:3px;height:54px">${vals.map(v => `<div title="${v == null ? '' : v + '%'}" style="flex:1;background:${v == null ? '#223' : col};height:${v == null ? 4 : Math.max(4, v)}%;border-radius:3px 3px 0 0"></div>`).join('')}</div>`;
+  const last = L.slice(-12);
+  el.innerHTML = `<p style="margin:0 0 6px"><b>Foco de hoje: ${esc(PM[F.k].n)}</b><br><small style="color:var(--mute)">${esc(F.why)}</small></p>
+    ${hj ? '<p class="note" style="color:#ffd23f">Você marcou dor hoje: o treino vai até 4 m e evita forçar o salto.</p>' : ''}
+    <p class="note" style="margin:4px 0">Nível: ${esc(PLV[lv][1])} · Sobe quando você acerta o foco em 4 de 5; desce em 1 de 5.</p>
+    <label class="row">Arremessos no treino principal <select id="persN">${[20, 30, 50].map(v => `<option ${v === n ? 'selected' : ''}>${v}</option>`).join('')}</select></label>
+    <div class="btns"><button class="main big" id="persGo">🧑‍🏫 Começar treino pessoal</button></div>
+    <p class="note">Aquecimento (5 da linha de 2 m) → treino principal com o foco → 5 lances livres → resumo. Voz: diga <b>repete</b>, <b>pausa</b>, <b>continua</b>, <b>mais fácil</b>, <b>mais difícil</b> ou <b>próximo</b> (com o microfone ligado no Ao vivo).</p>
+    <h3>Sua evolução</h3>${last.length ? `<p class="note" style="margin:0">Foco certo em cada treino (%)</p>${bars(last.map(pc), 'var(--cyan)')}<p class="note" style="margin:6px 0 0">Cestas no treino principal (%)</p>${bars(last.map(cp), 'var(--ok)')}
+    <div class="scroll"><table class="wk rt"><thead><tr><th>Dia</th><th>Foco</th><th>Certo</th><th>Cestas</th><th>Soltura</th><th>Salto</th></tr></thead><tbody>${last.slice().reverse().map(x => `<tr><td>${dd(x.date)}</td><td>${esc(PM[x.k] ? PM[x.k].n : x.k)}${x.fat ? ' <small>😮‍💨</small>' : ''}</td><td><b>${pc(x) == null ? '–' : pc(x) + '%'}</b></td><td>${cp(x) == null ? '–' : cp(x) + '%'}</td><td>${x.r != null ? x.r.toFixed(2).replace('.', ',') + ' m' : '–'}</td><td>${x.j != null ? x.j + ' cm' : '–'}</td></tr>`).join('')}</tbody></table></div>` : '<p class="note">Aparece depois do primeiro treino pessoal.</p>'}
+    <details><summary>O que o app sabe do seu arremesso (${model.n} arremessos com o corpo)</summary><div class="scroll"><table class="wk rt"><thead><tr><th>Medida</th><th>Nas cestas</th><th>Nos erros</th><th>Pesa</th></tr></thead><tbody>${Object.entries(model.m).map(([k, v]) => { const f = PM[k], fm = x => x == null ? '–' : k === 'r' || k === 'fd' ? x.toFixed(2).replace('.', ',') + ' m' : k === 'tp' ? x.toFixed(2).replace('.', ',') + ' s' : Math.round(x) + f.u; return `<tr><td>${esc(f.n)}</td><td>${fm(v.mm)}</td><td>${fm(v.mx)}</td><td>${v.ef == null ? '<small>poucos dados</small>' : Math.abs(v.ef) >= 0.6 ? '<b>muito</b>' : Math.abs(v.ef) >= 0.35 ? 'um pouco' : 'quase nada'}</td></tr>`; }).join('')}</tbody></table></div></details>`;
+  $('persN').onchange = e => { store('arremessos-pessoal-n', e.target.value); };
+  $('persGo').onclick = () => progStart(persProg());
+}
 // ---------- nível de cada movimento (treino progressivo): sobe quando acerta o movimento 4 de 5
 const COACH_LV = [[3, 1], [4, 1], [4, 0], [4, 2], [5, 0], [5, 1], [6, 1], [6, 0]];
 const coachLvls = () => { try { return JSON.parse(store('arremessos-coach-nivel') || '{}'); } catch (e) { return {}; } };
@@ -6125,6 +6253,7 @@ function progShot(sh) {
   let ok = true;
   if ($('pgPos').checked && w && P.p.mode !== 'time') { const LN = { p: 2, m: 4, l: 6 }[st.d], dOk = st.dm != null ? Math.abs(w.d - st.dm) <= 0.8 : !st.d || (st.d === 'll' ? isFT(sh) : (w.d >= DIST[st.d][0] - 0.4 && w.d <= DIST[st.d][1] + 0.4) || (LN != null && Math.abs(w.d - LN) <= 0.9)) /* pés na linha pintada sempre contam, com folga para o erro de achar o pé */, sOk = st.sd == null || w.side === st.sd; ok = dOk && sOk; }
   if (!ok) { R.out++; P.out++; pgSay(`Fora do lugar: você estava ${w.side != null ? SIDE_AT[w.side] : ''}, a ${w.d.toFixed(1).replace('.', ',')} metros.${st.sd != null && w.side !== st.sd ? ' Vá ' + SIDE_TO[st.sd] + '.' : ''}${st.dm != null ? ` O ponto é a ${st.dm.toFixed(1).replace('.', ',')} metros${st.sd != null ? ' ' + SIDE_AT[st.sd] : ''}.` : ''}${st.d && (w.d < DIST[st.d][0] || w.d > DIST[st.d][1]) ? (w.d < DIST[st.d][0] ? ' Mais longe da cesta.' : ' Mais perto da cesta.') : ''}`, false); progHud(); return; }
+  if (P.p.pers) { persShot(sh); return; }
   if (P.p.coach) { coachShot(sh); return; }
   if (st.need && $('pgPos').checked && sh.mv && (sh.mv.fl || []).some(f => f === 'pull' || f === 'sem') && !sh.mv.fl.includes(st.need)) { R.out++; P.out++; pgSay(st.need === 'pull' ? 'Não contou: faltou o drible antes.' : 'Não contou: este é sem drible.', false); progHud(); return; }
   let ivN = null; if (st.iv && sh.mv) { const m = IV.find(x => x.k === st.iv); // jogada do Iverson: só conta se o app reconhecer a jogada
@@ -6175,7 +6304,7 @@ function progEnd(aborted) {
     if (better && P.a) { recs[P.p.id] = { v, date: new Date().toISOString() }; store('arremessos-prog-recs', JSON.stringify(recs)); }
     let H = []; try { H = JSON.parse(store('arremessos-prog-hist') || '[]'); } catch (e) {}
     H.push({ id: P.p.id, name: P.p.name, mode: P.p.mode, date: new Date().toISOString(), a: P.a, c: P.c, out: P.out, st: P.p.st.map((s, i) => ({ n: stName(s), a: P.res[i].a, c: P.res[i].c })) }); store('arremessos-prog-hist', JSON.stringify(H.slice(-40)));
-    pgSay(`Treino concluído! ${P.p.mode === 'make' ? `Você precisou de ${P.a} arremessos.` : P.p.mode === 'time' ? `${P.c} cestas em ${P.p.sec} segundos.` : `${P.c} de ${P.a}, ${pct} por cento.`}${better && P.a ? ' Novo recorde!' : ''}`, true);
+    if (!P.p.pers) pgSay(`Treino concluído! ${P.p.mode === 'make' ? `Você precisou de ${P.a} arremessos.` : P.p.mode === 'time' ? `${P.c} cestas em ${P.p.sec} segundos.` : `${P.c} de ${P.a}, ${pct} por cento.`}${better && P.a ? ' Novo recorde!' : ''}`, true);
     $('hudL').innerHTML = `<span style="color:var(--cyan)">Treino concluído${better && P.a ? ' · novo recorde!' : ''}</span>`;
     setTimeout(() => { if (live) liveStop(); }, 3500);
   }
