@@ -478,8 +478,8 @@ body[data-t="coach"] .coCs{display:flex!important;margin:2px 0 10px;gap:6px}.coC
         <h2>🗓 Relatório da semana</h2>
         <div id="wkBox"></div>
       </div>
-      <div class="card" data-tab="coach" data-cs="hoje">
-        <h2>🧑‍🏫 Meu treinador</h2>
+      <div class="card" data-tab="coach" data-cs="evo">
+        <h2>🧑‍🏫 Treino pessoal: sua evolução</h2>
         <div id="persBox"></div>
       </div>
       <div class="card" data-tab="coach" data-cs="rx">
@@ -1401,7 +1401,7 @@ $('luz').value = store('arremessos-luz') || 'auto'; $('luz').onchange = e => sto
 const FNORM = 0.4552; // distância focal ÷ largura da imagem, medida no seu vídeo de referência (aro de 0,45 m a 7 m)
 let camAutoD = null;
 try { // versão do app: aparece embaixo do título; quando você volta ao app e há versão nova publicada, ele recarrega sozinho (se não estiver analisando nem ao vivo)
-const APPV = '2026-12-08.12';
+const APPV = '2026-12-08.13';
 setTimeout(() => { const el = document.getElementById('appV'); if (el) el.textContent = 'Versão ' + APPV; }, 0);
 async function appUpd() { try { if (!/github\.io$/.test(location.hostname) || document.hidden) return; if (typeof running !== 'undefined' && running) return; if (typeof live !== 'undefined' && live) return; if (typeof PRE !== 'undefined' && PRE) return; if (typeof markMode !== 'undefined' && markMode) return; if (typeof fast !== 'undefined' && fast) return;
   const t = await (await fetch(location.pathname, { cache: 'no-store' })).text(), m = t.match(/const APPV = '([^']+)'/); if (m && m[1] !== APPV) location.reload(); } catch (e) {} }
@@ -4655,7 +4655,8 @@ async function liveStart() {
   await vid.play().catch(() => {}); recParts = []; recBar(); recStart(stream);
   try { wakeL = await navigator.wakeLock.request('screen'); } catch (e) { wakeL = null; }
   LP.buf = []; LP.saved = []; LP.q = []; LP.busy = false; LP.ok = 0; LP.fail = 0; LP.on = !!(PROG && PROG.p && (PROG.p.coach || PROG.p.pers)); // ao vivo livre: só aro, linhas, lugar e cesta (o esqueleto pesava no celular e a bola perdia quadros); esqueleto só nos treinos do treinador if (LP.on) loadPose().catch(() => {}); const lpT = setInterval(() => { if (!live) { clearInterval(lpT); setTimeout(() => { LP.buf = []; }, 1500); return; } try { lpGrab(); } catch (e) {} }, 83); // treinos do treinador: 12 fotos leves por segundo, analisadas na hora (25 fotos grandes pesavam e a bola perdia quadros)
-  LF.buf = []; LF.i = 0; LF.res = []; LF.busy = 0; LF.tried = []; loadPose().then(P => { LF.P = P; }).catch(() => {}); const lfT = setInterval(() => { if (!live) { clearInterval(lfT); setTimeout(() => { LF.buf = []; }, 1500); return; } try { lfGrab(); } catch (e) {} }, 100);
+  LF.buf = []; LF.i = 0; LF.res = []; LF.busy = 0; LF.tried = []; loadPose().then(P => { LF.P = P; }).catch(() => {}); SPOT.ok = null; SPOT.i = -1; const spT = setInterval(() => { if (!live) { clearInterval(spT); return; } try { spotTick(); } catch (e) {} }, 300);
+  const lfT = setInterval(() => { if (!live) { clearInterval(lfT); setTimeout(() => { LF.buf = []; }, 1500); return; } try { lfGrab(); } catch (e) {} }, 100);
   SNAP.buf = []; SNAP.touchAt = 0; const snapT = setInterval(() => { if (!live) return clearInterval(snapT); try { snapGrab(); } catch (e) {} }, 400);
   window.__calDone = 0; vcStart(); GATE = { aro: false, lin: false, ask: false, bad: 0 }; try { gateHide(); } catch (e) {} talkMem = { recD: null, recS: null, lastInc: 0, lastDica: 0 }; NIGHT.g = 1; const nightT = setInterval(() => { if (!live) { clearInterval(nightT); vid.style.filter = ''; return; } try { nightTick(); vid.style.filter = nightFilter() === 'none' ? '' : nightFilter(); } catch (e) {} }, 2000); setTimeout(camLight, 3500);
   window.__ancOk = 0; A.setProfile(liveProfile()); prep(); cur.src = 'Ao vivo'; liveSaid = []; liveEnding = false; calStart(); vid.playbackRate = 1;
@@ -5784,6 +5785,24 @@ function progBegin() { // chamado quando o aro está pronto
   if (PROG.p.fin) pgSay(`${HG().intro} ${st.cue}`, true); else if (PROG.p.game) pgSay(`Jogo do ${PN}. Faça ${PROG.p.goal} pontos. Cesta vale 2, de 6 metros vale 3. Primeira jogada: ${st.gname}.`, true); else pgSay(PROG.p.mode === 'time' ? `${PROG.p.name}. Valendo! Você tem ${PROG.p.sec} segundos.` : `${PROG.p.name}. ${st.d === 'b' ? '' : 'Primeira posição: ' + stName(st) + '. '}${st.cue ? st.cue + ' ' : ''}${PROG.p.mode === 'make' ? 'Acerte para avançar.' : st.n + ' arremessos.'}`, true);
   progHud();
 }
+// ---------- "no lugar?" ANTES de arremessar: parado no ponto, ele diz "pode"; fora, diz para onde ir ----------
+const SPOT = { st: null, since: 0, said: 0, ok: null, lastBox: null, i: -1 };
+function spotTarget(st) { if (!st) return null; if (st.dm != null) return st.dm; if (st.d === 'll') return LM_FT || 4.2; return { p: 2, m: 4, l: 6 }[st.d] ?? null; }
+function spotTick() {
+  const P = PROG; if (!live || !P || !P.started || P.done || P.paused || (P.p.P && P.p.P.pause) || P.p.mode === 'time' || !$('pgPos').checked || mk || !gateOpen()) { SPOT.ok = null; return; }
+  const st = P.p.st[P.i], tg = spotTarget(st); if (tg == null) return; if (SPOT.i !== P.i) { SPOT.i = P.i; SPOT.ok = null; SPOT.since = 0; }
+  const now = (performance.now() - startT) / 1000, b = A.plBox(now - 0.35, now), b0 = A.plBox(now - 0.9, now - 0.5); if (!b || !b0) { SPOT.since = 0; return; }
+  const ph = proc.height || 270, still = Math.abs((b[0] + b[2]) - (b0[0] + b0[2])) / 2 < 7 && Math.abs(b[3] - b0[3]) < 5; if (!still) { SPOT.since = 0; return; }
+  if (!SPOT.since) SPOT.since = now; const dur = now - SPOT.since;
+  let g = null; try { g = lineSnap(shotGeo({ t: now, foot: [(b[0] + b[2]) / 2 / 480, b[3] / ph] })); } catch (e) {} if (!g || !(g.dist > 0)) return;
+  const w = { d: g.dist, ...(() => { const c = toCourt(g); return { side: sideIdx(c), a: Math.atan2(c.x, Math.max(0.05, c.y)) * 180 / Math.PI }; })() };
+  const dErr = w.d - tg, dOk = st.d === 'll' ? Math.abs(dErr) <= 0.6 : Math.abs(dErr) <= 0.9, sOk = sideNear(w, st.sd), ok = dOk && sOk;
+  if (Math.abs(dErr) > 2.2) return; // longe do ponto (buscando a bola, embaixo da cesta): não fala nada
+  if (ok && dur >= 0.5 && SPOT.ok !== true) { SPOT.ok = true; SPOT.said = now; pgSay('Pode.', false); return; }
+  if (!ok && dur >= 1.2 && SPOT.ok !== false && now - SPOT.said > 3) { SPOT.ok = false; SPOT.said = now;
+    const parts = []; if (!dOk) parts.push(dErr < 0 ? 'mais para trás' : 'mais perto da cesta'); if (!sOk && st.sd != null) parts.push(st.sd === 1 ? (w.side === 0 ? 'mais para a direita' : 'mais para a esquerda') : st.sd === 0 ? 'mais para a esquerda' : 'mais para a direita');
+    { const tx = parts.join(' e '); pgSay(tx.charAt(0).toUpperCase() + tx.slice(1) + '.', false); } }
+}
 function progWhere(sh) { const g = sh.geo; if (!g) return null; const c = toCourt(g); return { side: sideIdx(c), d: g.dist, a: Math.atan2(c.x, Math.max(0.05, c.y)) * 180 / Math.PI }; }
 const sideNear = (w, sd) => sd == null || w.side === sd || (w.a != null && (sd === 0 ? w.a < -SIDE_DEG + 12 : sd === 2 ? w.a > SIDE_DEG - 12 : Math.abs(w.a) <= SIDE_DEG + 12)); // folga de 12° na divisa entre os lados
 // ================= TREINADOR DE TÉCNICA: a voz ensina, você faz, o esqueleto confere e corrige =================
@@ -6020,14 +6039,10 @@ function renderPers() {
   el.innerHTML = `<p style="margin:0 0 6px"><b>Foco de hoje: ${esc(PM[F.k].n)}</b><br><small style="color:var(--mute)">${esc(F.why)}</small></p>
     ${hj ? '<p class="note" style="color:#ffd23f">Você marcou dor hoje: o treino vai até 4 m e evita forçar o salto.</p>' : ''}
     <p class="note" style="margin:4px 0">Nível: ${esc(PLV[lv][1])} · Sobe quando você acerta o foco em 4 de 5; desce em 1 de 5.</p>
-    <label class="row">Arremessos no treino principal <select id="persN">${[20, 30, 50].map(v => `<option ${v === n ? 'selected' : ''}>${v}</option>`).join('')}</select></label>
-    <div class="btns"><button class="main big" id="persGo">🧑‍🏫 Começar treino pessoal</button></div>
-    <p class="note">Treino principal com o foco → 5 lances livres → resumo. Voz: diga <b>repete</b>, <b>pausa</b>, <b>continua</b>, <b>mais fácil</b>, <b>mais difícil</b> ou <b>próximo</b> (com o microfone ligado no Ao vivo).</p>
+    <p class="note" style="margin:4px 0">Para treinar, use o botão <b>Começar</b> no topo da aba.</p>
     <h3>Sua evolução</h3>${last.length ? `<p class="note" style="margin:0">Foco certo em cada treino (%)</p>${bars(last.map(pc), 'var(--cyan)')}<p class="note" style="margin:6px 0 0">Cestas no treino principal (%)</p>${bars(last.map(cp), 'var(--ok)')}
     <div class="scroll"><table class="wk rt"><thead><tr><th>Dia</th><th>Foco</th><th>Certo</th><th>Cestas</th><th>Soltura</th><th>Salto</th></tr></thead><tbody>${last.slice().reverse().map(x => `<tr><td>${dd(x.date)}</td><td>${esc(PM[x.k] ? PM[x.k].n : x.k)}${x.fat ? ' <small>😮‍💨</small>' : ''}</td><td><b>${pc(x) == null ? '–' : pc(x) + '%'}</b></td><td>${cp(x) == null ? '–' : cp(x) + '%'}</td><td>${x.r != null ? x.r.toFixed(2).replace('.', ',') + ' m' : '–'}</td><td>${x.j != null ? x.j + ' cm' : '–'}</td></tr>`).join('')}</tbody></table></div>` : '<p class="note">Aparece depois do primeiro treino pessoal.</p>'}
     <details><summary>O que o app sabe do seu arremesso (${model.n} arremessos com o corpo)</summary><div class="scroll"><table class="wk rt"><thead><tr><th>Medida</th><th>Nas cestas</th><th>Nos erros</th><th>Pesa</th></tr></thead><tbody>${Object.entries(model.m).map(([k, v]) => { const f = PM[k], fm = x => pmFmt(k, x); return `<tr><td>${esc(f.n)}</td><td>${fm(v.mm)}</td><td>${fm(v.mx)}</td><td>${v.ef == null ? '<small>poucos dados</small>' : Math.abs(v.ef) >= 0.6 ? '<b>muito</b>' : Math.abs(v.ef) >= 0.35 ? 'um pouco' : 'quase nada'}</td></tr>`; }).join('')}</tbody></table></div></details>`;
-  $('persN').onchange = e => { store('arremessos-pessoal-n', e.target.value); };
-  $('persGo').onclick = () => progStart(persProg());
 }
 // ---------- AVALIAÇÃO DE VÍDEO pelo treinador: você manda o vídeo, ele analisa (placar + esqueleto) e devolve a avaliação aqui
 let CO_EVAL = false;
@@ -6175,14 +6190,17 @@ function renderCoHoje() {
     ${hj ? '<p class="note" style="color:#ffd23f;margin:4px 0 0">Você marcou dor hoje: o treino vai mais leve.</p>' : ''}
     <button class="main goBig" id="coGo">▶ Começar</button>
     ${Sg.length > 1 ? `<div class="btns" style="margin-top:0"><button id="coOutro">↻ Outra sugestão (${k + 1} de ${Sg.length})</button></div>` : ''}
+    <details><summary><b>⚙️ Ajustes do treino pessoal</b></summary>${(() => { let F = null, lv = 0; try { F = persFocus(persModel(), hj && hj.low ? ['j', 'fd'] : []); lv = Math.min(2, +store('arremessos-pessoal-nivel') || 0); } catch (e) {} const n = +store('arremessos-pessoal-n') || 30;
+      return `${F ? `<p class="note" style="margin:6px 0 2px">Foco de agora: <b>${esc(PM[F.k].n)}</b> · Nível: ${esc(PLV[lv][1])} (sobe acertando o foco em 4 de 5)</p>` : ''}<label class="row">Arremessos no treino principal <select id="persN">${[20, 30, 50].map(v => `<option ${v === n ? 'selected' : ''}>${v}</option>`).join('')}</select></label>`; })()}</details>
     <details ${store('arremessos-co-visto') ? '' : 'open'}><summary><b>Como funciona, sem olhar a tela</b></summary><ol>
       <li>Celular no tripé, no lugar de sempre. Toque em <b>Começar</b>.</li>
       <li>Na tela, confira o círculo no aro e os traços nas linhas e toque em <b>Começar a contar</b>. É a única vez que você mexe no celular.</li>
-      <li>Vá para a quadra. <b>A voz diz tudo</b>: onde ficar, quantos arremessos, quando trocar de lugar e se um arremesso não contou.</li>
+      <li>Vá para a quadra. <b>A voz diz tudo</b>: onde ficar, quantos arremessos e quando trocar de lugar. Parado no ponto certo, ela diz <b>“pode”</b>; fora, diz <b>“mais para trás”</b>, <b>“mais para a esquerda”</b>…</li>
       <li>Fale de longe: <b>repete</b>, <b>pausa</b>, <b>continua</b>, <b>mais fácil</b>, <b>mais difícil</b>, <b>próximo</b>.</li>
       <li>No fim, a voz faz o resumo. Os detalhes ficam em <b>Evolução</b> e <b>Raio-X</b>.</li></ol></details>`;
   $('coGo').onclick = () => { store('arremessos-co-visto', '1'); try { AV.cmd = true; store('arremessos-aovivo', JSON.stringify(AV)); $('avCmd').checked = true; } catch (e) {} CO_VOZ = 1; top.go(); if (PROG) PROG.voz = 1; };
   if ($('coOutro')) $('coOutro').onclick = () => { CO_IDX++; renderCoHoje(); };
+  if ($('persN')) $('persN').onchange = e => { store('arremessos-pessoal-n', e.target.value); };
 }
 var CO_VOZ = 0;
 document.body.dataset.cs = 'hoje';
@@ -6528,7 +6546,7 @@ function renderCoach() {
 }
 try { renderCoach(); } catch (e) { console.error(e); }
 function progShot(sh) {
-  if (!PROG || !PROG.started || PROG.done) return;
+  if (!PROG || !PROG.started || PROG.done) return; SPOT.ok = null; SPOT.since = 0;
   const P = PROG, st = P.p.st[P.i], R = P.res[P.i], w = progWhere(sh);
   if (st && st.d === 'll') { sh.mv = Object.assign({ fl: [] }, sh.mv || {}); if (!sh.mv.fl.includes('llp')) sh.mv.fl = sh.mv.fl.concat('llp'); } // arremesso do treino de lances livres
   let ok = true;
