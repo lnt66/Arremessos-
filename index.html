@@ -1391,7 +1391,7 @@ $('luz').value = store('arremessos-luz') || 'auto'; $('luz').onchange = e => sto
 const FNORM = 0.4552; // distância focal ÷ largura da imagem, medida no seu vídeo de referência (aro de 0,45 m a 7 m)
 let camAutoD = null;
 try { // versão do app: aparece embaixo do título; quando você volta ao app e há versão nova publicada, ele recarrega sozinho (se não estiver analisando nem ao vivo)
-const APPV = '2026-12-08.8';
+const APPV = '2026-12-08.9';
 setTimeout(() => { const el = document.getElementById('appV'); if (el) el.textContent = 'Versão ' + APPV; }, 0);
 async function appUpd() { try { if (!/github\.io$/.test(location.hostname) || document.hidden) return; if (typeof running !== 'undefined' && running) return; if (typeof live !== 'undefined' && live) return; if (typeof PRE !== 'undefined' && PRE) return; if (typeof markMode !== 'undefined' && markMode) return; if (typeof fast !== 'undefined' && fast) return;
   const t = await (await fetch(location.pathname, { cache: 'no-store' })).text(), m = t.match(/const APPV = '([^']+)'/); if (m && m[1] !== APPV) location.reload(); } catch (e) {} }
@@ -4217,13 +4217,19 @@ const CALK = () => { try { const o = JSON.parse(store('arremessos-calib') || 'nu
 async function calibRun() {
   const done = t => { window.__calDone = 2; $('hudL').innerHTML = `<span style="color:var(--ok)">${t}</span>`; if ($('spk').checked) say(t + ' Pode arremessar.', true); hudUpdate(); };
   window.__calDone = 1; const camD = +String($('cam').value || '').replace(',', '.') || camAutoD || 10, dS = camD - 4; if (!(dS > 1.5)) return done('Sem distância da câmera: calibração pulada.');
-  if ($('spk').checked) say('Calibração. Fique parado, em pé, no cruzamento do arco de 4 metros com a linha central, por 3 segundos.', true);
-  $('hudL').innerHTML = '<span style="color:var(--cyan)">📏 Calibração: em pé, parado, no arco de 4 m na linha central…</span>';
-  await sleep(6500); if (!live) return; const P = await loadPose().catch(() => null); if (!P) return done('Calibração pulada: sem o reconhecimento do corpo.');
-  const R = [], W = proc.width, Hh = proc.height, cv = document.createElement('canvas'); cv.width = vid.videoWidth; cv.height = vid.videoHeight; const g = cv.getContext('2d');
-  for (let n = 0; n < 12 && live; n++) { try { g.drawImage(vid, 0, 0, cv.width, cv.height); if (NIGHT.g > 1.05) nightAdd(g, cv, cv.width, cv.height); poseTs += 40;
+  if ($('spk').checked) say('Calibração. Vá até o cruzamento do arco de 4 metros com a linha central e fique parado, em pé.', true);
+  $('hudL').innerHTML = '<span style="color:var(--cyan)">📏 Calibração: vá até o arco de 4 m na linha central e fique parado…</span>';
+  const P = await loadPose().catch(() => null); if (!live) return; if (!P) return done('Calibração pulada: sem o reconhecimento do corpo.');
+  // espera você chegar e ficar parado (até 25 s), em vez de um tempo fixo
+  let still = 0; for (let w = 0; w < 80 && live; w++) { await sleep(300); const nt = (performance.now() - startT) / 1000, a = A.plBox(nt - 1.0, nt - 0.5), b = A.plBox(nt - 0.45, nt); if (a && b && Math.abs((a[0] + a[2]) - (b[0] + b[2])) / 2 < 8 && Math.abs(a[3] - b[3]) < 6 && b[3] - b[1] > 25) { if (++still >= 4) break; } else still = 0; }
+  if (!live) return; if (still < 4) return done('Não vi você parado no arco de 4 m: calibração pulada, uso o padrão.');
+  const R = [], W = proc.width, Hh = proc.height, cv = document.createElement('canvas'), g = cv.getContext('2d');
+  for (let n = 0; n < 12 && live; n++) { try { const nt = (performance.now() - startT) / 1000, bx = A.plBox(nt - 0.4, nt); if (!bx) { await sleep(250); continue; }
+      const bw = bx[2] - bx[0], bh = bx[3] - bx[1], cxm = (bx[0] + bx[2]) / 2, cym = (bx[1] + bx[3]) / 2, hh = Math.max(bh * 1.4, bw * 1.2, 50), ww = Math.max(bw * 1.6, hh * 0.75), cr = [Math.max(0, cxm - ww / 2), Math.max(0, cym - hh / 2), 0, 0]; cr[2] = Math.min(480 - cr[0], ww); cr[3] = Math.min((Hh || 270) - cr[1], hh); // recorte em volta de você: de longe, a imagem inteira deixa você pequeno demais
+      const kk = vid.videoWidth / 480, sc = Math.min(1, 512 / Math.max(cr[2] * kk, cr[3] * kk)); cv.width = Math.max(16, Math.round(cr[2] * kk * sc)); cv.height = Math.max(16, Math.round(cr[3] * kk * sc));
+      g.drawImage(vid, cr[0] * kk, cr[1] * kk, cr[2] * kk, cr[3] * kk, 0, 0, cv.width, cv.height); if (NIGHT.g > 1.05) nightAdd(g, cv, cv.width, cv.height); poseTs += 40;
       const r = P.detectForVideo(cv, poseTs), lm = r && r.landmarks && r.landmarks[0];
-      if (lm) { const q = j => ({ x: lm[j].x * W, y: lm[j].y * Hh, v: lm[j].visibility == null ? 1 : lm[j].visibility });
+      if (lm) { const q = j => ({ x: (cr[0] + lm[j].x * cr[2]) * W / 480, y: cr[1] + lm[j].y * cr[3], v: lm[j].visibility == null ? 1 : lm[j].visibility });
         if (q(11).v > 0.5 && q(12).v > 0.5 && (q(29).v > 0.4 || q(30).v > 0.4)) R.push({ h: Math.max(q(29).y, q(30).y, q(27).y, q(28).y) - (q(11).y + q(12).y) / 2, x: (q(27).x + q(28).x) / 2, y: Math.max(q(29).y, q(30).y, q(27).y, q(28).y) }); } } catch (e) {}
     await sleep(250); }
   if (R.length < 5) return done('Não vi seu corpo inteiro: calibração pulada, uso o padrão.');
@@ -4394,7 +4400,7 @@ function gateAsk(why) {
 }
 function gateGo() { // tudo certo: a contagem começa (ou volta) daqui
   try { const now = (performance.now() - startT) / 1000; for (let i = A.shots.length - 1; i >= 0; i--) if (!liveSaid.some(t => Math.abs(t - A.shots[i].t) < 1) && !A.shots[i].manual && A.shots[i].t < now) A.remove(i); } catch (e) {}
-  $('hudL').innerHTML = '<span style="color:var(--ok)">✓ Aro e linhas confirmados: contando</span>'; if (AV.calib !== false && !window.__calDone && live) { calibRun().catch(e => { console.error(e); window.__calDone = 2; }); return; } if ($('spk').checked) say('Aro e linhas confirmados. Pode arremessar.', true); hudUpdate();
+  $('hudL').innerHTML = '<span style="color:var(--ok)">✓ Aro e linhas confirmados: contando</span>'; if (AV.calib === true && !window.__calDone && live) { calibRun().catch(e => { console.error(e); window.__calDone = 2; }); return; } if ($('spk').checked) say('Aro e linhas confirmados. Pode arremessar.', true); hudUpdate();
 }
 function gateCheck(why) { if (!live) return; if (gateOpen()) { gateHide(); return; } setTimeout(() => { if (live && !gateOpen() && !mk && !document.getElementById('lmBox')) gateAsk(why); }, 300); }
 async function linesMark() { // marcar as linhas à mão na foto de antes do toque
@@ -4529,6 +4535,7 @@ let AC = null;
 const AV_DEF = { esq: true, esqModo: 'depois', b2: true, bErr: false, tom: 1000, vol: 0.35, cada: 5, rate: 1.05, voz: '', noite: 'auto', luz: false, aro: 'man', lin: 'man', calib: true, cmd: false, rev: true,
   say: { cont: true, pct: false, media: true, dist: false, ce: false, seq: false, mov: false, tempo: false, melhor: false, zona: false, mao: false, salto: false, solt: false, rec: true, falta: false, ult10: false, zonas: false, msalto: false, msolt: false, ritmo: false, mseq: false, comp: false, inc: false, dica: false, fim: true, curta: false } };
 let AV = (() => { try { const o = JSON.parse(store('arremessos-aovivo') || 'null'); return o ? { ...AV_DEF, ...o, say: { ...AV_DEF.say, ...(o.say || {}) } } : JSON.parse(JSON.stringify(AV_DEF)); } catch (e) { return JSON.parse(JSON.stringify(AV_DEF)); } })();
+if (store('arremessos-calib-v2') !== '1') { AV.calib = false; store('arremessos-aovivo', JSON.stringify(AV)); store('arremessos-calib-v2', '1'); } // calibração em pé desligada: a distância vem das linhas; ela só afinava medidas do esqueleto
 const avSave = () => store('arremessos-aovivo', JSON.stringify(AV));
 const AV_SAY = [
   ['#', 'A cada arremesso'],
@@ -4541,7 +4548,7 @@ const AV_SAY = [
   ['inc', 'Frases de incentivo (depois de sequências e de vários erros)'], ['dica', 'Dicas quando o arremesso piora (salto baixo, soltura lenta, muitos erros de longe)'], ['fim', 'Resumo completo ao parar o treino'], ['curta', 'Falar de forma curta (só os números)'] ];
 function avForm() {
   $('avBip2').checked = AV.b2; $('avBipErr').checked = AV.bErr; $('avTom').value = String(AV.tom); $('avVol').value = AV.vol; $('avCada').value = String(AV.cada); $('avRate').value = AV.rate; $('avRateV').textContent = AV.rate.toFixed(2).replace('.', ',') + '×';
-  $('avEsq').checked = AV.esq !== false; $('avEsqModo').value = AV.esqModo || 'depois'; $('avNoite').value = AV.noite; $('avLuz').checked = AV.luz; $('avAro').value = AV.aro; $('avLin').value = AV.lin; $('avCalib').checked = AV.calib !== false; $('avCmd').checked = !!AV.cmd; $('avRev').checked = AV.rev !== false;
+  $('avEsq').checked = AV.esq !== false; $('avEsqModo').value = AV.esqModo || 'depois'; $('avNoite').value = AV.noite; $('avLuz').checked = AV.luz; $('avAro').value = AV.aro; $('avLin').value = AV.lin; $('avCalib').checked = !!AV.calib; $('avCmd').checked = !!AV.cmd; $('avRev').checked = AV.rev !== false;
   $('avSay').innerHTML = AV_SAY.map(([k, n]) => k === '#' ? `<b style="margin-top:8px;opacity:.85">${n}</b>` : `<label class="row"><input type="checkbox" data-sk="${k}" ${AV.say[k] ? 'checked' : ''}> ${n}</label>`).join('');
   for (const c of $('avSay').querySelectorAll('input[data-sk]')) c.onchange = () => { AV.say[c.dataset.sk] = c.checked; avSave(); };
   try { const V = speechSynthesis.getVoices().filter(v => /^pt/i.test(v.lang)); $('avVoz').innerHTML = '<option value="">Automática</option>' + V.map(v => `<option value="${esc(v.name)}" ${AV.voz === v.name ? 'selected' : ''}>${esc(v.name)}</option>`).join(''); } catch (e) {}
