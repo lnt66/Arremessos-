@@ -469,7 +469,11 @@ body[data-t="coach"] .coCs{display:flex!important;margin:2px 0 10px;gap:6px}.coC
         <h2>🏀 Treino de hoje</h2>
         <div id="coHoje"></div>
       </div>
-      <div class="chips coCs" data-tab="coach" id="coCs"><button data-sub="hoje" class="on">Hoje</button><button data-sub="evo">Evolução</button><button data-sub="rx">Raio-X</button><button data-sub="aulas">Aulas</button></div>
+      <div class="card" data-tab="coach" id="coMeuC">
+        <h2>📋 Meu treino</h2>
+        <div id="coMeu"></div>
+      </div>
+      <div class="chips coCs" data-tab="coach" id="coCs"><button data-sub="evo" class="on">Evolução</button><button data-sub="rx">Raio-X</button><button data-sub="aulas">Aulas</button></div>
       <div class="card" data-tab="coach" data-cs="evo">
         <h2>📈 Progresso</h2>
         <div id="pgBox"></div>
@@ -1401,7 +1405,7 @@ $('luz').value = store('arremessos-luz') || 'auto'; $('luz').onchange = e => sto
 const FNORM = 0.4552; // distância focal ÷ largura da imagem, medida no seu vídeo de referência (aro de 0,45 m a 7 m)
 let camAutoD = null;
 try { // versão do app: aparece embaixo do título; quando você volta ao app e há versão nova publicada, ele recarrega sozinho (se não estiver analisando nem ao vivo)
-const APPV = '2026-12-08.14';
+const APPV = '2026-12-08.15';
 setTimeout(() => { const el = document.getElementById('appV'); if (el) el.textContent = 'Versão ' + APPV; }, 0);
 async function appUpd() { try { if (!/github\.io$/.test(location.hostname) || document.hidden) return; if (typeof running !== 'undefined' && running) return; if (typeof live !== 'undefined' && live) return; if (typeof PRE !== 'undefined' && PRE) return; if (typeof markMode !== 'undefined' && markMode) return; if (typeof fast !== 'undefined' && fast) return;
   const t = await (await fetch(location.pathname, { cache: 'no-store' })).text(), m = t.match(/const APPV = '([^']+)'/); if (m && m[1] !== APPV) location.reload(); } catch (e) {} }
@@ -2299,7 +2303,7 @@ function renderHistNow() {
   $('sessList').innerHTML = HL.length ? HL.map(h => { const p = pc(h.c, h.a), id = esc(h.id), open = openDet === h.id;
     return `<div class="sess"><div class="d">${h.coach ? '🎙 ' : ''}${esc(fmtD(h.date))}${h.coach ? ' · aula do treinador' + (coachInc() ? '' : ' (fora das estatísticas)') : ''}${cur && (h.ids || [h.id]).includes(cur.id) ? ' · atual' : ''}<small>${esc(h.src || '')} · ${+h.c || 0} de ${+h.a || 0}${h.fix ? ' · ' + (+h.fix) + ' corrigido' + (h.fix > 1 ? 's' : '') : ''}${(() => { const LL = lsLoadAll().filter(x => x.d === ymd(h.date)); return LL.length ? ' · <b style="color:#ff8a98">🩹 ' + LL.map(x => esc(lsNome(x)) + ' ' + x.i + '/10').join(', ') + '</b>' : ''; })()}${h.part && h.vt ? ' · <b style="color:#ffc531">parou em ' + fmtT(h.vt) + ' (mande o vídeo de novo para continuar)</b>' : ''}</small></div><div class="p">${p}</div><button data-o="${id}">${open ? 'Fechar' : 'Detalhes'}</button><button data-ls="${ymd(h.date)}">🩹 Lesão</button><button data-v="${id}">Mapa</button><button data-x="${id}">${delArm === h.id ? 'Confirmar apagar' : h.vids > 1 ? 'Apagar os ' + h.vids + ' vídeos' : 'Apagar treino'}</button>${open ? `<label class="row" style="flex:1 1 100%">Dia do treino <input type="date" data-dt="${esc(h.id)}" value="${ymd(h.date)}" style="font:16px Barlow,sans-serif;background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:8px;min-height:40px;padding:0 8px"></label>` : ''}${open && h.vids > 1 ? `<div class="vids" style="flex:1 1 100%"><h3 style="margin:8px 0 4px">Vídeos deste treino</h3>${h.ids.map(k => { const v = hist.find(x => x.id === k); if (!v) return ''; return `<div class="lr lr2"><span>${esc(new Date(v.date).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }))} · ${esc(v.src || 'vídeo')} · ${+v.c || 0} de ${+v.a || 0} <input type="date" data-dt="${esc(k)}" value="${ymd(v.date)}" title="mudar o dia só deste vídeo" style="font:14px Barlow,sans-serif;background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:8px;min-height:34px;padding:0 6px"></span><button data-x="${esc(k)}" class="danger" style="min-height:36px">${delArm === k ? 'Confirmar apagar' : 'Apagar este vídeo'}</button></div>`; }).join('')}</div>` : ''}${open ? sessDetail(h) : ''}</div>`; }).join('')
     : '<p class="note">Nenhum treino ' + (per ? 'neste período.' : 'salvo ainda.') + '</p>';
-  T0('stats', renderCoachStats); T0('coach', renderCoach); T0('coach', renderCoachStats); T0('coach', renderCoachMap); T0('coach', renderPers); T0('coach', renderProgresso); T0('coach', renderCoHoje); T0('coach', renderWeek); T0('coach', renderRaioX);
+  T0('stats', renderCoachStats); T0('coach', renderCoach); T0('coach', renderCoachStats); T0('coach', renderCoachMap); T0('coach', renderPers); T0('coach', renderProgresso); T0('coach', renderCoHoje); T0('coach', renderCoMeu); T0('coach', renderWeek); T0('coach', renderRaioX);
   const T = (t, f) => { if (tab === t) try { f(); } catch (e) { console.error(e); } }; T('iverson', () => { usePly('iv'); renderIverson(); }); T('jordan', () => { usePly('mj'); renderIverson(); }); T('cassell', () => { usePly('sc'); renderIverson(); }); T('livingston', () => { usePly('sl'); renderIverson(); });
   T('stats', () => renderEvo(H)); T('stats', renderFT); T('stats', renderLsStats); T('lesoes', renderHoje); T('stats', () => renderRecs(histDays(histS()))); T('stats', renderMvStats); T('tec', renderMvStats); T('stats', renderSeason); T('stats', renderGoals); T('comp', renderNBA); bkCheck(); T('tec', renderTec); try { if (document.body.dataset.t === 'conq') renderConq(); if (document.body.dataset.t === 'perfil') renderPerfil(); } catch (e) { console.error(e); }
   T('quadra', renderLearn);
@@ -6168,7 +6172,6 @@ function pgData(days) {
 const pgLine = d => d < 3 ? 2 : d < 5 ? 4 : 6;
 function pgSuggest() {
   const out = [], S = pgData(30).filter(x => x.geo), hj = persHoje(), L = persLog(), lastP = L[L.length - 1];
-  { const cp = customProg(); if (cp) out.push({ t: cp.mode === 'make' ? '📋 Meu treino (100 arremessos)' : '📋 Meu treino', why: cp.mode === 'make' ? '2 m, linha de 4 m em 5 posições, 6 m, bandejas saindo dos 6 m e 10 lances livres. Só avança acertando.' : cp.desc, go: () => progStart(customProg()), w: 3.2 }); }
   // 1) o treino pessoal: o foco que ainda não firmou
   const F = persFocus(persModel(), hj && hj.low ? ['j', 'fd'] : []);
   if (!lastP) out.push({ t: '🧑‍🏫 Treino pessoal', why: 'Ele descobre o que mais separa as suas cestas dos seus erros e treina só isso.', go: () => progStart(persProg()), w: 3 });
@@ -6207,13 +6210,21 @@ function renderCoHoje() {
       <li>Na tela, confira o círculo no aro e os traços nas linhas e toque em <b>Começar a contar</b>. É a única vez que você mexe no celular.</li>
       <li>Vá para a quadra. <b>A voz diz tudo</b>: onde ficar, quantos arremessos e quando trocar de lugar. Parado no ponto certo, ela diz <b>“pode”</b>; fora, diz <b>“mais para trás”</b>, <b>“mais para a esquerda”</b>…</li>
       <li>Fale de longe: <b>repete</b>, <b>pausa</b>, <b>continua</b>, <b>mais fácil</b>, <b>mais difícil</b>, <b>próximo</b>.</li>
-      <li>No fim, a voz faz o resumo. Os detalhes ficam em <b>Evolução</b> e <b>Raio-X</b>.</li></ol></details>`;
+      <li>No fim, a voz faz o resumo. Os detalhes ficam em <b>Evolução</b> e <b>Raio-X</b>, logo abaixo.</li></ol></details>`;
   $('coGo').onclick = () => { store('arremessos-co-visto', '1'); try { AV.cmd = true; store('arremessos-aovivo', JSON.stringify(AV)); $('avCmd').checked = true; } catch (e) {} CO_VOZ = 1; top.go(); if (PROG) PROG.voz = 1; };
   if ($('coOutro')) $('coOutro').onclick = () => { CO_IDX++; renderCoHoje(); };
   if ($('persN')) $('persN').onchange = e => { store('arremessos-pessoal-n', e.target.value); };
 }
 var CO_VOZ = 0;
-document.body.dataset.cs = 'hoje';
+function renderCoMeu() {
+  const el = $('coMeu'); if (!el) return; const cp = customProg(); if (!cp) { el.innerHTML = '<p class="note">Monte o seu em Treinos → "Montar o meu treino".</p>'; return; }
+  const r = progRecs()[cp.id];
+  el.innerHTML = `<p class="note" style="margin:0">${cp.mode === 'make' ? 'Cerca de 100 arremessos, só avança acertando: 2 m, linha de 4 m em 5 posições, 6 m de frente e pela esquerda, bandejas saindo dos 6 m e 10 lances livres.' : esc(cp.desc)}</p>
+    ${r ? `<p class="note" style="margin:4px 0 0">${esc(recTxt(cp))}</p>` : ''}
+    <button class="main goBig" id="coMeuGo" style="width:100%;min-height:70px;font-size:22px;font-weight:800;border-radius:16px;margin:8px 0 0;background:#2e9e5b;border-color:#2e9e5b">▶ Começar o meu treino</button>`;
+  $('coMeuGo').onclick = () => { try { AV.cmd = true; store('arremessos-aovivo', JSON.stringify(AV)); $('avCmd').checked = true; } catch (e) {} CO_VOZ = 1; progStart(customProg()); };
+}
+document.body.dataset.cs = 'evo';
 for (const b of $('coCs').children) b.onclick = () => { document.body.dataset.cs = b.dataset.sub; window.scrollTo({ top: $('coCs').offsetTop - 60 }); for (const x of $('coCs').children) x.classList.toggle('on', x === b); };
 function renderProgresso() {
   const el = $('pgBox'); if (!el) return; const Sg = pgSuggest(), S30 = pgData(30).filter(x => x.geo);
