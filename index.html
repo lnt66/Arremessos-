@@ -1391,7 +1391,7 @@ $('luz').value = store('arremessos-luz') || 'auto'; $('luz').onchange = e => sto
 const FNORM = 0.4552; // distância focal ÷ largura da imagem, medida no seu vídeo de referência (aro de 0,45 m a 7 m)
 let camAutoD = null;
 try { // versão do app: aparece embaixo do título; quando você volta ao app e há versão nova publicada, ele recarrega sozinho (se não estiver analisando nem ao vivo)
-const APPV = '2026-12-08.9';
+const APPV = '2026-12-08.10';
 setTimeout(() => { const el = document.getElementById('appV'); if (el) el.textContent = 'Versão ' + APPV; }, 0);
 async function appUpd() { try { if (!/github\.io$/.test(location.hostname) || document.hidden) return; if (typeof running !== 'undefined' && running) return; if (typeof live !== 'undefined' && live) return; if (typeof PRE !== 'undefined' && PRE) return; if (typeof markMode !== 'undefined' && markMode) return; if (typeof fast !== 'undefined' && fast) return;
   const t = await (await fetch(location.pathname, { cache: 'no-store' })).text(), m = t.match(/const APPV = '([^']+)'/); if (m && m[1] !== APPV) location.reload(); } catch (e) {} }
@@ -4681,7 +4681,10 @@ async function liveStart() {
       if (liveSaid.some(t => Math.abs(t - sh.t) < 1)) continue;
       if (!gateOpen()) { const ix = A.shots.indexOf(sh); if (ix >= 0) A.remove(ix); continue; } // sem aro e linhas confirmados, não conta
       liveSaid.push(sh.t); flash(sh.made); if ($('bip').checked) beep(sh.made);
-      if (PROG) { try { setFeet(); applyGeo(); classifyAll(); } catch (e) {} const shP = A.shots.find(x => x.t === sh.t) || sh; if (LP.on && PROG.p && PROG.p.st[PROG.i] && (PROG.p.coach || (AV.esqModo === 'vivo' && PROG.p.st[PROG.i].iv))) lpQueue(shP, () => progShot(shP)); else { if (LP.on) { if (AV.esqModo === 'vivo') lpQueue(shP); else lpKeep(shP); } progShot(shP); } continue; }
+      if (PROG) { try { lfApply(); setFeet(); applyGeo(); classifyAll(); } catch (e) {} const shP = A.shots.find(x => x.t === sh.t) || sh;
+        const goP = () => { if (LP.on && PROG.p && PROG.p.st[PROG.i] && (PROG.p.coach || (AV.esqModo === 'vivo' && PROG.p.st[PROG.i].iv))) lpQueue(shP, () => progShot(shP)); else { if (LP.on) { if (AV.esqModo === 'vivo') lpQueue(shP); else lpKeep(shP); } progShot(shP); } };
+        if (LF.P && !shP.manual && !LF.res.some(r => Math.abs(r.t - shP.t) < 0.3)) { (LF.tried = LF.tried || []).push(shP.t); lfFeet(shP).then(ok => { if (ok) { try { lfApply(); applyGeo(); } catch (e) {} } goP(); }, goP); } else goP(); // pés pelo esqueleto ANTES de conferir o lugar
+        continue; }
       const c = S.filter(x => x.made && x.t <= sh.t).length, a = S.filter(x => x.t <= sh.t).length;
       const needBody = AV.say.mov || AV.say.mao || AV.say.salto || AV.say.solt || AV.say.msalto || AV.say.msolt || AV.say.dica;
       const lpNow = LP.on && AV.esqModo === 'vivo'; if (LP.on && !lpNow) lpKeep(sh); // guarda as fotos; o esqueleto roda depois do treino
@@ -5728,7 +5731,7 @@ async function clipExport(L) { // monta um vídeo com os melhores lances e salva
 }
 window.__iv = { run: () => ivClipsRun() };
 let PROG = null;
-const pgSay = (t, now) => { if ($('pgVoice').checked) say(t, now); };
+const pgSay = (t, now) => { if ($('pgVoice').checked || (PROG && PROG.p && (PROG.p.pers || PROG.p.coach))) say(t, now); }; // no treinador a voz é obrigatória: treinando, não dá para ler a tela
 const stName = st => (st.sd == null ? '' : SIDE_UI[st.sd] + ', ') + (st.d ? DIST[st.d][2] : 'qualquer lugar');
 function customProg() { try { const c = JSON.parse(store('arremessos-prog-meu') || 'null'); if (c && c.st && c.st.length) return { id: 'meu', name: 'Meu treino', desc: c.st.map(x => `${x.n} ${stName(x)}`).join(' · '), mode: 'count', st: c.st }; } catch (e) {} return null; }
 function allProgs() { const c = customProg(); return c ? PROGS.concat([c]) : PROGS; }
@@ -5770,7 +5773,8 @@ function progBegin() { // chamado quando o aro está pronto
   if (PROG.p.fin) pgSay(`${HG().intro} ${st.cue}`, true); else if (PROG.p.game) pgSay(`Jogo do ${PN}. Faça ${PROG.p.goal} pontos. Cesta vale 2, de 6 metros vale 3. Primeira jogada: ${st.gname}.`, true); else pgSay(PROG.p.mode === 'time' ? `${PROG.p.name}. Valendo! Você tem ${PROG.p.sec} segundos.` : `${PROG.p.name}. ${st.d === 'b' ? '' : 'Primeira posição: ' + stName(st) + '. '}${st.cue ? st.cue + ' ' : ''}${PROG.p.mode === 'make' ? 'Acerte para avançar.' : st.n + ' arremessos.'}`, true);
   progHud();
 }
-function progWhere(sh) { const g = sh.geo; if (!g) return null; const c = toCourt(g); return { side: sideIdx(c), d: g.dist }; }
+function progWhere(sh) { const g = sh.geo; if (!g) return null; const c = toCourt(g); return { side: sideIdx(c), d: g.dist, a: Math.atan2(c.x, Math.max(0.05, c.y)) * 180 / Math.PI }; }
+const sideNear = (w, sd) => sd == null || w.side === sd || (w.a != null && (sd === 0 ? w.a < -SIDE_DEG + 12 : sd === 2 ? w.a > SIDE_DEG - 12 : Math.abs(w.a) <= SIDE_DEG + 12)); // folga de 12° na divisa entre os lados
 // ================= TREINADOR DE TÉCNICA: a voz ensina, você faz, o esqueleto confere e corrige =================
 const _cmv = x => x.mv || { fl: [], ty: null }, _cty = (x, ...T) => T.includes(_cmv(x).ty), _cfl = (x, f) => (_cmv(x).fl || []).includes(f);
 const COACH = [
@@ -6497,8 +6501,8 @@ function progShot(sh) {
   const P = PROG, st = P.p.st[P.i], R = P.res[P.i], w = progWhere(sh);
   if (st && st.d === 'll') { sh.mv = Object.assign({ fl: [] }, sh.mv || {}); if (!sh.mv.fl.includes('llp')) sh.mv.fl = sh.mv.fl.concat('llp'); } // arremesso do treino de lances livres
   let ok = true;
-  if ($('pgPos').checked && w && P.p.mode !== 'time') { const LN = { p: 2, m: 4, l: 6 }[st.d], dOk = st.dm != null ? Math.abs(w.d - st.dm) <= 0.8 : !st.d || (st.d === 'll' ? isFT(sh) : (w.d >= DIST[st.d][0] - 0.4 && w.d <= DIST[st.d][1] + 0.4) || (LN != null && Math.abs(w.d - LN) <= 0.9)) /* pés na linha pintada sempre contam, com folga para o erro de achar o pé */, sOk = st.sd == null || w.side === st.sd; ok = dOk && sOk; }
-  if (!ok) { R.out++; P.out++; pgSay(`Fora do lugar: você estava ${w.side != null ? SIDE_AT[w.side] : ''}, a ${w.d.toFixed(1).replace('.', ',')} metros.${st.sd != null && w.side !== st.sd ? ' Vá ' + SIDE_TO[st.sd] + '.' : ''}${st.dm != null ? ` O ponto é a ${st.dm.toFixed(1).replace('.', ',')} metros${st.sd != null ? ' ' + SIDE_AT[st.sd] : ''}.` : ''}${st.d && (w.d < DIST[st.d][0] || w.d > DIST[st.d][1]) ? (w.d < DIST[st.d][0] ? ' Mais longe da cesta.' : ' Mais perto da cesta.') : ''}`, false); progHud(); return; }
+  if ($('pgPos').checked && w && P.p.mode !== 'time') { const LN = { p: 2, m: 4, l: 6 }[st.d], dOk = st.dm != null ? Math.abs(w.d - st.dm) <= 0.8 : !st.d || (st.d === 'll' ? isFT(sh) : (w.d >= DIST[st.d][0] - 0.4 && w.d <= DIST[st.d][1] + 0.4) || (LN != null && Math.abs(w.d - LN) <= 0.9)) /* pés na linha pintada sempre contam, com folga para o erro de achar o pé */, sOk = sideNear(w, st.sd); ok = dOk && sOk; }
+  if (!ok) { R.out++; P.out++; pgSay(`Esse não contou. Vi você a ${w.d.toFixed(1).replace('.', ',')} metros${w.side != null ? ', ' + SIDE_AT[w.side] : ''}. Vá para ${st.dm != null ? st.dm.toFixed(1).replace('.', ',') + ' metros' : st.d === 'll' ? 'a marca do lance livre' : st.d ? 'a linha ' + DIST[st.d][2].replace(/^a /, 'de ') : 'o ponto'}${st.sd != null ? ', ' + SIDE_AT[st.sd] : ''}.`, false); progHud(); return; }
   if (P.p.pers) { persShot(sh); return; }
   if (P.p.coach) { coachShot(sh); return; }
   if (st.need && $('pgPos').checked && sh.mv && (sh.mv.fl || []).some(f => f === 'pull' || f === 'sem') && !sh.mv.fl.includes(st.need)) { R.out++; P.out++; pgSay(st.need === 'pull' ? 'Não contou: faltou o drible antes.' : 'Não contou: este é sem drible.', false); progHud(); return; }
