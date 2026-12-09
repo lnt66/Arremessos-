@@ -1391,7 +1391,7 @@ $('luz').value = store('arremessos-luz') || 'auto'; $('luz').onchange = e => sto
 const FNORM = 0.4552; // distância focal ÷ largura da imagem, medida no seu vídeo de referência (aro de 0,45 m a 7 m)
 let camAutoD = null;
 try { // versão do app: aparece embaixo do título; quando você volta ao app e há versão nova publicada, ele recarrega sozinho (se não estiver analisando nem ao vivo)
-const APPV = '2026-12-08.6';
+const APPV = '2026-12-08.7';
 setTimeout(() => { const el = document.getElementById('appV'); if (el) el.textContent = 'Versão ' + APPV; }, 0);
 async function appUpd() { try { if (!/github\.io$/.test(location.hostname) || document.hidden) return; if (typeof running !== 'undefined' && running) return; if (typeof live !== 'undefined' && live) return; if (typeof PRE !== 'undefined' && PRE) return; if (typeof markMode !== 'undefined' && markMode) return; if (typeof fast !== 'undefined' && fast) return;
   const t = await (await fetch(location.pathname, { cache: 'no-store' })).text(), m = t.match(/const APPV = '([^']+)'/); if (m && m[1] !== APPV) location.reload(); } catch (e) {} }
@@ -4103,6 +4103,33 @@ function lpGrab() {
   if (NIGHT.g > 1.05) nightAdd(g, c, c.width, c.height); // à noite, clareia o recorte também
   LP.buf.push({ t: now, crop, c }); const keepS = AV.esqModo === 'vivo' || (PROG && PROG.p && PROG.p.coach) ? 4.5 : 3.4; while (LP.buf.length && LP.buf[0].t < now - keepS) LP.buf.shift();
 }
+// ---------- pés ao vivo: fotinhas leves do seu corpo a cada 0,12 s; em cada arremesso o esqueleto olha só 3–5 fotos antes da soltura e acha calcanhar e ponta do pé ----------
+const LF = { buf: [], i: 0, P: null, res: [] };
+function lfGrab() {
+  if (!live || mk || !running || !vid.videoWidth) return; const now = (performance.now() - startT) / 1000;
+  const box = A.plBox(now - 0.3, now + 0.01); if (!box) return;
+  const bw = box[2] - box[0], bh = box[3] - box[1], cxm = (box[0] + box[2]) / 2, cym = (box[1] + box[3]) / 2, hh = Math.max(bh * 1.4, bw * 1.2, 50), ww = Math.max(bw * 1.6, hh * 0.75), ph = proc.height || 270;
+  const crop = [Math.max(0, cxm - ww / 2), Math.max(0, cym - hh / 2), 0, 0]; crop[2] = Math.min(480 - crop[0], ww); crop[3] = Math.min(ph - crop[1], hh);
+  const k = vid.videoWidth / 480, sc = Math.min(1, 288 / Math.max(crop[2] * k, crop[3] * k));
+  const j = LF.i++ % 40; let e = LF.buf[j]; if (!e) e = LF.buf[j] = { c: document.createElement('canvas') };
+  e.c.width = Math.max(16, Math.round(crop[2] * k * sc)); e.c.height = Math.max(16, Math.round(crop[3] * k * sc));
+  const g = e.c.getContext('2d'); g.drawImage(vid, crop[0] * k, crop[1] * k, crop[2] * k, crop[3] * k, 0, 0, e.c.width, e.c.height);
+  if (NIGHT.g > 1.05) nightAdd(g, e.c, e.c.width, e.c.height); e.t = now; e.crop = crop;
+}
+async function lfFeet(sh) {
+  const P = LF.P; if (!P) return false; const Fr = LF.buf.filter(f => f && f.t >= sh.t - 0.7 && f.t <= sh.t - 0.1).sort((a, b) => a.t - b.t); if (!Fr.length) return false;
+  const pts = [];
+  for (const f of Fr) { try { poseTs += 40; const r = P.detectForVideo(f.c, poseTs), lm = r && r.landmarks && r.landmarks[0]; if (!lm) continue;
+      const ok = i => lm[i] && (lm[i].visibility == null || lm[i].visibility > 0.3), ids = [29, 30, 31, 32].filter(ok); if (ids.length < 2 || !ok(0)) continue;
+      const X = ids.reduce((t, i) => t + lm[i].x, 0) / ids.length, Y = Math.max(...ids.map(i => lm[i].y)), hpx = (Y - lm[0].y) * f.crop[3]; if (hpx < 25) continue; // corpo inteiro e em pé
+      pts.push([f.crop[0] + X * f.crop[2], f.crop[1] + Y * f.crop[3], f.t]); } catch (e) {} }
+  if (!pts.length) return false; const ph = proc.height || 270, mdn = a => a.slice().sort((x, y) => x - y)[a.length >> 1];
+  const lowY = Math.max(...pts.map(p => p[1])), G = pts.filter(p => p[1] >= lowY - 4); // quadros com o pé no chão (antes do salto)
+  const f = [mdn(G.map(p => p[0])) / 480, mdn(G.map(p => p[1])) / ph];
+  const box = A.plBox(sh.t - 0.7, sh.t - 0.1); if (box && Math.abs(f[1] * ph - box[3]) > (box[3] - box[1]) * 0.45) return false; // longe demais do seu corpo: não confia
+  LF.res = LF.res.filter(r => Math.abs(r.t - sh.t) > 0.3); LF.res.push({ t: sh.t, f }); if (LF.res.length > 400) LF.res.shift(); return true;
+}
+function lfApply() { if (!LF.res.length) return; for (const s of A.shots) { if (s.manual) continue; const r = LF.res.find(q => Math.abs(q.t - s.t) < 0.3); if (r) { s.foot = r.f; s.footP = 1; } } } // pé do esqueleto vale mais que a caixa do corpo
 async function lpShot(sh) { // roda o esqueleto nos recortes do arremesso
   if (!LP.on) return false; const P = await loadPose().catch(() => null); if (!P) { LP.fail++; return false; }
   const Fr = LP.buf.filter(f => f.t >= sh.t - 1.8 && f.t <= sh.t + 0.9); if (Fr.length < 8) return false;
@@ -4603,6 +4630,7 @@ async function liveStart() {
   await vid.play().catch(() => {}); recParts = []; recBar(); recStart(stream);
   try { wakeL = await navigator.wakeLock.request('screen'); } catch (e) { wakeL = null; }
   LP.buf = []; LP.saved = []; LP.q = []; LP.busy = false; LP.ok = 0; LP.fail = 0; LP.on = !!(PROG && PROG.p && (PROG.p.coach || PROG.p.pers)); // ao vivo livre: só aro, linhas, lugar e cesta (o esqueleto pesava no celular e a bola perdia quadros); esqueleto só nos treinos do treinador if (LP.on) loadPose().catch(() => {}); const lpT = setInterval(() => { if (!live) { clearInterval(lpT); setTimeout(() => { LP.buf = []; }, 1500); return; } try { lpGrab(); } catch (e) {} }, AV.esqModo === 'vivo' ? 83 : 40); // depois do treino: 25 fotos por segundo de você (salto e soltura mais exatos)
+  LF.buf = []; LF.i = 0; LF.res = []; LF.busy = 0; LF.tried = []; loadPose().then(P => { LF.P = P; }).catch(() => {}); const lfT = setInterval(() => { if (!live) { clearInterval(lfT); setTimeout(() => { LF.buf = []; }, 1500); return; } try { lfGrab(); } catch (e) {} }, 120);
   SNAP.buf = []; SNAP.touchAt = 0; const snapT = setInterval(() => { if (!live) return clearInterval(snapT); try { snapGrab(); } catch (e) {} }, 400);
   window.__calDone = 0; vcStart(); GATE = { aro: false, lin: false, ask: false, bad: 0 }; try { gateHide(); } catch (e) {} talkMem = { recD: null, recS: null, lastInc: 0, lastDica: 0 }; NIGHT.g = 1; const nightT = setInterval(() => { if (!live) { clearInterval(nightT); vid.style.filter = ''; return; } try { nightTick(); vid.style.filter = nightFilter() === 'none' ? '' : nightFilter(); } catch (e) {} }, 2000); setTimeout(camLight, 3500);
   window.__ancOk = 0; A.setProfile(liveProfile()); prep(); cur.src = 'Ao vivo'; liveSaid = []; liveEnding = false; calStart(); vid.playbackRate = 1;
@@ -4630,7 +4658,8 @@ async function liveStart() {
     if (lightSamples.length < 6 && proc.width) { lightSamples.push(pctx.getImageData(0, 0, proc.width, proc.height).data.slice()); if (lightSamples.length === 6) { const nt = setLight(lightSamples); A.setThr(nt ? 55 * Math.pow(GAINV, 0.25) : 55); if (nt) msg('Modo noturno ligado.'); } }
     const now = (performance.now() - startT) / 1000;
     A.finalize(); if (VC.del.length) for (let i = A.shots.length - 1; i >= 0; i--) if (VC.del.some(t => Math.abs(t - A.shots[i].t) < 0.6)) A.remove(i); try { classifyAll(); } catch (e) {}
-    try { setFeet(); applyGeo(); } catch (e) {} // distância pelos pés e pelas marcas do chão já no ao vivo
+    try { lfApply(); setFeet(); applyGeo(); } catch (e) {} // distância pelos pés e pelas marcas do chão já no ao vivo
+    if (LF.P && !LF.busy) { const nx = A.shots.find(x => !x.manual && now - x.t > 0.2 && !LF.res.some(r => Math.abs(r.t - x.t) < 0.3) && !(LF.tried || []).some(t => Math.abs(t - x.t) < 0.3)); if (nx) { LF.busy = 1; (LF.tried = LF.tried || []).push(nx.t); lfFeet(nx).then(ok => { LF.busy = 0; if (ok) { try { lfApply(); applyGeo(); render(); } catch (e) {} } }, () => { LF.busy = 0; }); } } // um arremesso por vez, logo que ele aparece
     const S = A.shots;
     for (const sh of S.slice()) {
       if (sh.manual) continue;
@@ -4656,7 +4685,7 @@ function liveStop() {
   const wasProg = PROG; if (PROG && !PROG.done) progEnd(true); PROG = null; $('hudPg').hidden = true;
   if (!live) return; setTimeout(() => autoBackup(), 6000);
   running = false; const end = (performance.now() - startT) / 1000;
-  A.flush(end); A.finalize(); camMeasure(); setFeet(); setArcs(); applyGeo();
+  A.flush(end); A.finalize(); camMeasure(); lfApply(); setFeet(); setArcs(); applyGeo();
   if (GOAL && liveEnding) while (A.shots.length > GOAL) A.remove(A.shots.length - 1);
   cur.dur = cur.t0 ? (Date.now() - cur.t0) / 1000 : 0;
   const recP = recStop(); recP.then(() => { recBar(); if (recParts.length) msg('Treino gravado. <button id="rsRec" class="primary" style="min-height:44px;margin-top:6px">💾 Salvar o vídeo na galeria</button> <button id="rsRev" style="min-height:44px;margin-top:6px">🔎 Revisão rápida</button>', true); });
