@@ -127,6 +127,11 @@ tr.cur td{background:#2b2012}
 .tabs{position:sticky;top:0;z-index:20;display:flex;gap:4px;overflow-x:auto;background:var(--bg);padding:6px 0 8px;margin:0 0 10px;scrollbar-width:none}.tabs::-webkit-scrollbar{display:none}
 .tabs button{flex:0 0 auto;min-height:44px;padding:0 6px;font:700 13.5px Barlow,sans-serif;border-radius:22px;white-space:nowrap}.tabs button.on{background:var(--ball);border-color:var(--ball);color:#1a0c03}
 [data-tab]{display:none}body[data-t="progresso"] [data-tab~="progresso"],body[data-t="treino"] [data-tab~="treino"],body[data-t="stats"] [data-tab~="stats"],body[data-t="hist"] [data-tab~="hist"],body[data-t="quadra"] [data-tab~="quadra"],body[data-t="ajustes"] [data-tab~="ajustes"],body[data-t="comp"] [data-tab~="comp"],body[data-t="trein"] [data-tab~="trein"],body[data-t="coach"] [data-tab~="coach"],body[data-t="lesoes"] [data-tab~="lesoes"],body[data-t="tec"] [data-tab~="tec"],body[data-t="conq"] [data-tab~="conq"],body[data-t="perfil"] [data-tab~="perfil"],body[data-t="iverson"] [data-tab~="iverson"],body[data-t="jordan"] [data-tab~="jordan"],body[data-t="cassell"] [data-tab~="cassell"],body[data-t="livingston"] [data-tab~="livingston"],body[data-t="aovivo"] [data-tab~="aovivo"]{display:block}
+body[data-t="coach"][data-cs="hoje"] [data-cs]:not([data-cs~="hoje"]),body[data-t="coach"][data-cs="evo"] [data-cs]:not([data-cs~="evo"]),body[data-t="coach"][data-cs="rx"] [data-cs]:not([data-cs~="rx"]),body[data-t="coach"][data-cs="aulas"] [data-cs]:not([data-cs~="aulas"]){display:none!important}
+body[data-t="coach"] .coCs{display:flex!important;margin:2px 0 10px;gap:6px}.coCs button{flex:1;min-height:46px;font-size:15px}
+#coHoje .goBig{width:100%;min-height:84px;font-size:26px;font-weight:800;border-radius:16px;margin:8px 0 6px}
+#coHoje .hojeT{font-size:22px;font-weight:800;margin:0 0 4px;line-height:1.2}
+#coHoje ol{margin:6px 0 0;padding-left:20px;line-height:1.5}
 .side{display:grid;gap:16px;align-content:start}body:not([data-t="treino"]) .grid{grid-template-columns:minmax(0,1fr)}
 .big.live{flex:1 1 100%;justify-content:center;min-height:52px;font-size:18px;color:#ff6b6b;border-color:#ff6b6b}.big.live.on{background:#ff4d4d;color:#fff;border-color:#ff4d4d}
 #calC{width:100%;height:auto;border-radius:10px;border:1px solid var(--line);touch-action:manipulation;background:#000}.calstep{font:700 16px/1.35 Barlow,sans-serif;color:var(--cyan);margin:8px 0}
@@ -460,24 +465,29 @@ tr.cur td{background:#2b2012}
         <h2 id="ivTitle">Allen Iverson · The Answer</h2>
         <div id="ivBox"></div>
       </div>
-      <div class="card" data-tab="coach">
+      <div class="card" data-tab="coach" id="coHojeC">
+        <h2>🏀 Treino de hoje</h2>
+        <div id="coHoje"></div>
+      </div>
+      <div class="chips coCs" data-tab="coach" id="coCs"><button data-sub="hoje" class="on">Hoje</button><button data-sub="evo">Evolução</button><button data-sub="rx">Raio-X</button><button data-sub="aulas">Aulas</button></div>
+      <div class="card" data-tab="coach" data-cs="evo">
         <h2>📈 Progresso</h2>
         <div id="pgBox"></div>
       </div>
-      <div class="card" data-tab="coach">
+      <div class="card" data-tab="coach" data-cs="evo">
         <h2>🗓 Relatório da semana</h2>
         <div id="wkBox"></div>
       </div>
-      <div class="card" data-tab="coach">
+      <div class="card" data-tab="coach" data-cs="hoje">
         <h2>🧑‍🏫 Meu treinador</h2>
         <div id="persBox"></div>
       </div>
-      <div class="card" data-tab="coach">
+      <div class="card" data-tab="coach" data-cs="rx">
         <h2>🔬 Raio-X do arremesso</h2>
         <div id="rxBox"></div>
       </div>
-      <div class="card" data-tab="coach">
-        <h2>🎙 Treinador</h2>
+      <div class="card" data-tab="coach" data-cs="aulas">
+        <h2>🎙 Aulas de movimentos</h2>
         <div class="chips" id="coSub" style="flex-wrap:wrap"><button data-s="hoje">Hoje</button><button data-s="arr">Arremessos</button><button data-s="bola">Bola e pés</button><button data-s="fis">Físico</button><button data-s="evo">Progresso</button><button data-s="pgm">Programas</button></div>
         <div id="coBox" style="margin-top:8px"></div>
         <p class="note">Sem gravação: o treinador não salva vídeo. A câmera lenta do fim da aula fica só na memória e some ao fechar.</p>
@@ -528,14 +538,14 @@ tr.cur td{background:#2b2012}
         <p class="note" style="margin-top:0">Marque o que está sentindo e o app monta o melhor treino para hoje: o que evitar, quantos arremessos e um treino ao vivo já pronto. O registro e as estatísticas de lesões continuam nas abas Treino, Histórico e Estatísticas.</p>
         <div id="hjBox"></div>
       </div>
-      <div class="card" data-tab="coach">
+      <div class="card" data-tab="coach" data-cs="aulas">
         <h2>📊 Mapa das aulas</h2>
         <p class="note" style="margin-top:0">Só os arremessos das aulas do treinador, separado do mapa geral.</p>
         <div class="chips" id="coMapV"><button data-v="pts">● Pontos</button><button data-v="calor">🔥 Calor</button><button data-v="acerto">🎯 Acerto por zona</button></div>
         <div class="fig"><svg id="coCourt" viewBox="0 0 100 92" aria-label="Mapa das aulas do treinador"></svg></div>
         <div id="coLines"></div>
       </div>
-      <div class="card" data-tab="coach stats">
+      <div class="card" data-tab="coach stats" data-cs="aulas">
         <h2>🎙 Aulas do treinador</h2>
         <label class="row"><input type="checkbox" id="coInc"> Somar as aulas do treinador nas estatísticas gerais</label>
         <div id="coStats"></div>
@@ -1391,7 +1401,7 @@ $('luz').value = store('arremessos-luz') || 'auto'; $('luz').onchange = e => sto
 const FNORM = 0.4552; // distância focal ÷ largura da imagem, medida no seu vídeo de referência (aro de 0,45 m a 7 m)
 let camAutoD = null;
 try { // versão do app: aparece embaixo do título; quando você volta ao app e há versão nova publicada, ele recarrega sozinho (se não estiver analisando nem ao vivo)
-const APPV = '2026-12-08.10';
+const APPV = '2026-12-08.11';
 setTimeout(() => { const el = document.getElementById('appV'); if (el) el.textContent = 'Versão ' + APPV; }, 0);
 async function appUpd() { try { if (!/github\.io$/.test(location.hostname) || document.hidden) return; if (typeof running !== 'undefined' && running) return; if (typeof live !== 'undefined' && live) return; if (typeof PRE !== 'undefined' && PRE) return; if (typeof markMode !== 'undefined' && markMode) return; if (typeof fast !== 'undefined' && fast) return;
   const t = await (await fetch(location.pathname, { cache: 'no-store' })).text(), m = t.match(/const APPV = '([^']+)'/); if (m && m[1] !== APPV) location.reload(); } catch (e) {} }
@@ -2289,7 +2299,7 @@ function renderHistNow() {
   $('sessList').innerHTML = HL.length ? HL.map(h => { const p = pc(h.c, h.a), id = esc(h.id), open = openDet === h.id;
     return `<div class="sess"><div class="d">${h.coach ? '🎙 ' : ''}${esc(fmtD(h.date))}${h.coach ? ' · aula do treinador' + (coachInc() ? '' : ' (fora das estatísticas)') : ''}${cur && (h.ids || [h.id]).includes(cur.id) ? ' · atual' : ''}<small>${esc(h.src || '')} · ${+h.c || 0} de ${+h.a || 0}${h.fix ? ' · ' + (+h.fix) + ' corrigido' + (h.fix > 1 ? 's' : '') : ''}${(() => { const LL = lsLoadAll().filter(x => x.d === ymd(h.date)); return LL.length ? ' · <b style="color:#ff8a98">🩹 ' + LL.map(x => esc(lsNome(x)) + ' ' + x.i + '/10').join(', ') + '</b>' : ''; })()}${h.part && h.vt ? ' · <b style="color:#ffc531">parou em ' + fmtT(h.vt) + ' (mande o vídeo de novo para continuar)</b>' : ''}</small></div><div class="p">${p}</div><button data-o="${id}">${open ? 'Fechar' : 'Detalhes'}</button><button data-ls="${ymd(h.date)}">🩹 Lesão</button><button data-v="${id}">Mapa</button><button data-x="${id}">${delArm === h.id ? 'Confirmar apagar' : h.vids > 1 ? 'Apagar os ' + h.vids + ' vídeos' : 'Apagar treino'}</button>${open ? `<label class="row" style="flex:1 1 100%">Dia do treino <input type="date" data-dt="${esc(h.id)}" value="${ymd(h.date)}" style="font:16px Barlow,sans-serif;background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:8px;min-height:40px;padding:0 8px"></label>` : ''}${open && h.vids > 1 ? `<div class="vids" style="flex:1 1 100%"><h3 style="margin:8px 0 4px">Vídeos deste treino</h3>${h.ids.map(k => { const v = hist.find(x => x.id === k); if (!v) return ''; return `<div class="lr lr2"><span>${esc(new Date(v.date).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }))} · ${esc(v.src || 'vídeo')} · ${+v.c || 0} de ${+v.a || 0} <input type="date" data-dt="${esc(k)}" value="${ymd(v.date)}" title="mudar o dia só deste vídeo" style="font:14px Barlow,sans-serif;background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:8px;min-height:34px;padding:0 6px"></span><button data-x="${esc(k)}" class="danger" style="min-height:36px">${delArm === k ? 'Confirmar apagar' : 'Apagar este vídeo'}</button></div>`; }).join('')}</div>` : ''}${open ? sessDetail(h) : ''}</div>`; }).join('')
     : '<p class="note">Nenhum treino ' + (per ? 'neste período.' : 'salvo ainda.') + '</p>';
-  T0('stats', renderCoachStats); T0('coach', renderCoach); T0('coach', renderCoachStats); T0('coach', renderCoachMap); T0('coach', renderPers); T0('coach', renderProgresso); T0('coach', renderWeek); T0('coach', renderRaioX);
+  T0('stats', renderCoachStats); T0('coach', renderCoach); T0('coach', renderCoachStats); T0('coach', renderCoachMap); T0('coach', renderPers); T0('coach', renderProgresso); T0('coach', renderCoHoje); T0('coach', renderWeek); T0('coach', renderRaioX);
   const T = (t, f) => { if (tab === t) try { f(); } catch (e) { console.error(e); } }; T('iverson', () => { usePly('iv'); renderIverson(); }); T('jordan', () => { usePly('mj'); renderIverson(); }); T('cassell', () => { usePly('sc'); renderIverson(); }); T('livingston', () => { usePly('sl'); renderIverson(); });
   T('stats', () => renderEvo(H)); T('stats', renderFT); T('stats', renderLsStats); T('lesoes', renderHoje); T('stats', () => renderRecs(histDays(histS()))); T('stats', renderMvStats); T('tec', renderMvStats); T('stats', renderSeason); T('stats', renderGoals); T('comp', renderNBA); bkCheck(); T('tec', renderTec); try { if (document.body.dataset.t === 'conq') renderConq(); if (document.body.dataset.t === 'perfil') renderPerfil(); } catch (e) { console.error(e); }
   T('quadra', renderLearn);
@@ -4397,6 +4407,7 @@ function gateAsk(why) {
   $('gAuto').onclick = e => { stop(e); $('gAuto').textContent = '🪄 Procurando…'; try { ancCheck(''); } catch (x) {} liveMarks(250, true).catch(() => {}).then(() => { if (live && !mk) gateAsk(A.hoop ? 'Confira o desenho e toque em "Começar a contar".' : 'Não achei o aro: marque à mão.'); }); };
   $('gOk').onclick = e => { stop(e); if (!pronto) return; GATE.aro = GATE.lin = true; GATE.bad = 0; gateHide(); gateGo(); };
   $('hudL').innerHTML = '<span style="color:#ffd23f">⏸ Contagem pausada: prepare o aro e as linhas</span>';
+  if (PROG && (PROG.voz || (PROG.p && (PROG.p.pers || PROG.p.coach))) && !PROG.gateSaid) { PROG.gateSaid = 1; say(pronto ? 'Confira o círculo no aro e os traços nas linhas. Se estiver certo, toque em Começar a contar e vá para a quadra.' : 'Primeiro marque o aro e as linhas na tela. Depois toque em Começar a contar e vá para a quadra.', true); }
 }
 function gateGo() { // tudo certo: a contagem começa (ou volta) daqui
   try { const now = (performance.now() - startT) / 1000; for (let i = A.shots.length - 1; i >= 0; i--) if (!liveSaid.some(t => Math.abs(t - A.shots[i].t) < 1) && !A.shots[i].manual && A.shots[i].t < now) A.remove(i); } catch (e) {}
@@ -5731,7 +5742,7 @@ async function clipExport(L) { // monta um vídeo com os melhores lances e salva
 }
 window.__iv = { run: () => ivClipsRun() };
 let PROG = null;
-const pgSay = (t, now) => { if ($('pgVoice').checked || (PROG && PROG.p && (PROG.p.pers || PROG.p.coach))) say(t, now); }; // no treinador a voz é obrigatória: treinando, não dá para ler a tela
+const pgSay = (t, now) => { if ($('pgVoice').checked || (PROG && (PROG.voz || (PROG.p && (PROG.p.pers || PROG.p.coach))))) say(t, now); }; // no treinador a voz é obrigatória: treinando, não dá para ler a tela
 const stName = st => (st.sd == null ? '' : SIDE_UI[st.sd] + ', ') + (st.d ? DIST[st.d][2] : 'qualquer lugar');
 function customProg() { try { const c = JSON.parse(store('arremessos-prog-meu') || 'null'); if (c && c.st && c.st.length) return { id: 'meu', name: 'Meu treino', desc: c.st.map(x => `${x.n} ${stName(x)}`).join(' · '), mode: 'count', st: c.st }; } catch (e) {} return null; }
 function allProgs() { const c = customProg(); return c ? PROGS.concat([c]) : PROGS; }
@@ -5755,7 +5766,7 @@ $('pgSaveC').onclick = () => { if (!BUILD.length) return; store('arremessos-prog
 // rodando
 function progStart(p) {
   if (!p) return;
-  PROG = { p, i: 0, a: 0, c: 0, out: 0, res: p.st.map(() => ({ a: 0, c: 0, out: 0 })), started: false, t0: 0, done: false };
+  PROG = { p, i: 0, a: 0, c: 0, out: 0, res: p.st.map(() => ({ a: 0, c: 0, out: 0 })), started: false, t0: 0, done: false, voz: CO_VOZ ? 1 : 0 }; CO_VOZ = 0;
   document.body.dataset.t = 'treino'; for (const x of $('tabs').children) x.classList.toggle('on', x.dataset.t === 'treino');
   liveStart();
 }
@@ -6156,6 +6167,26 @@ function pgSuggest() {
   if (hj) out.forEach(x => { x.why += ' (Hoje com dor: vá mais leve.)'; });
   return out.sort((a, b) => b.w - a.w);
 }
+let CO_IDX = 0;
+function renderCoHoje() {
+  const el = $('coHoje'); if (!el) return; let Sg = []; try { Sg = pgSuggest(); } catch (e) {} if (!Sg.length) Sg = [{ t: '🧑‍🏫 Treino pessoal', why: 'O treinador escolhe o foco e conduz tudo pela voz.', go: () => progStart(persProg()) }];
+  const k = CO_IDX % Sg.length, top = Sg[k], hj = persHoje();
+  el.innerHTML = `<p class="hojeT">${esc(top.t)}</p><p class="note" style="margin:0">${esc(top.why)}</p>
+    ${hj ? '<p class="note" style="color:#ffd23f;margin:4px 0 0">Você marcou dor hoje: o treino vai mais leve.</p>' : ''}
+    <button class="main goBig" id="coGo">▶ Começar</button>
+    ${Sg.length > 1 ? `<div class="btns" style="margin-top:0"><button id="coOutro">↻ Outra sugestão (${k + 1} de ${Sg.length})</button></div>` : ''}
+    <details ${store('arremessos-co-visto') ? '' : 'open'}><summary><b>Como funciona, sem olhar a tela</b></summary><ol>
+      <li>Celular no tripé, no lugar de sempre. Toque em <b>Começar</b>.</li>
+      <li>Na tela, confira o círculo no aro e os traços nas linhas e toque em <b>Começar a contar</b>. É a única vez que você mexe no celular.</li>
+      <li>Vá para a quadra. <b>A voz diz tudo</b>: onde ficar, quantos arremessos, quando trocar de lugar e se um arremesso não contou.</li>
+      <li>Fale de longe: <b>repete</b>, <b>pausa</b>, <b>continua</b>, <b>mais fácil</b>, <b>mais difícil</b>, <b>próximo</b>.</li>
+      <li>No fim, a voz faz o resumo. Os detalhes ficam em <b>Evolução</b> e <b>Raio-X</b>.</li></ol></details>`;
+  $('coGo').onclick = () => { store('arremessos-co-visto', '1'); try { AV.cmd = true; store('arremessos-aovivo', JSON.stringify(AV)); $('avCmd').checked = true; } catch (e) {} CO_VOZ = 1; top.go(); if (PROG) PROG.voz = 1; };
+  if ($('coOutro')) $('coOutro').onclick = () => { CO_IDX++; renderCoHoje(); };
+}
+var CO_VOZ = 0;
+document.body.dataset.cs = 'hoje';
+for (const b of $('coCs').children) b.onclick = () => { document.body.dataset.cs = b.dataset.sub; window.scrollTo({ top: $('coCs').offsetTop - 60 }); for (const x of $('coCs').children) x.classList.toggle('on', x === b); };
 function renderProgresso() {
   const el = $('pgBox'); if (!el) return; const Sg = pgSuggest(), S30 = pgData(30).filter(x => x.geo);
   const top = Sg[0], rest = Sg.slice(1, 4);
