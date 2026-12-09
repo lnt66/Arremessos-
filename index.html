@@ -1401,7 +1401,7 @@ $('luz').value = store('arremessos-luz') || 'auto'; $('luz').onchange = e => sto
 const FNORM = 0.4552; // distância focal ÷ largura da imagem, medida no seu vídeo de referência (aro de 0,45 m a 7 m)
 let camAutoD = null;
 try { // versão do app: aparece embaixo do título; quando você volta ao app e há versão nova publicada, ele recarrega sozinho (se não estiver analisando nem ao vivo)
-const APPV = '2026-12-08.13';
+const APPV = '2026-12-08.14';
 setTimeout(() => { const el = document.getElementById('appV'); if (el) el.textContent = 'Versão ' + APPV; }, 0);
 async function appUpd() { try { if (!/github\.io$/.test(location.hostname) || document.hidden) return; if (typeof running !== 'undefined' && running) return; if (typeof live !== 'undefined' && live) return; if (typeof PRE !== 'undefined' && PRE) return; if (typeof markMode !== 'undefined' && markMode) return; if (typeof fast !== 'undefined' && fast) return;
   const t = await (await fetch(location.pathname, { cache: 'no-store' })).text(), m = t.match(/const APPV = '([^']+)'/); if (m && m[1] !== APPV) location.reload(); } catch (e) {} }
@@ -5745,7 +5745,16 @@ window.__iv = { run: () => ivClipsRun() };
 let PROG = null;
 const pgSay = (t, now) => { if ($('pgVoice').checked || (PROG && (PROG.voz || (PROG.p && (PROG.p.pers || PROG.p.coach))))) say(t, now); }; // no treinador a voz é obrigatória: treinando, não dá para ler a tela
 const stName = st => (st.sd == null ? '' : SIDE_UI[st.sd] + ', ') + (st.d ? DIST[st.d][2] : 'qualquer lugar');
-function customProg() { try { const c = JSON.parse(store('arremessos-prog-meu') || 'null'); if (c && c.st && c.st.length) return { id: 'meu', name: 'Meu treino', desc: c.st.map(x => `${x.n} ${stName(x)}`).join(' · '), mode: 'count', st: c.st }; } catch (e) {} return null; }
+// "Meu treino" de 100 arremessos (montado com você em 08/12): só avança acertando; a ênfase é a linha de 4 m
+const MEU100 = { mode: 'make', st: [
+  { sd: 1, d: 'p', mk: 6, n: 12, cue: 'Forma: movimento limpo, sem pressa. 6 cestas.' },
+  { sd: 0, d: 'm', mk: 4, n: 10, cue: 'Canto esquerdo. 4 cestas.' }, { sd: 0, d: 'm', mk: 4, n: 10, cue: '45 graus à esquerda. 4 cestas.' }, { sd: 1, d: 'm', mk: 4, n: 10, cue: 'De frente. 4 cestas.' },
+  { sd: 2, d: 'm', mk: 4, n: 10, cue: '45 graus à direita. 4 cestas.' }, { sd: 2, d: 'm', mk: 4, n: 10, cue: 'Canto direito. 4 cestas.' },
+  { sd: 1, d: 'l', mk: 3, n: 10, cue: 'De frente. 3 cestas.' }, { sd: 0, d: 'l', mk: 3, n: 10, cue: 'Pela esquerda. 3 cestas.' },
+  { sd: null, d: 'b', mk: 6, n: 8, cue: 'Saia da linha de 6 metros driblando e vá para a cesta. 6 bandejas.' },
+  { sd: null, d: 'll', mk: 10, n: 18, cue: 'Lance livre, sempre a mesma rotina. 10 cestas.' }] };
+if (store('arremessos-meu100-v1') !== '1') { const old = store('arremessos-prog-meu'); if (old) store('arremessos-prog-meu-antes', old); store('arremessos-prog-meu', JSON.stringify(MEU100)); store('arremessos-meu100-v1', '1'); }
+function customProg() { try { const c = JSON.parse(store('arremessos-prog-meu') || 'null'); if (c && c.st && c.st.length) { const mk = c.mode === 'make'; return { id: 'meu', name: 'Meu treino', desc: mk ? `Cerca de 100 arremessos, só avança acertando: ${c.st.map(x => `${x.mk || 1} ${x.d === 'b' ? 'bandejas' : x.d === 'll' ? 'lances livres' : 'cestas ' + stName(x).toLowerCase()}`).join(' · ')}` : c.st.map(x => `${x.n} ${stName(x)}`).join(' · '), mode: mk ? 'make' : 'count', st: c.st }; } } catch (e) {} return null; }
 function allProgs() { const c = customProg(); return c ? PROGS.concat([c]) : PROGS; }
 function progRecs() { try { return JSON.parse(store('arremessos-prog-recs') || '{}'); } catch (e) { return {}; } }
 function recTxt(p) { const r = progRecs()[p.id]; if (!r) return 'Sem recorde ainda'; return p.mode === 'make' ? `Recorde: ${r.v} arremessos` : p.mode === 'time' ? `Recorde: ${r.v} cestas` : `Recorde: ${r.v}%`; }
@@ -6159,6 +6168,7 @@ function pgData(days) {
 const pgLine = d => d < 3 ? 2 : d < 5 ? 4 : 6;
 function pgSuggest() {
   const out = [], S = pgData(30).filter(x => x.geo), hj = persHoje(), L = persLog(), lastP = L[L.length - 1];
+  { const cp = customProg(); if (cp) out.push({ t: cp.mode === 'make' ? '📋 Meu treino (100 arremessos)' : '📋 Meu treino', why: cp.mode === 'make' ? '2 m, linha de 4 m em 5 posições, 6 m, bandejas saindo dos 6 m e 10 lances livres. Só avança acertando.' : cp.desc, go: () => progStart(customProg()), w: 3.2 }); }
   // 1) o treino pessoal: o foco que ainda não firmou
   const F = persFocus(persModel(), hj && hj.low ? ['j', 'fd'] : []);
   if (!lastP) out.push({ t: '🧑‍🏫 Treino pessoal', why: 'Ele descobre o que mais separa as suas cestas dos seus erros e treina só isso.', go: () => progStart(persProg()), w: 3 });
@@ -6570,11 +6580,11 @@ function progShot(sh) {
     if (P.i + 1 < P.p.st.length) { P.i++; const ns = P.p.st[P.i]; pgSay(`${sh.made ? (g === 3 ? 'Três pontos!' : 'Cesta!') : 'Errou.'} ${P.pts} pontos. Próxima: ${ns.gname}.`, false); progHud(); return; }
     ivGameEnd(P, false); return; }
   if (P.p.mode === 'time') { pgSay(sh.made ? String(P.c) : '', false); progHud(); return; }
-  const next = P.p.mode === 'make' ? (sh.made || R.a >= st.n) : R.a >= st.n;
-  if (!next) { pgSay(P.p.mode === 'make' ? 'Errou. De novo.' : `${ivN ? ivN + '! ' : ''}${sh.made ? 'Cesta' : 'Errou'}. ${R.c} de ${R.a}.`, false); progHud(); return; }
+  const next = P.p.mode === 'make' ? (R.c >= (st.mk || 1) || R.a >= st.n) : R.a >= st.n;
+  if (!next) { pgSay(P.p.mode === 'make' ? (sh.made ? `Cesta! ${R.c} de ${st.mk || 1}.` : 'Errou. De novo.') : `${ivN ? ivN + '! ' : ''}${sh.made ? 'Cesta' : 'Errou'}. ${R.c} de ${R.a}.`, false); progHud(); return; }
   if (P.i + 1 < P.p.st.length) {
     P.i++; const ns = P.p.st[P.i];
-    pgSay(`${P.p.mode === 'make' ? (sh.made ? 'Cesta!' : 'Passou.') : `Posição concluída: ${R.c} de ${R.a}.`} Próxima: ${stName(ns)}.${ns.cue ? ' ' + ns.cue : ''}`, false);
+    pgSay(`${P.p.mode === 'make' ? (R.c >= (st.mk || 1) ? (st.mk > 1 ? `Cesta! Posição feita em ${R.a} arremessos.` : 'Cesta!') : 'Passou.') : `Posição concluída: ${R.c} de ${R.a}.`} Próxima: ${stName(ns)}.${ns.cue ? ' ' + ns.cue : ''}`, false);
     progHud(); return;
   }
   progEnd(false);
@@ -6593,7 +6603,7 @@ function progHud() {
   const st = P.p.st[P.i], R = P.res[P.i];
   if (P.p.fin) { el.innerHTML = `🏆 ${esc(HG().short)} · ${esc(st.q || '')}<br><span class="big2">${P.pts || 0} / ${HG().pts} pontos</span><small>${esc(st.gname)} · ${P.a} arremessos até agora</small>`; return; }
   if (P.p.game) { el.innerHTML = `🎮 Jogo do ${PN}<br><span class="big2">${P.pts || 0} / ${P.p.goal} pontos</span><small>Jogada ${(P.pl || 0) + 1}: <b>${esc(st.gname)}</b></small>`; return; }
-  el.innerHTML = `Posição ${P.i + 1} de ${P.p.st.length}: ${esc(stName(st))}${st.cue ? '<small>' + esc(st.cue) + '</small>' : ''}<br><span class="big2">${P.p.mode === 'make' ? R.a + ' tentativa' + (R.a === 1 ? '' : 's') : R.a + ' / ' + st.n}</span> · ${R.c} ${R.c === 1 ? 'cesta' : 'cestas'}<small>Total: ${P.c} de ${P.a}${P.out ? ` · ${P.out} fora do lugar` : ''}</small>`;
+  el.innerHTML = `Posição ${P.i + 1} de ${P.p.st.length}: ${esc(stName(st))}${st.cue ? '<small>' + esc(st.cue) + '</small>' : ''}<br><span class="big2">${P.p.mode === 'make' ? (st.mk > 1 ? R.c + ' / ' + st.mk + ' cestas' : R.a + ' tentativa' + (R.a === 1 ? '' : 's')) : R.a + ' / ' + st.n}</span> · ${R.c} ${R.c === 1 ? 'cesta' : 'cestas'}<small>Total: ${P.c} de ${P.a}${P.out ? ` · ${P.out} fora do lugar` : ''}</small>`;
 }
 function progEnd(aborted) {
   const P = PROG; if (!P || P.done) return; P.done = true;
