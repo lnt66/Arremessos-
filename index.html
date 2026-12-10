@@ -1405,7 +1405,7 @@ $('luz').value = store('arremessos-luz') || 'auto'; $('luz').onchange = e => sto
 const FNORM = 0.4552; // distância focal ÷ largura da imagem, medida no seu vídeo de referência (aro de 0,45 m a 7 m)
 let camAutoD = null;
 try { // versão do app: aparece embaixo do título; quando você volta ao app e há versão nova publicada, ele recarrega sozinho (se não estiver analisando nem ao vivo)
-const APPV = '2026-12-08.15';
+const APPV = '2026-12-09.1';
 setTimeout(() => { const el = document.getElementById('appV'); if (el) el.textContent = 'Versão ' + APPV; }, 0);
 async function appUpd() { try { if (!/github\.io$/.test(location.hostname) || document.hidden) return; if (typeof running !== 'undefined' && running) return; if (typeof live !== 'undefined' && live) return; if (typeof PRE !== 'undefined' && PRE) return; if (typeof markMode !== 'undefined' && markMode) return; if (typeof fast !== 'undefined' && fast) return;
   const t = await (await fetch(location.pathname, { cache: 'no-store' })).text(), m = t.match(/const APPV = '([^']+)'/); if (m && m[1] !== APPV) location.reload(); } catch (e) {} }
@@ -3344,8 +3344,13 @@ function mkAdj(ft) {
   if (ft && MARKS && MARKS.builtin && MARKS.hoop && A && A.hoop && proc.width) { // calibração fixa: o ao vivo pode enquadrar um pouco diferente do vídeo gravado
     const W = proc.width, H = proc.height || 270, hx = A.hoop.cx / W, hy = A.hoop.y / H, hw = A.hoop.w / W, m = MARKS.hoop;
     if (hw < m.w * 0.5 || hw > m.w * 2) return null; // aro de tamanho muito diferente: não é a mesma quadra
-    const k = m.w / hw; // a câmera chegou mais perto ou mais longe: escala em volta do aro
-    return [m.cx + (ft[0] - hx) * k, m.y + (ft[1] - hy) * k]; // sempre pelas linhas: corrige o deslocamento do enquadramento pelo aro
+    // a largura do aro na imagem é pequena (uns 20 a 30 pixels) e muda a cada medida (toque, luz, aro remedido no começo do vídeo): usá-la como régua fazia a distância variar de um vídeo para outro.
+    // Câmera no mesmo lugar (aro quase no mesmo ponto): as linhas marcadas valem como estão, sem mexer em nada.
+    const sh = Math.hypot(hx - m.cx, (hy - m.y) * H / W), r = hw / m.w;
+    if (sh < m.w * 0.6 && (MARKS.manual || (r > 0.75 && r < 1.33))) return ft; // linhas marcadas à mão: o tamanho do aro nunca vira régua
+    // câmera mudou de verdade: acompanha o deslocamento do aro; escala só se o aro mudou muito de tamanho (zoom ou câmera bem mais perto/longe)
+    const k = MARKS.manual || (r > 0.75 && r < 1.33) ? 1 : m.w / hw;
+    return [m.cx + (ft[0] - hx) * k, m.y + (ft[1] - hy) * k];
   }
   return ft;
 }
@@ -3704,6 +3709,8 @@ function shotGeo(s) {
   const zb = c && b.tq ? c.f * (MYH() * (b.sh ? 0.30 : 0.388)) / (b.tq * 480) : null, zOf = q => q && c ? Math.hypot(q.cx - c.pos[0], q.cy - c.pos[1]) : null;
   const bad = q => q && zb && Math.abs(zOf(q) - zb) > Math.max(1.5, 0.22 * zb);
   if (g && h) { const gap = Math.hypot(g.cx - h.cx, g.cy - h.cy); if (gap <= Math.max(0.5, 0.1 * h.dist)) return g;
+    // linhas marcadas à mão: o pé em cima delas é a medida mais segura; a cabeça só troca o pé quando a diferença é grande e o tronco confirma
+    if (MARKS && MARKS.manual) { if (gap <= Math.max(1.2, 0.25 * h.dist) || !zb) return g; return Math.abs(zOf(h) - zb) + 0.6 < Math.abs(zOf(g) - zb) ? h : g; }
     if (zb) return Math.abs(zOf(g) - zb) <= Math.abs(zOf(h) - zb) ? g : h;
     if (!b.nz && g.dist < 6.5) return g; // sem o corpo, o topo da silhueta é pouco confiável
     return gap > Math.max(0.7, 0.15 * h.dist) ? h : g; }
