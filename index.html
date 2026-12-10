@@ -285,6 +285,7 @@ body[data-t="coach"] .coCs{display:flex!important;margin:2px 0 10px;gap:6px}.coC
         <label class="row">Quando <select id="avEsqModo"><option value="depois">Depois do treino, em segundo plano (recomendado: celular leve no treino)</option><option value="vivo">Na hora, depois de cada arremesso</option></select></label>
         <label class="row"><input type="checkbox" id="avCalib"> Calibrar no começo: 3 s em pé no cruzamento do arco de 4 m com a linha central (soltura e salto mais precisos)</label>
         <label class="row"><input type="checkbox" id="avCmd"> Corrigir por voz no treino: "errei", "cesta", "anula", "foi step back"…</label>
+        <label class="row"><input type="checkbox" id="avConf"> <span><b>Conferir pelo vídeo no fim</b> (recomendado): o app grava o treino e, ao parar, analisa o vídeo inteiro com calma e corrige arremessos perdidos, cestas e distâncias. Demora uns minutos depois do treino.</span></label>
         <label class="row"><input type="checkbox" id="avRev"> Revisão rápida ao terminar o treino (confere cestas e movimentos)</label>
         <small class="note" id="avEsqTxt">No treino ficam ao vivo: arremessos, cesta ou erro e a distância pelos seus pés e pelas linhas. Mão, salto, soltura, tipo de arremesso e a distância pelos pés do esqueleto entram depois. Precisa de internet na primeira vez (baixa o modelo, uns 10 MB).</small>
         <h3>🌙 Câmera e noite</h3>
@@ -1405,7 +1406,7 @@ $('luz').value = store('arremessos-luz') || 'auto'; $('luz').onchange = e => sto
 const FNORM = 0.4552; // distância focal ÷ largura da imagem, medida no seu vídeo de referência (aro de 0,45 m a 7 m)
 let camAutoD = null;
 try { // versão do app: aparece embaixo do título; quando você volta ao app e há versão nova publicada, ele recarrega sozinho (se não estiver analisando nem ao vivo)
-const APPV = '2026-12-09.3';
+const APPV = '2026-12-10.1';
 setTimeout(() => { const el = document.getElementById('appV'); if (el) el.textContent = 'Versão ' + APPV; }, 0);
 async function appUpd() { try { if (!/github\.io$/.test(location.hostname) || document.hidden) return; if (typeof running !== 'undefined' && running) return; if (typeof live !== 'undefined' && live) return; if (typeof PRE !== 'undefined' && PRE) return; if (typeof markMode !== 'undefined' && markMode) return; if (typeof fast !== 'undefined' && fast) return;
   const t = await (await fetch(location.pathname, { cache: 'no-store' })).text(), m = t.match(/const APPV = '([^']+)'/); if (m && m[1] !== APPV) location.reload(); } catch (e) {} }
@@ -1474,16 +1475,33 @@ function failVid() {
   status('Não consegui abrir este vídeo', 'warn');
   msg('Este navegador não consegue abrir o formato deste vídeo (geralmente HEVC/H.265). Na câmera do celular, desative "vídeo HEVC / alta eficiência" e grave de novo, ou use o Chrome atualizado.');
 }
-async function startFile(file) {
-  if (!file) return;
+// conferência do ao vivo: o vídeo gravado passa pela análise completa (a mesma do envio de vídeo) e o resultado substitui o do ao vivo
+let CONF = null;
+async function confRun(part, liveId, liveDate) {
+  const p2 = n => String(n).padStart(2, '0'), d = new Date(liveDate);
+  const f = new File([part.blob], `aovivo-${d.getFullYear()}-${p2(d.getMonth() + 1)}-${p2(d.getDate())}_${p2(d.getHours())}h${p2(d.getMinutes())}.mp4`, { type: 'video/mp4' });
+  CONF = { id: liveId, date: liveDate };
+  document.querySelector('[data-t="treino"]').click();
+  msg('🔎 Conferindo o treino pelo vídeo gravado: arremessos, cestas e distâncias. Deixe o app aberto e a tela ligada.');
+  if ($('spk').checked) say('Conferindo o treino pelo vídeo. Aguarde.', true);
+  try { await startFile(f, { conf: true }); } catch (e) { console.error(e); msg('A conferência pelo vídeo falhou; ficou o resultado do ao vivo.'); }
+}
+async function startFile(file, opts) {
+  if (!file) return; opts = opts || {}; if (!opts.conf) CONF = null;
   if (live) liveStop();
   lastFile = file; markMode = false; $('markBar').hidden = true; stopNarration(); $('narrBar').hidden = true;
   stopAll(); msg('');
   vid.srcObject = null; if (fileURL) URL.revokeObjectURL(fileURL); fileURL = URL.createObjectURL(file); vid.src = fileURL; live = false;
   vid.onloadeddata = null;
   status('Lendo o vídeo…', 'warn'); $('chip').hidden = false; $('empty').hidden = true;
-  try { await hoopPre(file); } catch (e) { console.error(e); } ov.style.touchAction = ''; markMode = false; PRE = null; demoC.hidden = true; vid.hidden = false;
+  if (!opts.conf) { try { await hoopPre(file); } catch (e) { console.error(e); } } ov.style.touchAction = ''; markMode = false; PRE = null; demoC.hidden = true; vid.hidden = false;
   const ok = await fastAnalyze(file);
+  if (opts.conf) { const C = CONF; CONF = null;
+    if (ok && cur && !cur.part && C) { const tmp = cur.id; hist = hist.filter(h => h.id !== tmp); cur.id = C.id; cur.date = C.date; cur.src = 'Ao vivo · conferido pelo vídeo'; cur.fname = undefined; cur.fsize = undefined; saveCur(); try { render(); } catch (e) {}
+      const n = A.shots.length, c = A.shots.filter(x => x.made).length; msg(`✓ Treino conferido pelo vídeo: ${n} arremessos, ${c} cestas${n ? ' (' + Math.round(100 * c / n) + '%)' : ''}. Esse é o resultado que ficou salvo.`); if ($('spk').checked) say(`Treino conferido. ${n} arremessos, ${c} cestas.`, true); }
+    else if (!ok) msg('Não consegui ler o vídeo gravado no modo rápido; ficou o resultado do ao vivo. Você pode salvar o vídeo e enviá-lo depois.');
+    else msg('Conferência interrompida; ficou o resultado do ao vivo.');
+    return; }
   if (ok) return;
   if (vid.error) { failVid(); return; }
   vid.onerror = failVid;
@@ -3032,6 +3050,32 @@ hist = lsLoad(); saneHist(); renderHist(); histInit(); try { renderMarks(); } ca
 const rdB = async (file, off, len) => new Uint8Array(await file.slice(off, off + len).arrayBuffer());
 const U32 = (b, o) => b[o] * 16777216 + (b[o + 1] << 16) + (b[o + 2] << 8) + b[o + 3];
 const TYP = (b, o) => String.fromCharCode(b[o], b[o + 1], b[o + 2], b[o + 3]);
+async function parseFrags(file, info) {
+  const S = []; let off = 0, anyFlags = false;
+  while (off + 8 <= file.size) {
+    const hd = await rdB(file, off, 16); let sz = U32(hd, 0); const t = TYP(hd, 4);
+    if (sz === 1) sz = U32(hd, 8) * 4294967296 + U32(hd, 12); else if (sz === 0) sz = file.size - off;
+    if (sz < 8) break;
+    if (t === 'moof' && sz < 50e6) { const b = await rdB(file, off, sz);
+      for (const tf of boxes(b, 8, b.length).filter(x => x.t === 'traf')) {
+        const th = kid(b, tf, 'tfhd'); if (!th || U32(b, th.s + 4) !== info.tid) continue;
+        const fl = U32(b, th.s) & 0xffffff; let q = th.s + 8, base = off, dDur = info.trex ? info.trex.dur : 0, dSize = info.trex ? info.trex.size : 0, dFl = info.trex ? info.trex.flags : null;
+        if (fl & 1) { base = U32(b, q) * 4294967296 + U32(b, q + 4); q += 8; } if (fl & 2) q += 4; if (fl & 8) { dDur = U32(b, q); q += 4; } if (fl & 0x10) { dSize = U32(b, q); q += 4; } if (fl & 0x20) { dFl = U32(b, q); q += 4; }
+        const td = kid(b, tf, 'tfdt'); let dts = td ? (b[td.s] === 1 ? U32(b, td.s + 4) * 4294967296 + U32(b, td.s + 8) : U32(b, td.s + 4)) : (S.length ? S[S.length - 1].dts + (S[S.length - 1].dur || 0) : 0);
+        let dataEnd = null;
+        for (const tr of boxes(b, tf.s, tf.e).filter(x => x.t === 'trun')) {
+          const tfl = U32(b, tr.s) & 0xffffff, cnt = U32(b, tr.s + 4); let r = tr.s + 8, dOff = dataEnd, ff = null;
+          if (tfl & 1) { dOff = base + (U32(b, r) | 0); r += 4; } if (tfl & 4) { ff = U32(b, r); r += 4; } if (dOff == null) dOff = base;
+          for (let k = 0; k < cnt; k++) { let du = dDur, si = dSize, sf = dFl, co = 0;
+            if (tfl & 0x100) { du = U32(b, r); r += 4; } if (tfl & 0x200) { si = U32(b, r); r += 4; } if (tfl & 0x400) { sf = U32(b, r); r += 4; } if (tfl & 0x800) { co = U32(b, r) | 0; r += 4; }
+            if (k === 0 && ff != null) sf = ff; if (sf != null) anyFlags = true;
+            S.push({ size: si, off: dOff, dts, cts: dts + co, dur: du, key: sf != null ? !((sf >> 16) & 1) : k === 0 }); dOff += si; dts += du; }
+          dataEnd = dOff; } } }
+    off += sz;
+  }
+  if (S.length && !S[0].key) S[0].key = true;
+  return S;
+}
 async function findMoov(file) {
   let off = 0;
   while (off + 8 <= file.size) {
@@ -3079,7 +3123,11 @@ function parseMoov(m) {
     } else return null;
     const T = t => kid(m, stbl, t);
     const stsz = T('stsz'), stsc = T('stsc'), stco = T('stco') || T('co64'), stts = T('stts'); if (!stsz || !stsc || !stco || !stts) return null;
-    const n = U32(m, stsz.s + 8), fixed = U32(m, stsz.s + 4); if (!n) return null;
+    const n = U32(m, stsz.s + 8), fixed = U32(m, stsz.s + 4);
+    if (!n) { // MP4 fragmentado (gravado pelo próprio navegador): os quadros ficam nos blocos moof, lidos depois
+      const tid = U32(m, tkhd.s + (m[tkhd.s] === 1 ? 20 : 12)); let trex = null;
+      const mvex = boxes(m, 8, m.length).find(x => x.t === 'mvex'); if (mvex) for (const x of boxes(m, mvex.s, mvex.e)) if (x.t === 'trex' && U32(m, x.s + 4) === tid) trex = { dur: U32(m, x.s + 12), size: U32(m, x.s + 16), flags: U32(m, x.s + 20) };
+      return { codec, desc, w, h, rot, ts, samples: [], dur: 0, frag: true, tid, trex }; }
     const S = new Array(n);
     for (let i = 0; i < n; i++) S[i] = { size: fixed || U32(m, stsz.s + 12 + i * 4), off: 0, dts: 0, cts: 0, key: true };
     const nco = U32(m, stco.s + 4), co = []; const big = stco.t === 'co64';
@@ -4536,9 +4584,9 @@ $('recV').checked = store('arremessos-gravar') === '1'; $('recV').onchange = e =
 // ---- gravação do treino ao vivo: no fim, um toque salva na galeria do celular
 let REC = null, recParts = [];
 function recStart(st) {
-  REC = null; if ((PROG && PROG.p && PROG.p.coach) || !$('recV').checked || !st || !('MediaRecorder' in window)) return;
+  REC = null; const cf = AV.conf !== false; if ((PROG && PROG.p && PROG.p.coach) || !($('recV').checked || cf) || !st || !('MediaRecorder' in window)) return;
   const mime = ['video/mp4;codecs=avc1', 'video/mp4', 'video/webm;codecs=vp9', 'video/webm'].find(m => { try { return MediaRecorder.isTypeSupported(m); } catch (e) { return false; } }); if (!mime) return;
-  try { const r = new MediaRecorder(st, { mimeType: mime, videoBitsPerSecond: 2.5e6 }), ch = []; r.ondataavailable = e => { if (e.data && e.data.size) ch.push(e.data); }; r.start(4000); REC = { r, ch, mime, t: new Date() }; } catch (e) { REC = null; }
+  try { const r = new MediaRecorder(st, { mimeType: mime, videoBitsPerSecond: cf ? 5e6 : 2.5e6 }), ch = []; r.ondataavailable = e => { if (e.data && e.data.size) ch.push(e.data); }; r.start(4000); REC = { r, ch, mime, t: new Date() }; } catch (e) { REC = null; }
 }
 function recStop() { return new Promise(res => { const R = REC; REC = null; if (!R) return res(); const fin = () => { if (R.ch.length) recParts.push({ blob: new Blob(R.ch, { type: R.mime.split(';')[0] }), t: R.t, ext: /mp4/.test(R.mime) ? 'mp4' : 'webm' }); res(); };
   if (R.r.state === 'inactive') return fin(); R.r.onstop = fin; try { R.r.stop(); } catch (e) { fin(); } setTimeout(fin, 4000); }); }
@@ -4554,7 +4602,7 @@ function recBar() { const b = $('bRecSave'); if (!b) return; const n = recParts.
 $('bip').checked = store('arremessos-bipe') !== '0'; $('bip').onchange = e => store('arremessos-bipe', e.target.checked ? '1' : '0');
 let AC = null;
 // ---------- aba Ao vivo: bipes, voz (o que falar), noite e marcação ----------
-const AV_DEF = { esq: true, esqModo: 'depois', b2: true, bErr: false, tom: 1000, vol: 0.35, cada: 5, rate: 1.05, voz: '', noite: 'auto', luz: false, aro: 'man', lin: 'man', calib: true, cmd: false, rev: true,
+const AV_DEF = { esq: true, esqModo: 'depois', b2: true, bErr: false, tom: 1000, vol: 0.35, cada: 5, rate: 1.05, voz: '', noite: 'auto', luz: false, aro: 'man', lin: 'man', calib: true, cmd: false, rev: true, conf: true,
   say: { cont: true, pct: false, media: true, dist: false, ce: false, seq: false, mov: false, tempo: false, melhor: false, zona: false, mao: false, salto: false, solt: false, rec: true, falta: false, ult10: false, zonas: false, msalto: false, msolt: false, ritmo: false, mseq: false, comp: false, inc: false, dica: false, fim: true, curta: false } };
 let AV = (() => { try { const o = JSON.parse(store('arremessos-aovivo') || 'null'); return o ? { ...AV_DEF, ...o, say: { ...AV_DEF.say, ...(o.say || {}) } } : JSON.parse(JSON.stringify(AV_DEF)); } catch (e) { return JSON.parse(JSON.stringify(AV_DEF)); } })();
 if (store('arremessos-calib-v2') !== '1') { AV.calib = false; store('arremessos-aovivo', JSON.stringify(AV)); store('arremessos-calib-v2', '1'); } // calibração em pé desligada: a distância vem das linhas; ela só afinava medidas do esqueleto
@@ -4570,12 +4618,12 @@ const AV_SAY = [
   ['inc', 'Frases de incentivo (depois de sequências e de vários erros)'], ['dica', 'Dicas quando o arremesso piora (salto baixo, soltura lenta, muitos erros de longe)'], ['fim', 'Resumo completo ao parar o treino'], ['curta', 'Falar de forma curta (só os números)'] ];
 function avForm() {
   $('avBip2').checked = AV.b2; $('avBipErr').checked = AV.bErr; $('avTom').value = String(AV.tom); $('avVol').value = AV.vol; $('avCada').value = String(AV.cada); $('avRate').value = AV.rate; $('avRateV').textContent = AV.rate.toFixed(2).replace('.', ',') + '×';
-  $('avEsq').checked = AV.esq !== false; $('avEsqModo').value = AV.esqModo || 'depois'; $('avNoite').value = AV.noite; $('avLuz').checked = AV.luz; $('avAro').value = AV.aro; $('avLin').value = AV.lin; $('avCalib').checked = !!AV.calib; $('avCmd').checked = !!AV.cmd; $('avRev').checked = AV.rev !== false;
+  $('avEsq').checked = AV.esq !== false; $('avEsqModo').value = AV.esqModo || 'depois'; $('avNoite').value = AV.noite; $('avLuz').checked = AV.luz; $('avAro').value = AV.aro; $('avLin').value = AV.lin; $('avCalib').checked = !!AV.calib; $('avCmd').checked = !!AV.cmd; $('avRev').checked = AV.rev !== false; $('avConf').checked = AV.conf !== false;
   $('avSay').innerHTML = AV_SAY.map(([k, n]) => k === '#' ? `<b style="margin-top:8px;opacity:.85">${n}</b>` : `<label class="row"><input type="checkbox" data-sk="${k}" ${AV.say[k] ? 'checked' : ''}> ${n}</label>`).join('');
   for (const c of $('avSay').querySelectorAll('input[data-sk]')) c.onchange = () => { AV.say[c.dataset.sk] = c.checked; avSave(); };
   try { const V = speechSynthesis.getVoices().filter(v => /^pt/i.test(v.lang)); $('avVoz').innerHTML = '<option value="">Automática</option>' + V.map(v => `<option value="${esc(v.name)}" ${AV.voz === v.name ? 'selected' : ''}>${esc(v.name)}</option>`).join(''); } catch (e) {}
 }
-for (const [id, k, f] of [['avBip2', 'b2', e => e.checked], ['avBipErr', 'bErr', e => e.checked], ['avTom', 'tom', e => +e.value], ['avVol', 'vol', e => +e.value], ['avCada', 'cada', e => +e.value], ['avNoite', 'noite', e => e.value], ['avLuz', 'luz', e => e.checked], ['avAro', 'aro', e => e.value], ['avLin', 'lin', e => e.value], ['avVoz', 'voz', e => e.value], ['avEsq', 'esq', e => e.checked], ['avEsqModo', 'esqModo', e => e.value], ['avCalib', 'calib', e => e.checked], ['avCmd', 'cmd', e => e.checked], ['avRev', 'rev', e => e.checked]])
+for (const [id, k, f] of [['avBip2', 'b2', e => e.checked], ['avBipErr', 'bErr', e => e.checked], ['avTom', 'tom', e => +e.value], ['avVol', 'vol', e => +e.value], ['avCada', 'cada', e => +e.value], ['avNoite', 'noite', e => e.value], ['avLuz', 'luz', e => e.checked], ['avAro', 'aro', e => e.value], ['avLin', 'lin', e => e.value], ['avVoz', 'voz', e => e.value], ['avEsq', 'esq', e => e.checked], ['avEsqModo', 'esqModo', e => e.value], ['avCalib', 'calib', e => e.checked], ['avCmd', 'cmd', e => e.checked], ['avRev', 'rev', e => e.checked], ['avConf', 'conf', e => e.checked]])
   $(id).addEventListener('change', () => { AV[k] = f($(id)); avSave(); if ((k === 'luz' || k === 'noite') && live) camLight(); if (k === 'voz') pickVoice(); });
 $('avRate').oninput = () => { AV.rate = +$('avRate').value; $('avRateV').textContent = AV.rate.toFixed(2).replace('.', ',') + '×'; avSave(); };
 $('avTestB').onclick = () => { beep(true); setTimeout(() => beep(false), 700); };
@@ -4728,15 +4776,18 @@ function liveStop() {
   A.flush(end); A.finalize(); camMeasure(); lfApply(); setFeet(); setArcs(); applyGeo();
   if (GOAL && liveEnding) while (A.shots.length > GOAL) A.remove(A.shots.length - 1);
   cur.dur = cur.t0 ? (Date.now() - cur.t0) / 1000 : 0;
-  const recP = recStop(); recP.then(() => { recBar(); if (recParts.length) msg('Treino gravado. <button id="rsRec" class="primary" style="min-height:44px;margin-top:6px">💾 Salvar o vídeo na galeria</button> <button id="rsRev" style="min-height:44px;margin-top:6px">🔎 Revisão rápida</button>', true); });
+  const confOn = AV.conf !== false && !wasProg && facing !== 'user', liveId = cur.id, liveDate = cur.date;
+  const recP = recStop(); recP.then(() => { recBar(); if (confOn && recParts.length === 1 && recParts[0].ext === 'mp4') { setTimeout(() => confRun(recParts[0], liveId, liveDate), 1200); return; }
+    if (confOn && recParts.length) msg(recParts[0].ext !== 'mp4' ? 'Não deu para conferir pelo vídeo: este navegador grava em WebM. Atualize o Chrome.' : 'Não deu para conferir pelo vídeo: a câmera foi trocada no meio do treino.');
+    if (recParts.length) msg('Treino gravado. <button id="rsRec" class="primary" style="min-height:44px;margin-top:6px">💾 Salvar o vídeo na galeria</button> <button id="rsRev" style="min-height:44px;margin-top:6px">🔎 Revisão rápida</button>', true); });
   recP.then(() => { if (stream && !live) { stream.getTracks().forEach(t => t.stop()); stream = null; } });
   try { wakeL && wakeL.release(); } catch (e) {} wakeL = null;
   live = false; vid.srcObject = null; reviewable = false; $('hud').hidden = true; exitFull();
   $('bLive').classList.remove('on'); $('bLive').textContent = '● Ao vivo com a câmera';
   render(); saveCur(); if (facing !== 'user') commitLearning(); A.setProfile(profile);
   if (VC.del.length) for (let i = A.shots.length - 1; i >= 0; i--) if (VC.del.some(t => Math.abs(t - A.shots[i].t) < 0.6)) A.remove(i);
-  if (LP.on && AV.esqModo !== 'vivo') setTimeout(() => lpAfter().catch(e => console.error(e)), 2500); // esqueleto dos arremessos, em segundo plano
-  if (AV.rev !== false && A.shots.length && !wasProg) setTimeout(() => { try { revOpen(); } catch (e) { console.error(e); } }, 3000);
+  if (LP.on && AV.esqModo !== 'vivo' && !confOn) setTimeout(() => lpAfter().catch(e => console.error(e)), 2500); // esqueleto dos arremessos, em segundo plano
+  if (AV.rev !== false && A.shots.length && !wasProg && !confOn) setTimeout(() => { try { revOpen(); } catch (e) { console.error(e); } }, 3000);
   status('Treino ao vivo salvo: ' + A.shots.length + ' arremessos', 'on');
   if ($('spk').checked && !wasProg && AV.say.fim) say(summaryText() + (A.shots.some(x => x.geo && x.geo.dist != null) ? ` Média de distância: ${fmtM(A.shots.filter(x => x.geo && x.geo.dist != null).reduce((t, x, i, L) => t + x.geo.dist / L.length, 0))}.` : ''), true);
   if (wasProg) { cur.src = 'Treino: ' + wasProg.p.name; saveCur(); renderProgs(); }
@@ -7065,7 +7116,8 @@ async function fastAnalyze(file) {
   if (!('VideoDecoder' in window) || !('EncodedVideoChunk' in window)) return false;
   let info = null;
   try { const m = await findMoov(file); if (m) { info = parseMoov(m); lastMoov = m; } } catch (e) { info = null; }
-  if (!info) return false;
+  if (info && info.frag) { try { info.samples = await parseFrags(file, info); const L = info.samples; info.dur = L.length ? (L[L.length - 1].cts + (L[L.length - 1].dur || 0) - Math.min(...L.slice(0, 64).map(x => x.cts))) / info.ts : 0; } catch (e) { info = null; } }
+  if (!info || !info.samples.length) return false;
   const cfg = { codec: info.codec, description: info.desc, codedWidth: info.w, codedHeight: info.h };
   try { const sp = await VideoDecoder.isConfigSupported(cfg); if (!sp.supported) return false; } catch (e) { return false; }
   prep(); fast = true; vid.hidden = true; demoC.hidden = false; keepAwake(true);
