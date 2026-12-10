@@ -1405,7 +1405,7 @@ $('luz').value = store('arremessos-luz') || 'auto'; $('luz').onchange = e => sto
 const FNORM = 0.4552; // distância focal ÷ largura da imagem, medida no seu vídeo de referência (aro de 0,45 m a 7 m)
 let camAutoD = null;
 try { // versão do app: aparece embaixo do título; quando você volta ao app e há versão nova publicada, ele recarrega sozinho (se não estiver analisando nem ao vivo)
-const APPV = '2026-12-09.1';
+const APPV = '2026-12-09.2';
 setTimeout(() => { const el = document.getElementById('appV'); if (el) el.textContent = 'Versão ' + APPV; }, 0);
 async function appUpd() { try { if (!/github\.io$/.test(location.hostname) || document.hidden) return; if (typeof running !== 'undefined' && running) return; if (typeof live !== 'undefined' && live) return; if (typeof PRE !== 'undefined' && PRE) return; if (typeof markMode !== 'undefined' && markMode) return; if (typeof fast !== 'undefined' && fast) return;
   const t = await (await fetch(location.pathname, { cache: 'no-store' })).text(), m = t.match(/const APPV = '([^']+)'/); if (m && m[1] !== APPV) location.reload(); } catch (e) {} }
@@ -7110,7 +7110,7 @@ async function fastAnalyze(file) {
   const onFrame = fr => {
       try {
         const vt = (fr.timestamp / 1e6) - cts0 / ts;
-        if (running && vt + 0.004 >= nextT) { lastProg = performance.now();
+        if (running && vt + 0.004 >= nextT) { lastProg = performance.now(); lastVt = vt; autoKick = 0;
           // ritmo adaptativo: 30 quadros/s quando a bola sobe ou está perto do aro; 15/s no resto (driblar, buscar a bola) — análise bem mais rápida
           let act = true; if (!window.__fullRate && VEL !== 'completa' && A.hoop) { const H0 = A.hoop, lim = H0.bot + H0.w * 2; act = false; // bola subindo perto da altura do aro nos últimos 0,8 s
             for (const q of A.plPts(vt - 0.8, vt + 1)) if (q.b && q.b.y < lim && Math.abs(q.b.x - H0.cx) < H0.w * 9) { act = true; break; } }
@@ -7127,7 +7127,12 @@ async function fastAnalyze(file) {
         }
       } finally { fr.close(); done++; lastOutAt = performance.now(); }
   };
-  let lastProg = performance.now(); const stuckW = setInterval(() => { if (!running || !fast) { clearInterval(stuckW); return; } if (ANA_PAUSE) { lastProg = performance.now(); return; } if (!document.hidden && performance.now() - lastProg > 12000 && !$('rsKick')) msg('A análise parece parada. <button id="rsKick" class="primary" style="min-height:40px;margin-top:6px">▶ Continuar</button>', true), $('rsKick').onclick = () => { window.__forceResume = true; lastProg = performance.now(); msg('Continuando de onde parou…'); }; }, 3000);
+  let lastProg = performance.now(), lastVt = startAt, autoKick = 0;
+  const kick = why => { if (!running || !fast) return; lastProg = performance.now(); if (!failed) failed = new Error(why); window.__kickNow = true; }; // 'failed' tira o laço de qualquer espera (fila do decodificador, flush) e recomeça do quadro-chave antes do último quadro analisado
+  const stuckW = setInterval(() => { if (!running || !fast) { clearInterval(stuckW); return; } if (ANA_PAUSE || document.hidden) { lastProg = performance.now(); return; }
+    const idle = performance.now() - lastProg;
+    if (idle > 10000 && autoKick < 3) { autoKick++; msg('A análise travou; continuando sozinha de onde parou…'); kick('travou'); return; } // destrava sozinho até 3 vezes seguidas
+    if (idle > 10000 && !$('rsKick')) { msg('A análise parece parada. <button id="rsKick" class="primary" style="min-height:40px;margin-top:6px">▶ Continuar</button>', true); $('rsKick').onclick = () => { msg('Continuando de onde parou…'); kick('continuar pelo botão'); }; } }, 2500);
   let lastOutAt = performance.now(), recov = 0, skipped = 0, hard = false, lastFailK = -1, sameFail = 0, pausedMsg = false, lastSave = performance.now();
   const mkDec = () => { const d = new VideoDecoder({ output: onFrame, error: e => { failed = e; } }); d.configure(cfg); return d; };
   let dec; try { dec = mkDec(); } catch (e) { return false; }
@@ -7149,6 +7154,7 @@ async function fastAnalyze(file) {
       recov++; try { dec.close(); } catch (e) {}
       if (done < 5 && recov >= 3) { hard = true; break; } // não decodifica nada: usa o modo compatível
       await whenVisible(); await sleep(Math.min(3000, 200 * recov));
+      if (window.__kickNow) { window.__kickNow = false; if (nextT > lastVt + 1) nextT = lastVt + 0.05; }
       let k = keyBefore(Math.max(0, nextT - 0.05));
       if (k === lastFailK) sameFail++; else { sameFail = 0; lastFailK = k; }
       if (sameFail >= 3) { // o mesmo trecho falhou 3 vezes: está estragado, pula para o próximo quadro-chave
