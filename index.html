@@ -1405,7 +1405,7 @@ $('luz').value = store('arremessos-luz') || 'auto'; $('luz').onchange = e => sto
 const FNORM = 0.4552; // distância focal ÷ largura da imagem, medida no seu vídeo de referência (aro de 0,45 m a 7 m)
 let camAutoD = null;
 try { // versão do app: aparece embaixo do título; quando você volta ao app e há versão nova publicada, ele recarrega sozinho (se não estiver analisando nem ao vivo)
-const APPV = '2026-12-09.2';
+const APPV = '2026-12-09.3';
 setTimeout(() => { const el = document.getElementById('appV'); if (el) el.textContent = 'Versão ' + APPV; }, 0);
 async function appUpd() { try { if (!/github\.io$/.test(location.hostname) || document.hidden) return; if (typeof running !== 'undefined' && running) return; if (typeof live !== 'undefined' && live) return; if (typeof PRE !== 'undefined' && PRE) return; if (typeof markMode !== 'undefined' && markMode) return; if (typeof fast !== 'undefined' && fast) return;
   const t = await (await fetch(location.pathname, { cache: 'no-store' })).text(), m = t.match(/const APPV = '([^']+)'/); if (m && m[1] !== APPV) location.reload(); } catch (e) {} }
@@ -7127,12 +7127,15 @@ async function fastAnalyze(file) {
         }
       } finally { fr.close(); done++; lastOutAt = performance.now(); }
   };
-  let lastProg = performance.now(), lastVt = startAt, autoKick = 0;
-  const kick = why => { if (!running || !fast) return; lastProg = performance.now(); if (!failed) failed = new Error(why); window.__kickNow = true; }; // 'failed' tira o laço de qualquer espera (fila do decodificador, flush) e recomeça do quadro-chave antes do último quadro analisado
+  let lastProg = performance.now(), lastVt = startAt, autoKick = 0, ph = 'começando', finishNow = false;
+  const kick = why => { if (!running || !fast) return; lastProg = performance.now(); if (!failed) failed = new Error(why); window.__kickNow = true; try { if (dec && dec.state !== 'closed') dec.close(); } catch (e) {} }; // fechar o decodificador solta qualquer espera por ele na hora // 'failed' tira o laço de qualquer espera (fila do decodificador, flush) e recomeça do quadro-chave antes do último quadro analisado
   const stuckW = setInterval(() => { if (!running || !fast) { clearInterval(stuckW); return; } if (ANA_PAUSE || document.hidden) { lastProg = performance.now(); return; }
     const idle = performance.now() - lastProg;
     if (idle > 10000 && autoKick < 3) { autoKick++; msg('A análise travou; continuando sozinha de onde parou…'); kick('travou'); return; } // destrava sozinho até 3 vezes seguidas
-    if (idle > 10000 && !$('rsKick')) { msg('A análise parece parada. <button id="rsKick" class="primary" style="min-height:40px;margin-top:6px">▶ Continuar</button>', true); $('rsKick').onclick = () => { msg('Continuando de onde parou…'); kick('continuar pelo botão'); }; } }, 2500);
+    if (idle > 10000 && !$('rsKick')) { let q = '?'; try { q = dec ? dec.state + '/' + dec.decodeQueueSize : '-'; } catch (e) {}
+      msg(`A análise parece parada em ${fmtT(lastVt)}. <button id="rsKick" class="primary" style="min-height:40px;margin:6px 6px 0 0">▶ Continuar</button><button id="rsFin" style="min-height:40px;margin-top:6px">■ Terminar com o que já foi contado</button><br><small style="opacity:.7">Código para o suporte: ${ph} · q ${q} · f ${done} · r ${recov} · v ${APPV}</small>`, true);
+      $('rsKick').onclick = () => { msg('Continuando de onde parou…'); kick('continuar pelo botão'); };
+      $('rsFin').onclick = () => { finishNow = true; msg('Terminando com os arremessos já contados…'); kick('terminar'); }; } }, 2500);
   let lastOutAt = performance.now(), recov = 0, skipped = 0, hard = false, lastFailK = -1, sameFail = 0, pausedMsg = false, lastSave = performance.now();
   const mkDec = () => { const d = new VideoDecoder({ output: onFrame, error: e => { failed = e; } }); d.configure(cfg); return d; };
   let dec; try { dec = mkDec(); } catch (e) { return false; }
@@ -7150,7 +7153,8 @@ async function fastAnalyze(file) {
     if (pausedMsg && !document.hidden) { pausedMsg = false; msg('Análise continuando de onde parou…'); }
     if (performance.now() - lastSave > 30000 && A.shots.length) { lastSave = performance.now(); try { saveCur(); } catch (e) {} }
     if (window.__forceResume && !failed) { window.__forceResume = false; failed = new Error('continuar pelo botão'); msg('Continuando de onde parou…'); } // guarda o parcial: um travamento não apaga o que já foi contado
-    if (failed) {
+    if (failed && finishNow) break;
+    if (failed) { ph = 'recuperando';
       recov++; try { dec.close(); } catch (e) {}
       if (done < 5 && recov >= 3) { hard = true; break; } // não decodifica nada: usa o modo compatível
       await whenVisible(); await sleep(Math.min(3000, 200 * recov));
@@ -7170,23 +7174,23 @@ async function fastAnalyze(file) {
     const a = S[i].off; let j = i, end = a;
     while (j < n && S[j].off === end && end - a < 8e6) { end += S[j].size; j++; }
     if (j === i) { j = i + 1; end = a + S[i].size; }
-    let buf; try { buf = await Promise.race([rdB(file, a, end - a), sleep(15000).then(() => { throw new Error('leitura do arquivo parada'); })]); } catch (e) { failed = e; continue; } // leitura do arquivo que não volta: tenta de novo em vez de ficar parado
+    ph = 'lendo o arquivo'; let buf; try { buf = await Promise.race([rdB(file, a, end - a), sleep(15000).then(() => { throw new Error('leitura do arquivo parada'); })]); } catch (e) { failed = e; continue; } // leitura do arquivo que não volta: tenta de novo em vez de ficar parado
     for (let k = i; k < j; k++) {
       const w0 = performance.now();
-      while (dec.decodeQueueSize > 12 && running && !failed) { await wait(); if (performance.now() - w0 > 10000 && performance.now() - lastOutAt > 10000 && !document.hidden) { failed = new Error('decodificador parado'); break; } }
+      ph = 'fila do decodificador'; while (dec.decodeQueueSize > 12 && running && !failed) { await wait(); if (performance.now() - w0 > 10000 && performance.now() - lastOutAt > 10000 && !document.hidden) { failed = new Error('decodificador parado'); break; } }
       if (!failed && done > 0 && !document.hidden && performance.now() - lastOutAt > 25000) { failed = new Error('sem quadros novos'); i = k; break; }
       if (!running || failed) { if (failed) i = k; break; }
       const x = S[k];
       try { dec.decode(new EncodedVideoChunk({ type: x.key ? 'key' : 'delta', timestamp: Math.round(x.cts / ts * 1e6), duration: Math.round((x.dur || 0) / ts * 1e6), data: buf.subarray(x.off - a, x.off - a + x.size) })); } catch (e) { failed = e; i = k; break; }
     }
     if (failed) continue;
-    i = j;
+    i = j; ph = 'decodificando';
     await wait();
   }
-  if (!failed && running) { try { await Promise.race([dec.flush(), sleep(20000)]); } catch (e) { failed = e; } }
+  if (!failed && running) { ph = 'fim do vídeo'; try { await Promise.race([dec.flush(), sleep(20000)]); } catch (e) { failed = e; } }
   // conferência final: se faltou o fim do vídeo (o decodificador caiu no último trecho), volta e completa
   const lastFr = S.reduce((m, x) => Math.max(m, tmS(x)), 0);
-  if (!hard && running && nextT < lastFr - 0.6 && recov < 400) { if (!failed) failed = new Error('fim incompleto'); i = keyBefore(Math.max(0, nextT - 0.05)); continue; }
+  if (!hard && !finishNow && running && nextT < lastFr - 0.6 && recov < 400) { if (!failed) failed = new Error('fim incompleto'); i = keyBefore(Math.max(0, nextT - 0.05)); continue; }
   break;
   }
   try { dec.close(); } catch (e) {}
