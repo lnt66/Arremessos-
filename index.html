@@ -598,7 +598,6 @@ body[data-t="coach"] .coCs{display:flex!important;margin:2px 0 10px;gap:6px}.coC
         <div class="calin">
           <label>Da cesta até a parede esquerda <input type="number" id="cmL" min="0" max="30" step="0.1" inputmode="decimal"> m</label>
           <label>Da cesta até a parede direita <input type="number" id="cmR" min="0" max="30" step="0.1" inputmode="decimal"> m</label>
-          <label>Altura do aro <input type="number" id="cmH" min="2" max="3.5" step="0.01" inputmode="decimal"> m <small style="color:var(--mute)">(oficial: 3,05)</small></label>
           <label>Distância da câmera até a cesta <input type="number" id="cmC" min="2" max="25" step="0.1" inputmode="decimal"> m</label>
           <label class="row"><input type="checkbox" id="cmCA"> Medir a distância sozinho pelo tamanho do aro</label>
           <label>Tabela virada para a esquerda <input type="number" id="cmV" min="0" max="80" step="1" inputmode="numeric"> graus</label>
@@ -1168,7 +1167,7 @@ function createAnalyzer(opt) {
       // onde você estava: sua silhueta no lançamento, usando a sua altura como régua
       let gp = null; const pf = LOG.filter(q => q.pl && q.t >= t0 - 0.5 && q.t <= t0 + 0.15);
       if (pf.length && opt.camDist > 0) { let bq = pf[0]; for (const q of pf) if (q.pl[3] - q.pl[1] > bq.pl[3] - bq.pl[1]) bq = q;
-        const hp = bq.pl[3] - bq.pl[1], ht = (opt.profile && opt.profile.height || 1.81) * 1.1; // braços subindo no arremesso
+        const hp = bq.pl[3] - bq.pl[1], ht = MYH() * 1.1; // braços subindo no arremesso
         if (hp > w * 2) { const Dh = opt.camDist, f = w * Dh / 0.45, Dp = Math.min(Dh * 1.6, f * ht / hp), X = ((bq.pl[0] + bq.pl[2]) / 2 - W / 2) * Dp / f, Xh = (h.cx - W / 2) * Dh / f;
           gp = { dx: X - Xh, dz: Dh - Dp, dist: Math.hypot(X - Xh, Dh - Dp), by: 'corpo' }; } }
       const ev2 = entryVy(e); if (lo && ev2 && ev2.vy > 0) stats.push({ flight: e.t0 - lo.t, vy: ev2.vy, apex: (rimY - Math.min(...back.map(f => f.b.y))) / w, rel: (lo.b.y - rimY) / w });
@@ -1406,7 +1405,7 @@ $('luz').value = store('arremessos-luz') || 'auto'; $('luz').onchange = e => sto
 const FNORM = 0.4552; // distância focal ÷ largura da imagem, medida no seu vídeo de referência (aro de 0,45 m a 7 m)
 let camAutoD = null;
 try { // versão do app: aparece embaixo do título; quando você volta ao app e há versão nova publicada, ele recarrega sozinho (se não estiver analisando nem ao vivo)
-const APPV = '2026-12-10.1';
+const APPV = '2026-12-10.2';
 setTimeout(() => { const el = document.getElementById('appV'); if (el) el.textContent = 'Versão ' + APPV; }, 0);
 async function appUpd() { try { if (!/github\.io$/.test(location.hostname) || document.hidden) return; if (typeof running !== 'undefined' && running) return; if (typeof live !== 'undefined' && live) return; if (typeof PRE !== 'undefined' && PRE) return; if (typeof markMode !== 'undefined' && markMode) return; if (typeof fast !== 'undefined' && fast) return;
   const t = await (await fetch(location.pathname, { cache: 'no-store' })).text(), m = t.match(/const APPV = '([^']+)'/); if (m && m[1] !== APPV) location.reload(); } catch (e) {} }
@@ -1427,8 +1426,9 @@ function camMeasure() { // chamado quando o aro está achado
   const d = FNORM * proc.width * 0.45 / h.w; if (!(d > 2 && d < 25)) return;
   camAutoD = d; $('cam').value = d.toFixed(1); A.setCam(d); try { syncCam(); } catch (e) {}
 }
-const MYH = () => { const v = +String(store('arremessos-altura') || '').replace(',', '.'); return v > 1.3 && v < 2.3 ? v : 1.83; }; // sua altura (m)
-function RIMH() { try { return CM && CM.H ? CM.H : 3.05; } catch (e) { return 3.05; } }
+const MYH = () => { const v = +String(store('arremessos-altura') || '').replace(',', '.'); return v > 1.3 && v < 2.3 ? v : 1.82; }; // sua altura (m): a que você informou, nunca calculada
+try { if (localStorage.getItem('arremessos-altura-v182') !== '1') { localStorage.setItem('arremessos-altura', '1.82'); localStorage.setItem('arremessos-altura-v182', '1'); } } catch (e) {}
+function RIMH() { return 3.05; } // altura do aro: sempre 3,05 m (oficial), nunca calculada
 const SIDE_DEG = 25; // centro = até 25° para cada lado da linha reta que sai da cesta
 function sideIdx(c) { const a = Math.atan2(c.x, Math.max(0.05, c.y)) * 180 / Math.PI; return a < -SIDE_DEG ? 0 : a > SIDE_DEG ? 2 : 1; }
 function toCourt(g) { // não existe arremesso atrás da tabela: a quadra acaba logo atrás do aro
@@ -3162,6 +3162,7 @@ function renderCamSt() { const el = $('camSt'); if (!el) return; let c = null; t
 try { renderCamSt(); } catch (e) {}
 // ---------- posição da câmera informada por você
 (() => { const o = (() => { try { return JSON.parse(store('arremessos-camman') || 'null') || {}; } catch (e) { return {}; } })();
+  if (store('arremessos-camh-fix') !== '1') { if (o.h && o.h >= 2.5) { o.h = null; store('arremessos-camman', JSON.stringify(o)); setTimeout(() => { try { msg('⚠️ A altura do celular salva estava errada (o app tinha colocado a altura do aro, 3,05 m). Meça com a trena do chão até o celular e informe em Ajustes → Posição da câmera.'); } catch (e) {} }, 1500); } store('arremessos-camh-fix', '1'); }
   $('cmOn').checked = !!o.on; $('cmD').value = o.d || ''; $('cmX').value = o.x || ''; $('cmS').value = String(o.s || 0); $('cmH').value = o.h || '';
   const num = id => { const v = +String($(id).value || '').replace(',', '.'); return isFinite(v) && v > 0 ? v : null; };
   $('cmSave').onclick = () => { const d = num('cmD'); if ($('cmOn').checked && !(d > 1.5 && d < 20)) { $('cmMsg').textContent = 'Informe a distância da cesta até a câmera (entre 1,5 e 20 m).'; return; }
@@ -4053,8 +4054,8 @@ function playOf(mv) { // nome da jogada e a sequência na ordem em que aconteceu
 const mvTxt = mv => !mv ? '' : [mv.ty ? MVT[mv.ty] : '', ...(mv.fl || []).filter(f => f !== 'sem' || !mv.ty || mv.ty !== 'bandeja').map(f => f === 'pull' && mv.nd ? `depois de ${mv.nd} ${mv.nd === 1 ? 'drible' : 'dribles'}` : MVF[f])].filter(Boolean).join(' · ');
 
 let CM = { L: 4.5, R: 0.3, B: 3.6, V: 25, H: 3.05 }; try { CM = Object.assign(CM, JSON.parse(store('arremessos-quadra-medidas') || '{}')); } catch (e) {}
-$('cmH').value = CM.H; $('cmL').value = CM.L; $('cmR').value = CM.R; $('cmB').value = CM.B; $('cmV').value = CM.V;
-for (const id of ['cmL', 'cmR', 'cmB', 'cmV', 'cmH']) $(id).onchange = () => { CM = { L: Math.max(0, +String($('cmL').value).replace(',', '.') || 0), R: Math.max(0, +String($('cmR').value).replace(',', '.') || 0), B: Math.max(0, +String($('cmB').value).replace(',', '.') || 0), V: Math.max(0, Math.min(80, +$('cmV').value || 0)), H: Math.max(2, Math.min(3.5, +String($('cmH').value).replace(',', '.') || 3.05)) }; store('arremessos-quadra-medidas', JSON.stringify(CM)); applyGeo(); render(); saveCur(); renderFloor(); court(); };
+CM.H = 3.05; $('cmL').value = CM.L; $('cmR').value = CM.R; $('cmB').value = CM.B; $('cmV').value = CM.V;
+for (const id of ['cmL', 'cmR', 'cmB', 'cmV']) $(id).onchange = () => { CM = { L: Math.max(0, +String($('cmL').value).replace(',', '.') || 0), R: Math.max(0, +String($('cmR').value).replace(',', '.') || 0), B: Math.max(0, +String($('cmB').value).replace(',', '.') || 0), V: Math.max(0, Math.min(80, +$('cmV').value || 0)), H: 3.05 }; store('arremessos-quadra-medidas', JSON.stringify(CM)); applyGeo(); render(); saveCur(); renderFloor(); court(); };
 // distância da câmera também na aba Quadra (a mesma dos Ajustes)
 function syncCam() { $('cmC').value = $('cam').value; $('cmCA').checked = $('camAuto').checked; }
 $('cmC').onchange = () => { $('cam').value = String($('cmC').value).replace(',', '.'); $('cam').onchange({ target: $('cam') }); syncCam(); };
@@ -4065,7 +4066,7 @@ function renderFloor() {
   if (!F) { $('floorSt').innerHTML = `<div class="lr"><span>Altura da câmera</span><b class="ok">${FLOOR0.hc.toFixed(2).replace('.', ',')} m (da imagem de referência)</b></div><p class="note">Distâncias medidas pelos seus pés no chão. O app vai refinando sozinho com o reconhecimento do corpo: ${FLOOR.obs.length} de 8 posições suas vistas.</p>`; return; }
   const ph = proc.height || 270, rim = h && h.w ? (F.y0 * ph - h.y) / h.w * 0.45 + F.hc : null;
   $('floorSt').innerHTML = `<div class="lr"><span>Posições suas estudadas</span><b class="ok">${F.n}</b></div><div class="lr"><span>Altura da câmera (medida)</span><b class="ok">${F.hc.toFixed(2).replace('.', ',')} m</b></div>` +
-    (rim ? `<div class="lr"><span>Altura do aro calculada (conferência; a sua é ${String(RIMH()).replace('.', ',')} m)</span><b class="${Math.abs(rim - RIMH()) < 0.35 ? 'ok' : 'wait'}">${rim.toFixed(2).replace('.', ',')} m</b></div>` : '') +
+    `<div class="lr"><span>Altura do aro (fixa)</span><b class="ok">3,05 m</b></div>` +
     `<p class="note">As distâncias dos arremessos agora são medidas pelos seus pés no chão.</p>`;
 }
 renderFloor();
