@@ -1405,7 +1405,7 @@ $('luz').value = store('arremessos-luz') || 'auto'; $('luz').onchange = e => sto
 const FNORM = 0.4552; // distância focal ÷ largura da imagem, medida no seu vídeo de referência (aro de 0,45 m a 7 m)
 let camAutoD = null;
 try { // versão do app: aparece embaixo do título; quando você volta ao app e há versão nova publicada, ele recarrega sozinho (se não estiver analisando nem ao vivo)
-const APPV = '2026-12-10.2';
+const APPV = '2026-12-10.3';
 setTimeout(() => { const el = document.getElementById('appV'); if (el) el.textContent = 'Versão ' + APPV; }, 0);
 async function appUpd() { try { if (!/github\.io$/.test(location.hostname) || document.hidden) return; if (typeof running !== 'undefined' && running) return; if (typeof live !== 'undefined' && live) return; if (typeof PRE !== 'undefined' && PRE) return; if (typeof markMode !== 'undefined' && markMode) return; if (typeof fast !== 'undefined' && fast) return;
   const t = await (await fetch(location.pathname, { cache: 'no-store' })).text(), m = t.match(/const APPV = '([^']+)'/); if (m && m[1] !== APPV) location.reload(); } catch (e) {} }
@@ -1536,9 +1536,9 @@ function loop() {
   if (vid.requestVideoFrameCallback) vid.requestVideoFrameCallback(go); else requestAnimationFrame(() => go()); // ao vivo também: só quadros novos da câmera (a tela a 60 Hz repetia quadros e gastava o celular à toa)
 }
 
-let LFPS = 0, LFN = 0, LFT = 0;
+let LFPS = 0, LFN = 0, LFT = 0; const LD = { fs: 0, fn: 0, fmin: 99, gc: 0, drop: 0, anc: 0, pms: 0, pn: 0, lfu: 0, lfOff: 0 };
 function step(mt) {
-  if (live) { const n = performance.now(); LFN++; if (!LFT) LFT = n; else if (n - LFT >= 3000) { LFPS = Math.round(LFN * 1000 / (n - LFT)); LFN = 0; LFT = n; } } // quadros por segundo de verdade que a análise recebe
+  if (live) { const n = performance.now(); LFN++; if (!LFT) LFT = n; else if (n - LFT >= 3000) { LFPS = Math.round(LFN * 1000 / (n - LFT)); LFN = 0; LFT = n; LD.fs += LFPS; LD.fn++; LD.fmin = Math.min(LD.fmin, LFPS); } } // quadros por segundo de verdade que a análise recebe
   const src = demo ? demoC : vid, vw = demo ? 480 : vid.videoWidth, vh = demo ? 270 : vid.videoHeight; if (!vw) return;
   analyze(src, vw, vh, 0, live ? (performance.now() - startT) / 1000 : mt, true);
 }
@@ -4176,7 +4176,7 @@ function lpGrab() {
 // ---------- pés ao vivo: fotinhas leves do seu corpo a cada 0,12 s; em cada arremesso o esqueleto olha só 3–5 fotos antes da soltura e acha calcanhar e ponta do pé ----------
 const LF = { buf: [], i: 0, P: null, res: [] };
 function lfGrab() {
-  if (!live || LP.on || mk || !running || !vid.videoWidth) return; const now = (performance.now() - startT) / 1000;
+  if (!live || LP.on || LD.lfOff || !LF.P || mk || !running || !vid.videoWidth) return; const now = (performance.now() - startT) / 1000;
   const box = A.plBox(now - 0.3, now + 0.01); if (!box) return;
   const bw = box[2] - box[0], bh = box[3] - box[1], cxm = (box[0] + box[2]) / 2, cym = (box[1] + box[3]) / 2, hh = Math.max(bh * 1.4, bw * 1.2, 50), ww = Math.max(bw * 1.6, hh * 0.75), ph = proc.height || 270;
   const crop = [Math.max(0, cxm - ww / 2), Math.max(0, cym - hh / 2), 0, 0]; crop[2] = Math.min(480 - crop[0], ww); crop[3] = Math.min(ph - crop[1], hh);
@@ -4187,9 +4187,9 @@ function lfGrab() {
   if (NIGHT.g > 1.05) nightAdd(g, e.c, e.c.width, e.c.height); e.t = now; e.crop = crop;
 }
 async function lfFeet(sh) {
-  const P = LF.P; if (!P) return false; const Fr = LF.buf.filter(f => f && f.t >= sh.t - 1.4 && f.t <= sh.t - 0.02).sort((a, b) => a.t - b.t); if (!Fr.length) return false;
+  const P = LF.P; if (!P || LD.lfOff) return false; let Fr = LF.buf.filter(f => f && f.t >= sh.t - 1.1 && f.t <= sh.t - 0.02).sort((a, b) => a.t - b.t); if (!Fr.length) return false; if (Fr.length > 6) { const k = Fr.length / 6; Fr = [0, 1, 2, 3, 4, 5].map(i => Fr[Math.min(Fr.length - 1, Math.round(i * k + k - 1))]); } // no máximo 6 fotos por arremesso
   const pts = [];
-  for (const f of Fr) { try { poseTs += 40; const r = P.detectForVideo(f.c, poseTs), lm = r && r.landmarks && r.landmarks[0]; if (!lm) continue;
+  for (const f of Fr) { try { await sleep(0); if (!live) return false; const t0 = performance.now(); poseTs += 40; const r = P.detectForVideo(f.c, poseTs), lm = r && r.landmarks && r.landmarks[0]; const dt = performance.now() - t0; LD.pms += dt; LD.pn++; if (LD.pn >= 4 && LD.pms / LD.pn > 90) { LD.lfOff = 1; return false; } if (!lm) continue; // celular lento para o esqueleto: desliga os pés pelo corpo e volta à medida pelo contorno
       const ok = i => lm[i] && (lm[i].visibility == null || lm[i].visibility > 0.3), ids = [29, 30, 31, 32].filter(ok); if (ids.length < 2 || !ok(0)) continue;
       const X = ids.reduce((t, i) => t + lm[i].x, 0) / ids.length, Y = Math.max(...ids.map(i => lm[i].y)), hpx = (Y - lm[0].y) * f.crop[3]; if (hpx < 25) continue; // corpo inteiro e em pé
       pts.push([f.crop[0] + X * f.crop[2], f.crop[1] + Y * f.crop[3], f.t, hpx]); } catch (e) {} }
@@ -4204,7 +4204,7 @@ async function lfFeet(sh) {
   else { const tl = pts[pts.length - 1][2], L = pts.filter(p => p[2] >= tl - 0.3), ly = Math.max(...L.map(p => p[1])); G = L.filter(p => p[1] >= ly - tol); } // sem salto: onde você está na hora de soltar
   const f = [mdn(G.map(p => p[0])) / 480, mdn(G.map(p => p[1])) / ph];
   const box = A.plBox(sh.t - 1.4, sh.t); if (box && Math.abs(f[1] * ph - box[3]) > (box[3] - box[1]) * 0.6) return false; // longe demais do seu corpo: não confia
-  LF.res = LF.res.filter(r => Math.abs(r.t - sh.t) > 0.3); LF.res.push({ t: sh.t, f }); if (LF.res.length > 400) LF.res.shift(); return true;
+  LF.res = LF.res.filter(r => Math.abs(r.t - sh.t) > 0.3); LF.res.push({ t: sh.t, f }); LD.lfu++; if (LF.res.length > 400) LF.res.shift(); return true;
 }
 function lfApply() { if (!LF.res.length) return; for (const s of A.shots) { if (s.manual) continue; const r = LF.res.find(q => Math.abs(q.t - s.t) < 0.3); if (r) { s.foot = r.f; s.footP = 1; } } } // pé do esqueleto vale mais que a caixa do corpo
 async function lpShot(sh) { // roda o esqueleto nos recortes do arremesso
@@ -4711,11 +4711,11 @@ async function liveStart() {
   stopAll(); msg('');
   try { stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: facing, width: { ideal: 1920 }, height: { ideal: 1080 }, frameRate: { ideal: 30 } }, audio: false }); }
   catch (e) { exitFull(); msg('A câmera não abriu. Abra o app pelo endereço do GitHub no Chrome e permita o uso da câmera.'); return; }
-  vid.srcObject = stream; vid.removeAttribute('src'); live = true; LFPS = 0; LFN = 0; LFT = 0;
+  vid.srcObject = stream; vid.removeAttribute('src'); live = true; LFPS = 0; LFN = 0; LFT = 0; Object.assign(LD, { fs: 0, fn: 0, fmin: 99, gc: 0, drop: 0, anc: 0, pms: 0, pn: 0, lfu: 0, lfOff: 0 }); GATE.warned = 0;
   await vid.play().catch(() => {}); recParts = []; recBar(); recStart(stream);
   try { wakeL = await navigator.wakeLock.request('screen'); } catch (e) { wakeL = null; }
   LP.buf = []; LP.saved = []; LP.q = []; LP.busy = false; LP.ok = 0; LP.fail = 0; LP.on = !!(PROG && PROG.p && (PROG.p.coach || PROG.p.pers)); // ao vivo livre: só aro, linhas, lugar e cesta (o esqueleto pesava no celular e a bola perdia quadros); esqueleto só nos treinos do treinador if (LP.on) loadPose().catch(() => {}); const lpT = setInterval(() => { if (!live) { clearInterval(lpT); setTimeout(() => { LP.buf = []; }, 1500); return; } try { lpGrab(); } catch (e) {} }, 83); // treinos do treinador: 12 fotos leves por segundo, analisadas na hora (25 fotos grandes pesavam e a bola perdia quadros)
-  LF.buf = []; LF.i = 0; LF.res = []; LF.busy = 0; LF.tried = []; loadPose().then(P => { LF.P = P; }).catch(() => {}); SPOT.ok = null; SPOT.i = -1; const spT = setInterval(() => { if (!live) { clearInterval(spT); return; } try { spotTick(); } catch (e) {} }, 300);
+  LF.buf = []; LF.i = 0; LF.res = []; LF.busy = 0; LF.tried = []; setTimeout(() => { if (live && !LP.on) loadPose().then(P => { LF.P = P; }).catch(() => {}); }, 4000); // carrega o modelo depois que a câmera já estabilizou SPOT.ok = null; SPOT.i = -1; const spT = setInterval(() => { if (!live) { clearInterval(spT); return; } try { spotTick(); } catch (e) {} }, 300);
   const lfT = setInterval(() => { if (!live) { clearInterval(lfT); setTimeout(() => { LF.buf = []; }, 1500); return; } try { lfGrab(); } catch (e) {} }, 100);
   SNAP.buf = []; SNAP.touchAt = 0; const snapT = setInterval(() => { if (!live) return clearInterval(snapT); try { snapGrab(); } catch (e) {} }, 400);
   window.__calDone = 0; vcStart(); GATE = { aro: false, lin: false, ask: false, bad: 0 }; try { gateHide(); } catch (e) {} talkMem = { recD: null, recS: null, lastInc: 0, lastDica: 0 }; NIGHT.g = 1; const nightT = setInterval(() => { if (!live) { clearInterval(nightT); vid.style.filter = ''; return; } try { nightTick(); vid.style.filter = nightFilter() === 'none' ? '' : nightFilter(); } catch (e) {} }, 2000); setTimeout(camLight, 3500);
@@ -4727,7 +4727,7 @@ async function liveStart() {
   $('bLive').classList.add('on'); $('bLive').textContent = '■ Parar o ao vivo'; $('bStop').hidden = true; $('hud').hidden = false; hudUpdate();
   progHud(); if (PROG) pgSay(`${PROG.p.name}. Vou achar o aro primeiro.`, true);
   setTimeout(() => { if (live && !calib && A.hoop) liveMarks(300).catch(() => {}); }, 1600);
-  const ancT = setInterval(() => { if (!live) return clearInterval(ancT); try { const nt = (performance.now() - startT) / 1000, pts = A.plPts(nt - 1.5, nt); if (!mk && running && !pts.some(q => q.b) && gateOpen() && ancLoad()) { if (ancCheck('Câmera mexeu: aro ajustado ✓')) GATE.bad = 0; else if (++GATE.bad >= 2) { GATE.aro = false; GATE.bad = 0; gateAsk('A câmera parece ter mexido muito.'); if ($('spk').checked) say('A câmera mexeu. Confira o aro.', true); } } } catch (e) {} }, 20000); // se esbarrar no celular no meio do treino // aro salvo: encaixa as linhas (e o aro) na câmera de hoje
+  const ancT = setInterval(() => { if (!live) return clearInterval(ancT); try { const nt = (performance.now() - startT) / 1000, pts = A.plPts(nt - 1.5, nt); if (!mk && running && !pts.some(q => q.b) && gateOpen() && ancLoad()) { const a = ancLoad(), r = ancFind(a); if (r && r.q <= 0.55 && Math.hypot(r.dx, r.dy) < 6) GATE.bad = 0; else if (++GATE.bad >= 3 && !GATE.warned) { GATE.warned = 1; LD.anc++; say('Se a câmera mexeu, confira o aro na tela. Continuo contando.', true); } } } catch (e) {} }, 20000); // se esbarrar no celular no meio do treino // aro salvo: encaixa as linhas (e o aro) na câmera de hoje
   status('Ao vivo: procurando o aro…', 'warn'); if ($('spk').checked && !PROG) say(GOAL ? `Série de ${GOAL} arremessos. Pode começar.` : 'Pode começar.', true);
   const lightSamples = []; let t0 = performance.now();
   loop();
@@ -4744,14 +4744,15 @@ async function liveStart() {
     if (lightSamples.length < 6 && proc.width) { lightSamples.push(pctx.getImageData(0, 0, proc.width, proc.height).data.slice()); if (lightSamples.length === 6) { const nt = setLight(lightSamples); A.setThr(nt ? 55 * Math.pow(GAINV, 0.25) : 55); if (nt) msg('Modo noturno ligado.'); } }
     const now = (performance.now() - startT) / 1000;
     A.finalize(); if (VC.del.length) for (let i = A.shots.length - 1; i >= 0; i--) if (VC.del.some(t => Math.abs(t - A.shots[i].t) < 0.6)) A.remove(i); try { classifyAll(); } catch (e) {}
+    if (!gateOpen()) LD.gc++;
     try { lfApply(); setFeet(); applyGeo(); } catch (e) {} // distância pelos pés e pelas marcas do chão já no ao vivo
-    if (LF.P && !LF.busy) { const nx = A.shots.find(x => !x.manual && now - x.t > 0.2 && !LF.res.some(r => Math.abs(r.t - x.t) < 0.3) && !(LF.tried || []).some(t => Math.abs(t - x.t) < 0.3)); if (nx) { LF.busy = 1; (LF.tried = LF.tried || []).push(nx.t); lfFeet(nx).then(ok => { LF.busy = 0; if (ok) { try { lfApply(); applyGeo(); render(); } catch (e) {} } }, () => { LF.busy = 0; }); } } // um arremesso por vez, logo que ele aparece
+    if (LF.P && !LF.busy) { const nx = A.shots.find(x => !x.manual && now - x.t > 1.0 && !LF.res.some(r => Math.abs(r.t - x.t) < 0.3) && !(LF.tried || []).some(t => Math.abs(t - x.t) < 0.3)); if (nx) { LF.busy = 1; (LF.tried = LF.tried || []).push(nx.t); lfFeet(nx).then(ok => { LF.busy = 0; if (ok) { try { lfApply(); applyGeo(); render(); } catch (e) {} } }, () => { LF.busy = 0; }); } } // um arremesso por vez, logo que ele aparece
     const S = A.shots;
     for (const sh of S.slice()) {
       if (sh.manual) continue;
       if (sh.tx != null ? now - sh.tx < 0.6 : (now - (sh.ta || sh.t + 1.2) < 1.2 || (sh.te != null && now - sh.te < 1.0))) continue; // fala logo que a bola passou pela altura do aro (ou saiu dele)
       if (liveSaid.some(t => Math.abs(t - sh.t) < 1)) continue;
-      if (!gateOpen()) { const ix = A.shots.indexOf(sh); if (ix >= 0) A.remove(ix); continue; } // sem aro e linhas confirmados, não conta
+      if (!gateOpen()) { const ix = A.shots.indexOf(sh); if (ix >= 0) { A.remove(ix); LD.drop++; } continue; } // sem aro e linhas confirmados, não conta
       liveSaid.push(sh.t); flash(sh.made); if ($('bip').checked) beep(sh.made);
       if (PROG) { try { lfApply(); setFeet(); applyGeo(); classifyAll(); } catch (e) {} const shP = A.shots.find(x => x.t === sh.t) || sh;
         const goP = () => { if (LP.on && PROG.p && PROG.p.st[PROG.i] && (PROG.p.coach || PROG.p.pers || (AV.esqModo === 'vivo' && PROG.p.st[PROG.i].iv))) lpQueue(shP, () => progShot(shP)); /* treino pessoal também: esqueleto ANTES de avaliar */ else { if (LP.on) { if (AV.esqModo === 'vivo') lpQueue(shP); else lpKeep(shP); } progShot(shP); } };
@@ -4790,13 +4791,23 @@ function liveStop() {
   if (LP.on && AV.esqModo !== 'vivo' && !confOn) setTimeout(() => lpAfter().catch(e => console.error(e)), 2500); // esqueleto dos arremessos, em segundo plano
   if (AV.rev !== false && A.shots.length && !wasProg && !confOn) setTimeout(() => { try { revOpen(); } catch (e) { console.error(e); } }, 3000);
   status('Treino ao vivo salvo: ' + A.shots.length + ' arremessos', 'on');
+  try { const d = A.diag(), h = d.hoop, pc = v => d.frames ? Math.round(100 * v / d.frames) + '%' : '–', fa = LD.fn ? Math.round(LD.fs / LD.fn) : 0;
+    const rel = [`Relatório do ao vivo (${($('appV') || {}).textContent || ''}) — ${new Date().toLocaleString('pt-BR')}`, `Duração ${Math.round(end / 60)} min · ${A.shots.length} arremessos contados · ${A.shots.filter(x => x.made).length} cestas`,
+      `Quadros/s: média ${fa || '?'}, mínimo ${LD.fmin < 99 ? LD.fmin : '?'} · imagem ${vid.videoWidth || '?'}×${vid.videoHeight || '?'}`,
+      `Contagem pausada: ${LD.gc} s · arremessos descartados por pausa: ${LD.drop} · alertas de câmera mexida: ${LD.anc}`,
+      `Bola vista em ${pc(d.ballFrames)} dos quadros (tamanho ${Math.round(d.ballSize || 0)} px) · acima do aro em ${d.aboveRim} quadros · passagens descartadas: ${d.rejected || 0}`,
+      `Aro: ${h ? Math.round(100 * h.cx / d.W) + '% da largura, ' + Math.round(100 * h.y / d.H) + '% da altura, ' + Math.round(h.w) + ' px' : 'não achado'} · linhas: ${MARKS && MARKS.H ? 'marcadas' : 'sem linhas'}`,
+      `Pés pelo esqueleto: ${LD.lfu} arremessos · ${LD.pn ? Math.round(LD.pms / LD.pn) + ' ms por foto' : 'modelo não usado'}${LD.lfOff ? ' · DESLIGADO (celular lento)' : ''}`,
+      `Distâncias: ${A.shots.map(x => x.geo && x.geo.dist != null ? x.geo.dist.toFixed(1) : '?').join(' ')}`].join('\n');
+    store('arremessos-relatorio-vivo', rel);
+    setTimeout(() => { msg(`📋 Relatório deste treino pronto. <button id="rsRel" class="primary" style="min-height:44px;margin-top:6px">Copiar relatório</button> <span class="note">cole na conversa com o Claude</span>`, true); }, 3500); } catch (e) { console.error(e); }
   if ($('spk').checked && !wasProg && AV.say.fim) say(summaryText() + (A.shots.some(x => x.geo && x.geo.dist != null) ? ` Média de distância: ${fmtM(A.shots.filter(x => x.geo && x.geo.dist != null).reduce((t, x, i, L) => t + x.geo.dist / L.length, 0))}.` : ''), true);
   if (wasProg) { cur.src = 'Treino: ' + wasProg.p.name; saveCur(); renderProgs(); }
   setTimeout(() => { try { checkAch(true); } catch (e) {} }, 800);
 }
 $('bLive').onclick = () => { if (live) liveStop(); else liveStart(); };
 $('bRecSave').onclick = () => recSave().catch(e => msg('Não consegui salvar o vídeo: ' + e.message));
-$('msg').addEventListener('click', e => { if (e.target && e.target.id === 'rsRev') revOpen(); if (e.target && e.target.id === 'rsRec') recSave().catch(x => msg('Não consegui salvar o vídeo: ' + x.message)); });
+$('msg').addEventListener('click', e => { if (e.target && e.target.id === 'rsRel') { const t = store('arremessos-relatorio-vivo') || ''; (navigator.clipboard ? navigator.clipboard.writeText(t) : Promise.reject()).then(() => { e.target.textContent = 'Copiado ✓'; }, () => { prompt('Copie o relatório:', t); }); } if (e.target && e.target.id === 'rsRev') revOpen(); if (e.target && e.target.id === 'rsRec') recSave().catch(x => msg('Não consegui salvar o vídeo: ' + x.message)); });
 // ---------- perfil do jogador ----------
 const clamp99 = v => Math.max(1, Math.min(99, Math.round(v)));
 const rate = (v, v50, v90) => v == null || !isFinite(v) ? null : clamp99(50 + (v - v50) * 40 / (v90 - v50)); // 50 = bom para treino em casa, 90 = excelente
