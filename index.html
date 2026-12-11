@@ -1167,7 +1167,7 @@ function createAnalyzer(opt) {
       // onde você estava: sua silhueta no lançamento, usando a sua altura como régua
       let gp = null; const pf = LOG.filter(q => q.pl && q.t >= t0 - 0.5 && q.t <= t0 + 0.15);
       if (pf.length && opt.camDist > 0) { let bq = pf[0]; for (const q of pf) if (q.pl[3] - q.pl[1] > bq.pl[3] - bq.pl[1]) bq = q;
-        const hp = bq.pl[3] - bq.pl[1], ht = MYH() * 1.1; // braços subindo no arremesso
+        const hp = bq.pl[3] - bq.pl[1], ht = (typeof MYH === 'function' ? MYH() : (opt.myH || 1.82)) * 1.1; // braços subindo no arremesso (no trabalhador da análise MYH não existe)
         if (hp > w * 2) { const Dh = opt.camDist, f = w * Dh / 0.45, Dp = Math.min(Dh * 1.6, f * ht / hp), X = ((bq.pl[0] + bq.pl[2]) / 2 - W / 2) * Dp / f, Xh = (h.cx - W / 2) * Dh / f;
           gp = { dx: X - Xh, dz: Dh - Dp, dist: Math.hypot(X - Xh, Dh - Dp), by: 'corpo' }; } }
       const ev2 = entryVy(e); if (lo && ev2 && ev2.vy > 0) stats.push({ flight: e.t0 - lo.t, vy: ev2.vy, apex: (rimY - Math.min(...back.map(f => f.b.y))) / w, rel: (lo.b.y - rimY) / w });
@@ -1405,7 +1405,7 @@ $('luz').value = store('arremessos-luz') || 'auto'; $('luz').onchange = e => sto
 const FNORM = 0.4552; // distância focal ÷ largura da imagem, medida no seu vídeo de referência (aro de 0,45 m a 7 m)
 let camAutoD = null;
 try { // versão do app: aparece embaixo do título; quando você volta ao app e há versão nova publicada, ele recarrega sozinho (se não estiver analisando nem ao vivo)
-const APPV = '2026-12-10.3';
+const APPV = '2026-12-10.4';
 setTimeout(() => { const el = document.getElementById('appV'); if (el) el.textContent = 'Versão ' + APPV; }, 0);
 async function appUpd() { try { if (!/github\.io$/.test(location.hostname) || document.hidden) return; if (typeof running !== 'undefined' && running) return; if (typeof live !== 'undefined' && live) return; if (typeof PRE !== 'undefined' && PRE) return; if (typeof markMode !== 'undefined' && markMode) return; if (typeof fast !== 'undefined' && fast) return;
   const t = await (await fetch(location.pathname, { cache: 'no-store' })).text(), m = t.match(/const APPV = '([^']+)'/); if (m && m[1] !== APPV) location.reload(); } catch (e) {} }
@@ -1427,6 +1427,7 @@ function camMeasure() { // chamado quando o aro está achado
   camAutoD = d; $('cam').value = d.toFixed(1); A.setCam(d); try { syncCam(); } catch (e) {}
 }
 const MYH = () => { const v = +String(store('arremessos-altura') || '').replace(',', '.'); return v > 1.3 && v < 2.3 ? v : 1.82; }; // sua altura (m): a que você informou, nunca calculada
+globalThis.MYH = MYH; // visível também fora deste bloco (o analisador do ao vivo usa)
 try { if (localStorage.getItem('arremessos-altura-v182') !== '1') { localStorage.setItem('arremessos-altura', '1.82'); localStorage.setItem('arremessos-altura-v182', '1'); } } catch (e) {}
 function RIMH() { return 3.05; } // altura do aro: sempre 3,05 m (oficial), nunca calculada
 const SIDE_DEG = 25; // centro = até 25° para cada lado da linha reta que sai da cesta
