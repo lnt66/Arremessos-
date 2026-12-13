@@ -1405,7 +1405,7 @@ $('luz').value = store('arremessos-luz') || 'auto'; $('luz').onchange = e => sto
 const FNORM = 0.4552; // distância focal ÷ largura da imagem, medida no seu vídeo de referência (aro de 0,45 m a 7 m)
 let camAutoD = null;
 try { // versão do app: aparece embaixo do título; quando você volta ao app e há versão nova publicada, ele recarrega sozinho (se não estiver analisando nem ao vivo)
-const APPV = '2026-12-13.1';
+const APPV = '2026-12-13.2';
 setTimeout(() => { const el = document.getElementById('appV'); if (el) el.textContent = 'Versão ' + APPV; }, 0);
 async function appUpd() { try { if (!/github\.io$/.test(location.hostname) || document.hidden) return; if (typeof running !== 'undefined' && running) return; if (typeof live !== 'undefined' && live) return; if (typeof PRE !== 'undefined' && PRE) return; if (typeof markMode !== 'undefined' && markMode) return; if (typeof fast !== 'undefined' && fast) return;
   const t = await (await fetch(location.pathname, { cache: 'no-store' })).text(), m = t.match(/const APPV = '([^']+)'/); if (m && m[1] !== APPV) location.reload(); } catch (e) {} }
@@ -2189,7 +2189,7 @@ let hist = [], cur = null, viewSess = null, col = null, chain = Promise.resolve(
 const lsLoad = () => { try { const v = JSON.parse(localStorage.getItem(LS) || '[]'); return Array.isArray(v) ? v : []; } catch (e) { return []; } };
 // histórico no IndexedDB (cabe anos de treinos), um registro por treino: salvar só grava o treino que mudou
 const IDB = { db: null, ok: false, t: null, saved: new Map() }; let localHist = [];
-function idbOpen() { return new Promise(res => { try { const r = indexedDB.open('arremessos', 2); r.onupgradeneeded = () => { const d = r.result; if (!d.objectStoreNames.contains('kv')) d.createObjectStore('kv'); if (!d.objectStoreNames.contains('sess')) d.createObjectStore('sess', { keyPath: 'id' }); }; r.onsuccess = () => { IDB.db = r.result; IDB.ok = true; res(true); }; r.onerror = () => res(false); } catch (e) { res(false); } }); }
+function idbOpen() { return new Promise(res => { try { const r = indexedDB.open('arremessos', 2); r.onupgradeneeded = () => { const d = r.result; if (!d.objectStoreNames.contains('kv')) d.createObjectStore('kv'); if (!d.objectStoreNames.contains('sess')) d.createObjectStore('sess', { keyPath: 'id' }); }; r.onsuccess = () => { IDB.db = r.result; IDB.ok = true; res(true); }; r.onerror = () => res(false); r.onblocked = () => console.warn('IndexedDB bloqueado por outra aba'); setTimeout(() => res(false), 6000); /* nunca fica preso esperando: o que estiver salvo é juntado na próxima abertura */ } catch (e) { res(false); } }); }
 function idbReq(store, mode, fn) { return new Promise(res => { try { const tx = IDB.db.transaction(store, mode), q = fn(tx.objectStore(store)); let out; if (q) q.onsuccess = () => { out = q.result; }; tx.oncomplete = () => res({ ok: true, v: out }); tx.onerror = tx.onabort = () => res({ ok: false }); } catch (e) { res({ ok: false }); } }); }
 async function idbFlush() {
   clearTimeout(IDB.t); IDB.t = null; if (!IDB.ok) return;
