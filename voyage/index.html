@@ -1,0 +1,297 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#111214">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<title>Voyage CL — Bordo</title>
+<meta name="description" content="Computador de bordo do Voyage CL 1989: GPS, distância, velocidade máxima e consumo.">
+<link rel="stylesheet" href="leaflet.css">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<style>
+@font-face{font-family:"Barlow Condensed";font-weight:500;src:url(barlow-condensed-latin-500-normal.woff2) format("woff2")}
+@font-face{font-family:"Barlow Condensed";font-weight:700;src:url(barlow-condensed-latin-700-normal.woff2) format("woff2")}
+:root{--bg:#111214;--pan:#1b1d21;--line:#2c2f35;--ink:#f2f2f0;--mut:#9a9da4;--acc:#ff8a00;--ok:#3ccf7a;--bad:#ff4d4d}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 system-ui,Roboto,sans-serif;padding:env(safe-area-inset-top) 0 calc(70px + env(safe-area-inset-bottom));overflow-x:clip}
+h1,h2,.big,.num{font-family:"Barlow Condensed",sans-serif}
+h1{font-size:22px;margin:0;letter-spacing:.5px}
+h2{font-size:24px;margin:18px 0 8px}
+main{max-width:720px;margin:0 auto;padding:0 14px}
+.tab{display:none}.tab.on{display:block}
+header{display:flex;justify-content:space-between;align-items:center;padding:12px 14px;max-width:720px;margin:0 auto}
+.dot{width:10px;height:10px;border-radius:50%;background:var(--mut);display:inline-block;margin-right:6px}
+.dot.live{background:var(--ok);box-shadow:0 0 0 4px #3ccf7a33}
+.speedo{background:var(--pan);border-radius:18px;padding:16px;text-align:center;border:1px solid var(--line)}
+.big{font-size:min(34vw,170px);line-height:.9;font-weight:700;color:var(--acc)}
+.unit{color:var(--mut);font-size:15px}
+.grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:10px}
+.cell{background:var(--pan);border:1px solid var(--line);border-radius:12px;padding:10px}
+.cell b{display:block;font-family:"Barlow Condensed",sans-serif;font-size:28px;font-weight:700;line-height:1.1}
+.cell span{color:var(--mut);font-size:13px}
+#map,#tmap{height:260px;border-radius:14px;margin-top:10px;background:#222}
+button,input,select{font:inherit;font-size:16px}
+button{min-height:48px;border-radius:12px;border:0;padding:0 16px;font-weight:600;cursor:pointer;background:var(--line);color:var(--ink)}
+button:focus-visible,input:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+.go{background:var(--ok);color:#0b1a10;width:100%;font-size:20px;margin-top:12px}
+.stop{background:var(--bad);color:#fff}
+.row{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}
+.row>*{flex:1}
+label{display:block;color:var(--mut);font-size:14px;margin-top:10px}
+input{width:100%;min-height:48px;border-radius:10px;border:1px solid var(--line);background:var(--pan);color:var(--ink);padding:0 12px}
+.list .it{background:var(--pan);border:1px solid var(--line);border-radius:12px;padding:12px;margin-top:8px;display:flex;justify-content:space-between;gap:10px;align-items:center}
+.it small{color:var(--mut);display:block}
+.it .num{font-size:24px;text-align:right}
+.note{color:var(--mut);font-size:14px}
+.warn{background:#ff8a0022;border:1px solid #ff8a0066;border-radius:12px;padding:10px;font-size:14px;margin-top:10px}
+nav{position:fixed;left:0;right:0;bottom:0;background:#0b0c0e;border-top:1px solid var(--line);display:grid;grid-template-columns:repeat(4,1fr);padding-bottom:env(safe-area-inset-bottom);z-index:1000}
+nav button{background:none;border-radius:0;color:var(--mut);font-size:14px;min-height:60px}
+nav button.on{color:var(--acc)}
+.del{background:none;color:var(--mut);min-height:40px;padding:0 8px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<header><h1>VOYAGE CL 1.6 · BORDO</h1><div class="note"><i class="dot" id="gpsDot"></i><span id="gpsTxt">GPS parado</span></div></header>
+<main>
+
+<section class="tab on" id="t-painel">
+  <div class="speedo">
+    <div class="big" id="spd">0</div>
+    <div class="unit">km/h</div>
+  </div>
+  <div class="grid">
+    <div class="cell"><span>Distância</span><b id="dist">0,00</b><span>km</span></div>
+    <div class="cell"><span>Vel. máx.</span><b id="vmax">0</b><span>km/h</span></div>
+    <div class="cell"><span>Vel. média</span><b id="vavg">0</b><span>km/h (em movimento)</span></div>
+    <div class="cell"><span>Tempo</span><b id="tempo">0:00</b><span>total</span></div>
+    <div class="cell"><span>Combustível</span><b id="litros">0,00</b><span>L estimados</span></div>
+    <div class="cell"><span>Custo</span><b id="custo">R$ 0</b><span>estimado</span></div>
+  </div>
+  <button class="go" id="btn">▶ Iniciar viagem</button>
+  <div id="map"></div>
+  <p class="note" id="acc">Precisão do GPS: —</p>
+  <div class="warn">Mantenha esta tela aberta durante a viagem. O app tenta manter a tela acesa sozinho; se você trocar de app ou bloquear o celular, o navegador pausa o GPS e o trecho fica sem registro (ele retoma quando você voltar).</div>
+</section>
+
+<section class="tab" id="t-viagens">
+  <h2>Resumo geral</h2>
+  <div class="grid" id="resumo"></div>
+  <h2>Viagens</h2>
+  <div id="tdet" style="display:none">
+    <div id="tmap"></div>
+    <p class="note" id="tinfo"></p>
+    <button id="tclose">Fechar mapa</button>
+  </div>
+  <div class="list" id="tlist"></div>
+</section>
+
+<section class="tab" id="t-abast">
+  <h2>Novo abastecimento</h2>
+  <form id="fform">
+    <div class="row">
+      <div><label for="fodo">Hodômetro (km)</label><input id="fodo" type="number" inputmode="decimal" step="0.1" required></div>
+      <div><label for="flit">Litros</label><input id="flit" type="number" inputmode="decimal" step="0.01" required></div>
+    </div>
+    <div class="row">
+      <div><label for="fpre">Preço por litro (R$)</label><input id="fpre" type="number" inputmode="decimal" step="0.01"></div>
+      <div><label for="fful">Encheu o tanque?</label><select id="fful" style="width:100%;min-height:48px;border-radius:10px;background:var(--pan);color:var(--ink);border:1px solid var(--line);padding:0 10px"><option value="1">Sim, tanque cheio</option><option value="0">Não, parcial</option></select></div>
+    </div>
+    <button class="go" type="submit">Salvar abastecimento</button>
+  </form>
+  <p class="note">Consumo real é calculado pelo método tanque cheio → tanque cheio (km rodados ÷ litros colocados). Registre sempre o hodômetro do painel.</p>
+  <h2>Consumo</h2>
+  <div class="grid" id="cons"></div>
+  <div class="list" id="flist"></div>
+</section>
+
+<section class="tab" id="t-ajustes">
+  <h2>Ajustes</h2>
+  <label for="skml">Consumo médio usado nas estimativas (km/L)</label>
+  <input id="skml" type="number" inputmode="decimal" step="0.1">
+  <p class="note">Se houver dois abastecimentos de tanque cheio, o app passa a usar o consumo real medido.</p>
+  <label for="spre">Preço da gasolina (R$/L)</label>
+  <input id="spre" type="number" inputmode="decimal" step="0.01">
+  <label for="stank">Capacidade do tanque (L)</label>
+  <input id="stank" type="number" inputmode="decimal" step="1">
+  <button class="go" id="ssave">Salvar ajustes</button>
+  <h2>Backup</h2>
+  <p class="note">Os dados ficam só neste celular, neste navegador. Exporte de vez em quando.</p>
+  <div class="row"><button id="exp">Exportar backup</button><button id="impb">Importar backup</button></div>
+  <input type="file" id="imp" accept=".json,application/json" hidden>
+  <p class="note" id="msg"></p>
+</section>
+</main>
+
+<nav>
+  <button class="on" data-t="painel">Painel</button>
+  <button data-t="viagens">Viagens</button>
+  <button data-t="abast">Abastecer</button>
+  <button data-t="ajustes">Ajustes</button>
+</nav>
+
+<script src="leaflet.js"></script>
+<script>
+{
+const $=id=>document.getElementById(id);
+const K='voyage_v1';
+const load=()=>{try{return JSON.parse(localStorage.getItem(K))||null}catch(e){return null}};
+let D=load()||{trips:[],fuels:[],cfg:{kml:10,price:6.2,tank:47},live:null};
+const save=()=>{try{localStorage.setItem(K,JSON.stringify(D))}catch(e){}};
+const br=(n,d=1)=>Number(n||0).toLocaleString('pt-BR',{minimumFractionDigits:d,maximumFractionDigits:d});
+const brl=n=>'R$ '+br(n,2);
+const dur=s=>{s=Math.round(s);const h=Math.floor(s/3600),m=Math.floor(s%3600/60);return h+':'+String(m).padStart(2,'0')};
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const hav=(a,b)=>{const R=6371000,r=Math.PI/180,dLa=(b[0]-a[0])*r,dLo=(b[1]-a[1])*r;const x=Math.sin(dLa/2)**2+Math.cos(a[0]*r)*Math.cos(b[0]*r)*Math.sin(dLo/2)**2;return 2*R*Math.asin(Math.sqrt(x))};
+
+/* consumo real (tanque cheio -> tanque cheio) */
+function realKml(){
+  const f=[...D.fuels].sort((a,b)=>a.odo-b.odo);let km=0,l=0,startI=-1;const parts=[];
+  for(let i=0;i<f.length;i++){
+    if(startI<0){if(f[i].full)startI=i;continue}
+    let lit=0;for(let j=startI+1;j<=i;j++)lit+=f[j].liters;
+    if(f[i].full){const k=f[i].odo-f[startI].odo;if(k>0&&lit>0){parts.push({id:f[i].id,kml:k/lit});km+=k;l+=lit}startI=i}
+  }
+  return {avg:l?km/l:null,parts};
+}
+const kml=()=>realKml().avg||D.cfg.kml||10;
+
+/* mapa */
+let map,line,me,tmap,tline;
+const tiles=()=>L.tileLayer('https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png',{maxZoom:19,subdomains:'abcd',attribution:'© OpenStreetMap © CARTO'});
+function initMap(){
+  if(map||!window.L)return;
+  map=L.map('map',{zoomControl:false}).setView([-19.94,-43.48],13);tiles().addTo(map);
+  line=L.polyline([],{color:'#ff8a00',weight:5}).addTo(map);
+  me=L.circleMarker([0,0],{radius:8,color:'#fff',weight:3,fillColor:'#3ccf7a',fillOpacity:1});
+}
+
+/* rastreamento */
+let watch=null,wake=null,tick=null;
+async function keepAwake(){try{if('wakeLock' in navigator&&!wake){wake=await navigator.wakeLock.request('screen');wake.addEventListener('release',()=>wake=null)}}catch(e){}}
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&D.live)keepAwake()});
+
+function start(resume){
+  if(!('geolocation' in navigator)){alertMsg('Este navegador não tem GPS disponível.');return}
+  if(!resume){D.live={id:Date.now(),start:Date.now(),dist:0,vmax:0,moving:0,pts:[],last:null};save()}
+  initMap();line.setLatLngs(D.live.pts.map(p=>[p[0],p[1]]));
+  watch=navigator.geolocation.watchPosition(onPos,onErr,{enableHighAccuracy:true,maximumAge:0,timeout:20000});
+  keepAwake();tick=setInterval(render,1000);
+  $('btn').textContent='■ Encerrar viagem';$('btn').classList.add('stop');
+  $('gpsDot').classList.add('live');$('gpsTxt').textContent='Procurando sinal…';
+}
+function stop(){
+  if(watch!==null)navigator.geolocation.clearWatch(watch);watch=null;clearInterval(tick);
+  try{wake&&wake.release()}catch(e){}wake=null;
+  const t=D.live;D.live=null;
+  if(t&&t.dist>50){t.end=Date.now();delete t.last;t.pts=thin(t.pts);t.liters=t.dist/1000/kml();t.cost=t.liters*(D.cfg.price||0);D.trips.unshift(t)}
+  save();
+  $('btn').textContent='▶ Iniciar viagem';$('btn').classList.remove('stop');
+  $('gpsDot').classList.remove('live');$('gpsTxt').textContent='GPS parado';
+  $('spd').textContent='0';renderLists();render();
+}
+function thin(p){if(p.length<1500)return p;const s=Math.ceil(p.length/1500);return p.filter((_,i)=>i%s===0||i===p.length-1)}
+
+function onPos(pos){
+  const t=D.live;if(!t)return;
+  const c=pos.coords,now=pos.timestamp||Date.now();
+  $('acc').textContent='Precisão do GPS: ±'+Math.round(c.accuracy)+' m';
+  $('gpsTxt').textContent='Gravando';
+  if(c.accuracy>40)return;
+  const p=[c.latitude,c.longitude];
+  let v=(c.speed!=null&&!isNaN(c.speed))?c.speed*3.6:null;
+  if(t.last){
+    const d=hav([t.last[0],t.last[1]],p),dt=(now-t.last[2])/1000;
+    if(dt<=0)return;
+    const vCalc=d/dt*3.6;
+    if(v===null)v=vCalc;
+    if(vCalc>220)return; /* salto falso do GPS */
+    if(dt>120){t.last=[p[0],p[1],now];return} /* pausa longa (tela apagada): não inventa trecho */
+    if(d<Math.max(4,c.accuracy*0.4)&&v<4){v=0;updLive(v);return}
+    t.dist+=d;if(v>3)t.moving+=dt;
+  }
+  if(v>t.vmax&&v<220)t.vmax=v;
+  t.last=[p[0],p[1],now];t.pts.push([+p[0].toFixed(6),+p[1].toFixed(6),now,Math.round(v||0)]);
+  line.addLatLng(p);me.setLatLng(p);if(!map.hasLayer(me))me.addTo(map);map.panTo(p);
+  updLive(v);
+  if(t.pts.length%5===0)save();
+}
+function updLive(v){$('spd').textContent=Math.round(v||0);render()}
+function onErr(e){$('gpsTxt').textContent=e.code===1?'Permissão negada':'Sem sinal';if(e.code===1){alertMsg('Libere a localização para este site nas configurações do navegador.');stop()}}
+function alertMsg(s){$('acc').textContent=s}
+
+function render(){
+  const t=D.live;if(!t){['dist','vmax','vavg','litros'].forEach(i=>$(i).textContent=i==='dist'||i==='litros'?'0,00':'0');$('tempo').textContent='0:00';$('custo').textContent='R$ 0';return}
+  const km=t.dist/1000,l=km/kml();
+  $('dist').textContent=br(km,2);$('vmax').textContent=Math.round(t.vmax);
+  $('vavg').textContent=t.moving>5?Math.round(km/(t.moving/3600)):'0';
+  $('tempo').textContent=dur((Date.now()-t.start)/1000);
+  $('litros').textContent=br(l,2);$('custo').textContent=brl(l*(D.cfg.price||0));
+}
+
+/* listas */
+function renderLists(){
+  const tr=D.trips,km=tr.reduce((s,t)=>s+t.dist,0)/1000,vm=Math.max(0,...tr.map(t=>t.vmax)),lit=tr.reduce((s,t)=>s+(t.liters||0),0),mv=tr.reduce((s,t)=>s+t.moving,0);
+  $('resumo').innerHTML=[['Viagens',tr.length,''],['Total',br(km,1),'km'],['Vel. máx.',Math.round(vm),'km/h'],['Média geral',mv?Math.round(km/(mv/3600)):0,'km/h'],['Litros',br(lit,1),'L est.'],['Gasto',brl(tr.reduce((s,t)=>s+(t.cost||0),0)),'est.']].map(c=>`<div class="cell"><span>${c[0]}</span><b>${c[1]}</b><span>${c[2]}</span></div>`).join('');
+  $('tlist').innerHTML=tr.length?tr.map(t=>{const d=new Date(t.start);return `<div class="it" data-id="${t.id}"><div><b>${d.toLocaleDateString('pt-BR')} · ${d.toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'})}</b><small>${dur((t.end-t.start)/1000)} · máx ${Math.round(t.vmax)} km/h · média ${t.moving?Math.round(t.dist/1000/(t.moving/3600)):0} km/h · ${br(t.liters,2)} L</small></div><div style="display:flex;align-items:center"><span class="num">${br(t.dist/1000,1)} km</span><button class="del" data-del="${t.id}" aria-label="Apagar viagem">✕</button></div></div>`}).join(''):'<p class="note">Nenhuma viagem gravada ainda.</p>';
+  const rk=realKml();
+  $('cons').innerHTML=[['Consumo real',rk.avg?br(rk.avg,1):'—','km/L'],['Abastec.',D.fuels.length,''],['Gasto total',brl(D.fuels.reduce((s,f)=>s+f.liters*(f.price||0),0)),'']].map(c=>`<div class="cell"><span>${c[0]}</span><b>${c[1]}</b><span>${c[2]}</span></div>`).join('');
+  const pm={};rk.parts.forEach(p=>pm[p.id]=p.kml);
+  $('flist').innerHTML=[...D.fuels].sort((a,b)=>b.odo-a.odo).map(f=>`<div class="it"><div><b>${new Date(f.date).toLocaleDateString('pt-BR')} · ${br(f.odo,0)} km</b><small>${br(f.liters,2)} L${f.price?' · '+brl(f.price)+'/L':''} · ${f.full?'tanque cheio':'parcial'}</small></div><div style="display:flex;align-items:center"><span class="num">${pm[f.id]?br(pm[f.id],1)+' km/L':''}</span><button class="del" data-fdel="${f.id}" aria-label="Apagar abastecimento">✕</button></div></div>`).join('');
+  const last=Math.max(0,...D.fuels.map(f=>f.odo));if(last&&!$('fodo').value)$('fodo').placeholder='último: '+br(last,0);
+  if(D.cfg.price&&!$('fpre').value)$('fpre').value=D.cfg.price;
+}
+$('tlist').addEventListener('click',e=>{
+  const del=e.target.closest('[data-del]');
+  if(del){if(del.dataset.c){D.trips=D.trips.filter(t=>t.id!=del.dataset.del);save();renderLists()}else{del.dataset.c=1;del.textContent='Apagar?'}return}
+  const it=e.target.closest('.it');if(!it||!window.L)return;
+  const t=D.trips.find(x=>x.id==it.dataset.id);if(!t)return;
+  $('tdet').style.display='block';
+  if(!tmap){tmap=L.map('tmap');tiles().addTo(tmap);tline=L.polyline([],{color:'#ff8a00',weight:5}).addTo(tmap)}
+  const ll=t.pts.map(p=>[p[0],p[1]]);tline.setLatLngs(ll);
+  setTimeout(()=>{tmap.invalidateSize();if(ll.length)tmap.fitBounds(tline.getBounds(),{padding:[20,20]})},50);
+  $('tinfo').textContent=`${br(t.dist/1000,2)} km · máx ${Math.round(t.vmax)} km/h · em movimento ${dur(t.moving)} · custo est. ${brl(t.cost)}`;
+  $('tdet').scrollIntoView({behavior:'smooth'});
+});
+$('tclose').onclick=()=>$('tdet').style.display='none';
+$('flist').addEventListener('click',e=>{const b=e.target.closest('[data-fdel]');if(!b)return;if(b.dataset.c){D.fuels=D.fuels.filter(f=>f.id!=b.dataset.fdel);save();renderLists()}else{b.dataset.c=1;b.textContent='Apagar?'}});
+
+$('fform').addEventListener('submit',e=>{
+  e.preventDefault();
+  const f={id:Date.now(),date:Date.now(),odo:+$('fodo').value,liters:+$('flit').value,price:+$('fpre').value||0,full:$('fful').value==='1'};
+  if(!f.odo||!f.liters)return;
+  D.fuels.push(f);if(f.price)D.cfg.price=f.price;save();
+  $('fodo').value='';$('flit').value='';renderLists();
+});
+
+/* ajustes */
+$('skml').value=D.cfg.kml;$('spre').value=D.cfg.price;$('stank').value=D.cfg.tank;
+$('ssave').onclick=()=>{D.cfg.kml=+$('skml').value||10;D.cfg.price=+$('spre').value||0;D.cfg.tank=+$('stank').value||47;save();$('msg').textContent='Ajustes salvos.';renderLists()};
+$('exp').onclick=()=>{
+  const b=new Blob([JSON.stringify(D)],{type:'application/json'}),a=document.createElement('a');
+  a.href=URL.createObjectURL(b);a.download='voyage-backup-'+new Date().toLocaleDateString('pt-BR').replace(/\//g,'-')+'.json';a.click();
+  $('msg').textContent='Backup gerado.';
+};
+$('impb').onclick=()=>$('imp').click();
+$('imp').onchange=async e=>{try{const d=JSON.parse(await e.target.files[0].text());if(!d.trips||!d.fuels)throw 0;D=d;D.live=null;save();renderLists();$('msg').textContent='Backup importado.'}catch(x){$('msg').textContent='Arquivo inválido.'}};
+
+/* navegação */
+document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>{
+  document.querySelectorAll('nav button').forEach(x=>x.classList.toggle('on',x===b));
+  document.querySelectorAll('.tab').forEach(s=>s.classList.toggle('on',s.id==='t-'+b.dataset.t));
+  if(b.dataset.t==='painel'&&map)setTimeout(()=>map.invalidateSize(),50);
+});
+$('btn').onclick=()=>D.live&&watch!==null?stop():start(false);
+
+initMap();renderLists();
+if(D.live){start(true)} /* retoma viagem se a página recarregou */
+if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
+}
+</script>
+</body>
+</html>
