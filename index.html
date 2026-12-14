@@ -1405,7 +1405,7 @@ $('luz').value = store('arremessos-luz') || 'auto'; $('luz').onchange = e => sto
 const FNORM = 0.4552; // distância focal ÷ largura da imagem, medida no seu vídeo de referência (aro de 0,45 m a 7 m)
 let camAutoD = null;
 try { // versão do app: aparece embaixo do título; quando você volta ao app e há versão nova publicada, ele recarrega sozinho (se não estiver analisando nem ao vivo)
-const APPV = '2026-12-13.2';
+const APPV = '2026-12-13.3';
 setTimeout(() => { const el = document.getElementById('appV'); if (el) el.textContent = 'Versão ' + APPV; }, 0);
 async function appUpd() { try { if (!/github\.io$/.test(location.hostname) || document.hidden) return; if (typeof running !== 'undefined' && running) return; if (typeof live !== 'undefined' && live) return; if (typeof PRE !== 'undefined' && PRE) return; if (typeof markMode !== 'undefined' && markMode) return; if (typeof fast !== 'undefined' && fast) return;
   const t = await (await fetch(location.pathname, { cache: 'no-store' })).text(), m = t.match(/const APPV = '([^']+)'/); if (m && m[1] !== APPV) location.reload(); } catch (e) {} }
@@ -5257,6 +5257,13 @@ const PROGS = [
     { ...ST(1, 'p', 10), cue: 'Hesitação: da linha de 6 metros, drible, finja que para, acelere e arremesse na linha de 2.' },
     { ...ST(1, 'l', 10), cue: 'Pick and pop: corra da linha de 2 até a de 6 metros, vire de frente para a cesta e arremesse. De frente.' }, { ...ST(0, 'l', 10), cue: 'Pick and pop pela esquerda: corra até a linha de 6, vire e arremesse.' },
     { sd: null, d: 'll', n: 10, cue: 'Lance livre, cansado, com a mesma rotina de sempre. 10 arremessos.' }] },
+  { id: 'kd2', name: 'Rotina Kevin Durant simples (150)', desc: 'Versão simples da rotina do Durant: só arremessos parados e um drible, sem fadeaway nem jogadas. Equilíbrio a 2 m, 2 m em 3 posições, 4 m nas 5 posições, um drible e arremesso, 6 m e 20 lances livres. 150 arremessos.', mode: 'count', st: [
+    { ...ST(1, 'p', 20), cue: 'Equilíbrio: segure a pose final, braço esticado e punho caído, até a bola cair. 20 arremessos.' },
+    { ...ST(0, 'p', 10), cue: 'Dois metros, pela esquerda. Pernas embaixo de você, sobe reto.' }, { ...ST(1, 'p', 10), cue: 'Dois metros, de frente.' }, { ...ST(2, 'p', 10), cue: 'Dois metros, pela direita.' },
+    { ...ST(0, 'm', 10), cue: 'Linha de 4, canto esquerdo. Pés prontos antes de pegar a bola.' }, { ...ST(0, 'm', 10), cue: 'Linha de 4, 45 graus à esquerda.' }, { ...ST(1, 'm', 10), cue: 'Linha de 4, de frente.' }, { ...ST(2, 'm', 10), cue: 'Linha de 4, 45 graus à direita.' }, { ...ST(2, 'm', 10), cue: 'Linha de 4, canto direito.' },
+    { ...ST(1, 'm', 10), cue: 'Um drible e arremesso: um passo atrás da linha de 4, um drible para a frente, pare e suba. De frente.' },
+    { ...ST(1, 'l', 10), cue: 'Linha de 6, de frente. Força das pernas, um movimento só.' }, { ...ST(0, 'l', 10), cue: 'Linha de 6, pela esquerda.' },
+    { sd: null, d: 'll', n: 20, cue: 'Lances livres: sempre a mesma rotina. 20 arremessos.' }] },
   { id: 'linhas', name: 'Linhas 2, 4 e 6 m', desc: '5 arremessos de cada linha pintada: 2 m, 4 m e 6 m. Vale qualquer ponto da linha, com os pés em cima dela.', mode: 'count', st: [ST(null, 'p', 5), ST(null, 'm', 5), ST(null, 'l', 5)] },
   { id: 'escada', name: 'Escada das linhas', desc: 'Acerte na linha de 2 m para subir para a de 4 m, depois a de 6 m, e volte descendo. Recorde = menos arremessos.', mode: 'make', st: [ST(null, 'p', 10), ST(null, 'm', 10), ST(null, 'l', 10), ST(null, 'm', 10), ST(null, 'p', 10)] },
   { id: 'quadra', name: 'Volta na minha quadra', desc: 'Esquerda a 2, 4 e 6 m, de frente a 6 m e direita a 4 e 2 m (na direita o espaço é curto). 5 em cada.', mode: 'count', st: [ST(0, 'p', 5), ST(0, 'm', 5), ST(0, 'l', 5), ST(1, 'l', 5), ST(2, 'm', 5), ST(2, 'p', 5)] },
