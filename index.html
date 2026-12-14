@@ -1405,7 +1405,7 @@ $('luz').value = store('arremessos-luz') || 'auto'; $('luz').onchange = e => sto
 const FNORM = 0.4552; // distância focal ÷ largura da imagem, medida no seu vídeo de referência (aro de 0,45 m a 7 m)
 let camAutoD = null;
 try { // versão do app: aparece embaixo do título; quando você volta ao app e há versão nova publicada, ele recarrega sozinho (se não estiver analisando nem ao vivo)
-const APPV = '2026-12-13.3';
+const APPV = '2026-12-13.4';
 setTimeout(() => { const el = document.getElementById('appV'); if (el) el.textContent = 'Versão ' + APPV; }, 0);
 async function appUpd() { try { if (!/github\.io$/.test(location.hostname) || document.hidden) return; if (typeof running !== 'undefined' && running) return; if (typeof live !== 'undefined' && live) return; if (typeof PRE !== 'undefined' && PRE) return; if (typeof markMode !== 'undefined' && markMode) return; if (typeof fast !== 'undefined' && fast) return;
   const t = await (await fetch(location.pathname, { cache: 'no-store' })).text(), m = t.match(/const APPV = '([^']+)'/); if (m && m[1] !== APPV) location.reload(); } catch (e) {} }
@@ -5264,6 +5264,17 @@ const PROGS = [
     { ...ST(1, 'm', 10), cue: 'Um drible e arremesso: um passo atrás da linha de 4, um drible para a frente, pare e suba. De frente.' },
     { ...ST(1, 'l', 10), cue: 'Linha de 6, de frente. Força das pernas, um movimento só.' }, { ...ST(0, 'l', 10), cue: 'Linha de 6, pela esquerda.' },
     { sd: null, d: 'll', n: 20, cue: 'Lances livres: sempre a mesma rotina. 20 arremessos.' }] },
+  { id: 'base200', name: 'Base 200 (com metas)', desc: '200 arremessos, sempre a mesma rotina, com meta em cada bloco: forma, giro de costas do Durant a 2 e 4 m, linha de 4 nas 5 posições, um drible, 6 m, bandejas com as duas mãos e lances livres. Batendo todas as metas em 3 treinos seguidos, ela fica Dominada e as metas sobem.', mode: 'count', metas: true, st: [
+    { ...ST(1, 'p', 10), meta: 8, cue: 'Forma a 2 metros, de frente. Meta: 8 de 10.' },
+    { ...ST(0, 'p', 10), meta: 5, cue: 'Giro do Durant pela esquerda: de costas para a cesta na linha de 2, gire pelo ombro e arremesse. Meta: 5 de 10.' },
+    { ...ST(2, 'p', 10), meta: 5, cue: 'Giro do Durant pela direita: de costas, gire e arremesse. Meta: 5 de 10.' },
+    { ...ST(0, 'm', 15), meta: 7, cue: 'Linha de 4, canto esquerdo. Pés prontos antes de pegar a bola. Meta: 7 de 15.' }, { ...ST(0, 'm', 15), meta: 7, cue: 'Linha de 4, 45 graus à esquerda. Meta: 7 de 15.' }, { ...ST(1, 'm', 15), meta: 7, cue: 'Linha de 4, de frente. Meta: 7 de 15.' }, { ...ST(2, 'm', 15), meta: 7, cue: 'Linha de 4, 45 graus à direita. Meta: 7 de 15.' }, { ...ST(2, 'm', 15), meta: 7, cue: 'Linha de 4, canto direito. Meta: 7 de 15.' },
+    { ...ST(1, 'm', 15), meta: 7, cue: 'Um drible e arremesso: um passo atrás da linha de 4, um drible para a frente, pare e suba. Meta: 7 de 15.' },
+    { ...ST(1, 'm', 10), meta: 4, cue: 'Giro do Durant na linha de 4: de costas, gire e arremesse de frente. Meta: 4 de 10.' },
+    { ...ST(1, 'l', 15), meta: 5, cue: 'Linha de 6, de frente. Força das pernas, um movimento só. Meta: 5 de 15.' }, { ...ST(0, 'l', 15), meta: 5, cue: 'Linha de 6, pela esquerda. Meta: 5 de 15.' },
+    { sd: null, d: 'b', n: 15, meta: 12, cue: 'Bandejas com a direita: saia da linha de 6 driblando e vá para a cesta. Meta: 12 de 15.' },
+    { sd: null, d: 'b', n: 10, meta: 7, cue: 'Bandejas com a esquerda: saia pela esquerda, suba com o pé direito e solte com a mão esquerda. Meta: 7 de 10.' },
+    { sd: null, d: 'll', n: 15, meta: 11, cue: 'Lances livres, já cansado, mesma rotina sempre. Meta: 11 de 15.' }] },
   { id: 'linhas', name: 'Linhas 2, 4 e 6 m', desc: '5 arremessos de cada linha pintada: 2 m, 4 m e 6 m. Vale qualquer ponto da linha, com os pés em cima dela.', mode: 'count', st: [ST(null, 'p', 5), ST(null, 'm', 5), ST(null, 'l', 5)] },
   { id: 'escada', name: 'Escada das linhas', desc: 'Acerte na linha de 2 m para subir para a de 4 m, depois a de 6 m, e volte descendo. Recorde = menos arremessos.', mode: 'make', st: [ST(null, 'p', 10), ST(null, 'm', 10), ST(null, 'l', 10), ST(null, 'm', 10), ST(null, 'p', 10)] },
   { id: 'quadra', name: 'Volta na minha quadra', desc: 'Esquerda a 2, 4 e 6 m, de frente a 6 m e direita a 4 e 2 m (na direita o espaço é curto). 5 em cada.', mode: 'count', st: [ST(0, 'p', 5), ST(0, 'm', 5), ST(0, 'l', 5), ST(1, 'l', 5), ST(2, 'm', 5), ST(2, 'p', 5)] },
@@ -5852,7 +5863,7 @@ function allProgs() { const c = customProg(); return c ? PROGS.concat([c]) : PRO
 function progRecs() { try { return JSON.parse(store('arremessos-prog-recs') || '{}'); } catch (e) { return {}; } }
 function recTxt(p) { const r = progRecs()[p.id]; if (!r) return 'Sem recorde ainda'; return p.mode === 'make' ? `Recorde: ${r.v} arremessos` : p.mode === 'time' ? `Recorde: ${r.v} cestas` : `Recorde: ${r.v}%`; }
 function renderProgs() {
-  const card = p => `<div class="prog2"><div><b>${esc(p.name)}</b><small>${esc(p.desc)}</small><small class="rec">${recTxt(p)}</small></div><button data-pg="${p.id}">Começar</button></div>`;
+  const card = p => `<div class="prog2"><div><b>${esc(p.name)}</b><small>${esc(p.desc)}</small>${p.metas ? (() => { const ms = metaSt(p.id); return `<small style="color:#ffd23f">${ms.lv ? '⭐'.repeat(Math.min(5, ms.lv)) + ' ' : ''}Nível ${ms.lv + 1} · ${ms.seq} de 3 treinos seguidos com todas as metas</small>`; })() : ''}<small class="rec">${recTxt(p)}</small></div><button data-pg="${p.id}">Começar</button></div>`;
   $('progs').innerHTML = '<h3>Arremesso</h3>' + allProgs().filter(p => !p.sk).map(card).join('') + '<h3>Habilidades e movimentos</h3>' + allProgs().filter(p => p.sk).map(card).join('');
   for (const b of $('progs').querySelectorAll('button[data-pg]')) b.onclick = () => progStart(allProgs().find(p => p.id === b.dataset.pg));
   renderPgRes(); try { renderMvLib(); } catch (e) { console.error(e); }
@@ -5884,7 +5895,7 @@ function progBegin() { // chamado quando o aro está pronto
         setTimeout(tick, 200); };
       tick(); return; } } if (PROG.p.coach && cur) { cur.coach = 1; cur.aula = PROG.p.name; } PROG.started = true; PROG.t0 = performance.now(); liveSaid = A.shots.map(x => x.t); // o que veio antes não conta no treino
   const st = PROG.p.st[0];
-  if (PROG.p.fin) pgSay(`${HG().intro} ${st.cue}`, true); else if (PROG.p.game) pgSay(`Jogo do ${PN}. Faça ${PROG.p.goal} pontos. Cesta vale 2, de 6 metros vale 3. Primeira jogada: ${st.gname}.`, true); else pgSay(PROG.p.mode === 'time' ? `${PROG.p.name}. Valendo! Você tem ${PROG.p.sec} segundos.` : `${PROG.p.name}. ${st.d === 'b' ? '' : 'Primeira posição: ' + stName(st) + '. '}${st.cue ? st.cue + ' ' : ''}${PROG.p.mode === 'make' ? 'Acerte para avançar.' : st.n + ' arremessos.'}`, true);
+  if (PROG.p.fin) pgSay(`${HG().intro} ${st.cue}`, true); else if (PROG.p.game) pgSay(`Jogo do ${PN}. Faça ${PROG.p.goal} pontos. Cesta vale 2, de 6 metros vale 3. Primeira jogada: ${st.gname}.`, true); else pgSay(PROG.p.mode === 'time' ? `${PROG.p.name}. Valendo! Você tem ${PROG.p.sec} segundos.` : `${PROG.p.name}. ${st.d === 'b' ? '' : 'Primeira posição: ' + stName(st) + '. '}${st.cue ? cueOf(PROG, st) + ' ' : ''}${PROG.p.mode === 'make' ? 'Acerte para avançar.' : st.n + ' arremessos.'}`, true);
   progHud();
 }
 // ---------- "no lugar?" ANTES de arremessar: parado no ponto, ele diz "pode"; fora, diz para onde ir ----------
@@ -6684,9 +6695,10 @@ function progShot(sh) {
   if (!next) { pgSay(P.p.mode === 'make' ? (sh.made ? `Cesta! ${R.c} de ${st.mk || 1}.` : 'Errou. De novo.') : `${ivN ? ivN + '! ' : ''}${sh.made ? 'Cesta' : 'Errou'}. ${R.c} de ${R.a}.`, false); progHud(); return; }
   if (P.i + 1 < P.p.st.length) {
     P.i++; const ns = P.p.st[P.i];
-    pgSay(`${P.p.mode === 'make' ? (R.c >= (st.mk || 1) ? (st.mk > 1 ? `Cesta! Posição feita em ${R.a} arremessos.` : 'Cesta!') : 'Passou.') : `Posição concluída: ${R.c} de ${R.a}.`} Próxima: ${stName(ns)}.${ns.cue ? ' ' + ns.cue : ''}`, false);
+    pgSay(`${P.p.mode === 'make' ? (R.c >= (st.mk || 1) ? (st.mk > 1 ? `Cesta! Posição feita em ${R.a} arremessos.` : 'Cesta!') : 'Passou.') : `Posição concluída: ${R.c} de ${R.a}.${metaStep(P, st, R)}`} Próxima: ${stName(ns)}.${ns.cue ? ' ' + cueOf(P, ns) : ''}`, false);
     progHud(); return;
   }
+  if (P.p.mode === 'count') P.lastMeta = `Último bloco: ${R.c} de ${R.a}.${metaStep(P, st, R)} `;
   progEnd(false);
 }
 function progTick() { // contagem regressiva do treino de tempo
@@ -6705,6 +6717,10 @@ function progHud() {
   if (P.p.game) { el.innerHTML = `🎮 Jogo do ${PN}<br><span class="big2">${P.pts || 0} / ${P.p.goal} pontos</span><small>Jogada ${(P.pl || 0) + 1}: <b>${esc(st.gname)}</b></small>`; return; }
   el.innerHTML = `Posição ${P.i + 1} de ${P.p.st.length}: ${esc(stName(st))}${st.cue ? '<small>' + esc(st.cue) + '</small>' : ''}<br><span class="big2">${P.p.mode === 'make' ? (st.mk > 1 ? R.c + ' / ' + st.mk + ' cestas' : R.a + ' tentativa' + (R.a === 1 ? '' : 's')) : R.a + ' / ' + st.n}</span> · ${R.c} ${R.c === 1 ? 'cesta' : 'cestas'}<small>Total: ${P.c} de ${P.a}${P.out ? ` · ${P.out} fora do lugar` : ''}</small>`;
 }
+const metaSt = id => { try { return JSON.parse(store('arremessos-meta-' + id) || 'null') || { lv: 0, seq: 0 }; } catch (e) { return { lv: 0, seq: 0 }; } };
+const metaOf = (P, st) => st.meta == null ? null : Math.min(st.n, st.meta + metaSt(P.p.id).lv); // cada nível sobe 1 cesta em cada meta
+const cueOf = (P, st) => st.meta == null ? st.cue : st.cue.replace(/Meta: \d+ de \d+\./, `Meta: ${metaOf(P, st)} de ${st.n}.`); // a meta falada segue o nível
+function metaStep(P, st, R) { const m = metaOf(P, st); if (m == null) return ''; P.metaN = (P.metaN || 0) + 1; if (R.c >= m) { P.metaOk = (P.metaOk || 0) + 1; return ' Meta batida!'; } return ` A meta era ${m}.`; }
 function progEnd(aborted) {
   const P = PROG; if (!P || P.done) return; P.done = true;
   if (!aborted && P.started) {
@@ -6713,7 +6729,8 @@ function progEnd(aborted) {
     if (better && P.a) { recs[P.p.id] = { v, date: new Date().toISOString() }; store('arremessos-prog-recs', JSON.stringify(recs)); }
     let H = []; try { H = JSON.parse(store('arremessos-prog-hist') || '[]'); } catch (e) {}
     H.push({ id: P.p.id, name: P.p.name, mode: P.p.mode, date: new Date().toISOString(), a: P.a, c: P.c, out: P.out, st: P.p.st.map((s, i) => ({ n: stName(s), a: P.res[i].a, c: P.res[i].c })) }); store('arremessos-prog-hist', JSON.stringify(H.slice(-40)));
-    if (!P.p.pers) pgSay(`Treino concluído! ${P.p.mode === 'make' ? `Você precisou de ${P.a} arremessos.` : P.p.mode === 'time' ? `${P.c} cestas em ${P.p.sec} segundos.` : `${P.c} de ${P.a}, ${pct} por cento.`}${better && P.a ? ' Novo recorde!' : ''}`, true);
+    let mtx = ''; if (P.metaN) { const ms = metaSt(P.p.id), all = P.metaOk === P.metaN; ms.seq = all ? ms.seq + 1 : 0; if (ms.seq >= 3) { ms.lv++; ms.seq = 0; mtx = ` ${P.metaOk} de ${P.metaN} metas. Rotina dominada! As metas sobem para o nível ${ms.lv + 1}.`; } else mtx = ` ${P.metaOk} de ${P.metaN} metas.${all ? ` Todas! Faltam ${3 - ms.seq} treinos assim para dominar.` : ''}`; store('arremessos-meta-' + P.p.id, JSON.stringify(ms)); }
+    if (!P.p.pers) pgSay(`${P.lastMeta || ''}Treino concluído! ${P.p.mode === 'make' ? `Você precisou de ${P.a} arremessos.` : P.p.mode === 'time' ? `${P.c} cestas em ${P.p.sec} segundos.` : `${P.c} de ${P.a}, ${pct} por cento.`}${better && P.a ? ' Novo recorde!' : ''}${mtx}`, true);
     $('hudL').innerHTML = `<span style="color:var(--cyan)">Treino concluído${better && P.a ? ' · novo recorde!' : ''}</span>`;
     setTimeout(() => { if (live) liveStop(); }, 3500);
   }
