@@ -241,7 +241,7 @@ body[data-t="coach"] .coCs{display:flex!important;margin:2px 0 10px;gap:6px}.coC
       <div class="btns">
         <div class="liveopt" id="velOpt"><span>Velocidade da análise do vídeo:</span><div class="chips" id="vel"><button data-v="rapida">⚡ Rápida</button><button data-v="normal">Normal</button><button data-v="completa">🔍 Completa</button></div><span id="velTxt" style="font-size:13px;opacity:.8"></span></div>
         <label class="btn main big pick">Enviar vídeo do celular<input type="file" accept="video/*" id="fOpen" aria-label="Escolher vídeo"></label>
-        <label class="row" style="margin-top:6px"><input type="checkbox" id="v05"> <b>Vídeo gravado em 0,5x</b> (grande-angular): o app analisa a parte do meio, com a altura toda, e abre a marcação do aro e das linhas em todo vídeo</label>
+        <input type="checkbox" id="v05" hidden>
         <button class="big live" id="bLive">● Ao vivo com a câmera</button>
         <button class="big" id="bRecSave" hidden></button>
         <div class="liveopt" id="liveOpt"><span>Câmera:</span><div class="chips" id="camSide"><button data-c="environment">Traseira</button><button data-c="user">Frontal</button></div><span>Série ao vivo:</span><div class="chips" id="goal"><button data-g="0" class="on">Livre</button><button data-g="10">10</button><button data-g="25">25</button><button data-g="50">50</button><button data-g="100">100</button></div>
@@ -1414,7 +1414,7 @@ $('luz').value = store('arremessos-luz') || 'auto'; $('luz').onchange = e => sto
 const FNORM = 0.4552; // distância focal ÷ largura da imagem, medida no seu vídeo de referência (aro de 0,45 m a 7 m)
 let camAutoD = null;
 try { // versão do app: aparece embaixo do título; quando você volta ao app e há versão nova publicada, ele recarrega sozinho (se não estiver analisando nem ao vivo)
-const APPV = '2026-12-15.2';
+const APPV = '2026-12-15.3';
 setTimeout(() => { const el = document.getElementById('appV'); if (el) el.textContent = 'Versão ' + APPV; }, 0);
 async function appUpd() { try { if (!/github\.io$/.test(location.hostname) || document.hidden) return; if (typeof running !== 'undefined' && running) return; if (typeof live !== 'undefined' && live) return; if (typeof PRE !== 'undefined' && PRE) return; if (typeof markMode !== 'undefined' && markMode) return; if (typeof fast !== 'undefined' && fast) return;
   const t = await (await fetch(location.pathname, { cache: 'no-store' })).text(), m = t.match(/const APPV = '([^']+)'/); if (m && m[1] !== APPV) location.reload(); } catch (e) {} }
@@ -1852,7 +1852,7 @@ try { window.__shots = () => A.shots.map(x => ({ t: x.ta ? (x.t + x.ta) / 2 : x.
 async function openVid(f) { if (!f) return; setLens($('v05').checked ? '05' : '1x'); if ($('mkAsk').checked || ROI || !(MARKS && MARKS.H && MARKS.manual)) { /* 0,5x: marca aro e linhas sempre, em todo vídeo */ /* linhas nunca marcadas: abre a marcação sozinho */ try { await lineMarker(f); } catch (e) { console.error(e); msg('A marcação das linhas falhou; analisando sem ela.'); } } startFile(f); }
 $('fOpen').onchange = e => { const f = e.target.files[0]; e.target.value = ''; openVid(f); };
 $('fAny').onchange = e => { const f = e.target.files[0]; e.target.value = ''; openVid(f); };
-$('v05').checked = store('arremessos-lente') === '05'; ROI = $('v05').checked ? ROI05 : null; $('v05').onchange = e => { setLens(e.target.checked ? '05' : '1x'); msg(e.target.checked ? 'Lente 0,5x: o próximo vídeo usa o aro e as linhas do 0,5x (marque-os no primeiro vídeo).' : 'Lente normal (1x) de volta, com o aro e as linhas de sempre.'); };
+$('v05').checked = false; setLens('1x'); ROI = null; // 0,5x desligado: sempre a lente normal, com o aro e as linhas de sempre $('v05').onchange = e => { setLens(e.target.checked ? '05' : '1x'); msg(e.target.checked ? 'Lente 0,5x: o próximo vídeo usa o aro e as linhas do 0,5x (marque-os no primeiro vídeo).' : 'Lente normal (1x) de volta, com o aro e as linhas de sempre.'); };
 $('mkAsk').checked = store('arremessos-marcar-linhas') === '1'; $('fMk').onchange = async e => { const f = e.target.files[0]; e.target.value = ''; if (!f) return; if (await lineMarker(f)) { document.querySelector('[data-t="treino"]').click(); startFile(f); } };
 $('mkAsk').onchange = e => store('arremessos-marcar-linhas', e.target.checked ? '1' : '0');
 $('bStop').onclick = () => { const wasLive = live && running; stopAll(); status('Parado', ''); if (wasLive) commitLearning(); };
@@ -3702,7 +3702,7 @@ function lineMarker(file, opt = {}) { // abre a tela de marcação; resolve true
     msg('');
     const W = fr.width, H = fr.height, img = fr.getContext('2d').getImageData(0, 0, W, H), R = MK_R(), f2 = v => String(v).replace('.', ',');
     const S = [
-      { k: 'h', txt: 'Toque no aro (o anel laranja). Se não ficou no centro, arraste o ponto até lá.', min: 1, max: 1, col: '#ffd23f' },
+      { k: 'h', txt: 'Toque no aro (o anel laranja).', min: 1, max: 1, col: '#ffd23f' },
       { k: 'v', txt: 'Toque no ponto embaixo do aro, onde as linhas laranja se encontram.', min: 1, max: 1, col: '#ff7a1a', snap: 'or' },
       { k: 'c', txt: 'Linha laranja do meio (a reta que vem para a câmera): toque em 2 ou mais pontos.', min: 2, col: '#ff7a1a', snap: 'or' },
       { k: 'ce', txt: 'Ponta da linha do meio, a 6 m da cesta (onde ela encontra o arco de 6 m): toque nela.', min: 1, max: 1, col: '#ffb000', snap: 'or' },
@@ -3726,9 +3726,6 @@ function lineMarker(file, opt = {}) { // abre a tela de marcação; resolve true
       C.style.width = w + 'px'; C.style.height = h + 'px'; C.style.transform = `translate(${tx}px,${ty}px)`; };
     const zoomAt = (nz, px, py) => { const { s0 } = fitView(); nz = Math.max(1, Math.min(8, nz)); const ix = (px - tx) / (s0 * z), iy = (py - ty) / (s0 * z); z = nz; tx = px - ix * s0 * z; ty = py - iy * s0 * z; apply(); draw(); };
     const toImg = (clientX, clientY) => { const r = C.getBoundingClientRect(); return [(clientX - r.left) / r.width * W, (clientY - r.top) / r.height * H]; };
-    // arrastar um ponto já marcado: encostou perto (≤ 34 px na tela), ele segue o dedo, livre, sem grudar em nada
-    let drag = null; const hitPt = (cx, cy) => { const r = C.getBoundingClientRect(); let best = null, bd = 34; for (const k in pts) for (let i = 0; i < pts[k].length; i++) { const q = pts[k][i], d = Math.hypot(r.left + q[0] * r.width - cx, r.top + q[1] * r.height - cy); if (d < bd) { bd = d; best = { k, i }; } } return best; };
-    const hoopAt = (x, y) => { const hw = hoopN && hoopN.w ? hoopN.w : 0.03, hh = hoopN && hoopN.bot != null ? (hoopN.bot - hoopN.top) / 2 : hw * 0.15, cx = x / W, cy = y / H; hoopN = { ...(hoopN || {}), cx, y: cy, w: hw, x0: cx - hw / 2, x1: cx + hw / 2, top: cy - hh, bot: cy + hh }; };
     const close = ok => { if (!live) try { screen.orientation.unlock(); if (document.fullscreenElement) document.exitFullscreen(); } catch (e) {} removeEventListener('resize', onRs); box.remove(); LMK = null; done(ok); };
     const draw = () => {
       cx.drawImage(fr, 0, 0); const s = W / 640 / Math.sqrt(z);
@@ -3747,15 +3744,14 @@ function lineMarker(file, opt = {}) { // abre a tela de marcação; resolve true
     const onRs = () => { try { apply(); draw(); } catch (e) {} }; addEventListener('resize', onRs);
     try { new ResizeObserver(() => onRs()).observe(V); } catch (e) {} // a barra de cima muda de altura com o texto de cada passo: a imagem tem que caber inteira
     const P = new Map(); let moved = false, pinch = null;
-    V.addEventListener('pointerdown', e => { if (e.target.closest('.lmZoom')) return; V.setPointerCapture(e.pointerId); P.set(e.pointerId, { x: e.clientX, y: e.clientY, x0: e.clientX, y0: e.clientY }); if (P.size === 1) { moved = false; drag = fit ? null : hitPt(e.clientX, e.clientY); } else drag = null; if (P.size === 2) { const [a, b] = [...P.values()]; pinch = { d: Math.hypot(a.x - b.x, a.y - b.y), z }; moved = true; } e.preventDefault(); });
+    V.addEventListener('pointerdown', e => { if (e.target.closest('.lmZoom')) return; V.setPointerCapture(e.pointerId); P.set(e.pointerId, { x: e.clientX, y: e.clientY, x0: e.clientX, y0: e.clientY }); if (P.size === 1) moved = false; if (P.size === 2) { const [a, b] = [...P.values()]; pinch = { d: Math.hypot(a.x - b.x, a.y - b.y), z }; moved = true; } e.preventDefault(); });
     V.addEventListener('pointermove', e => { const q = P.get(e.pointerId); if (!q) return; const dx = e.clientX - q.x, dy = e.clientY - q.y; q.x = e.clientX; q.y = e.clientY;
       if (P.size >= 2 && pinch) { const [a, b] = [...P.values()], r = V.getBoundingClientRect(), d = Math.hypot(a.x - b.x, a.y - b.y); zoomAt(pinch.z * d / Math.max(10, pinch.d), (a.x + b.x) / 2 - r.left, (a.y + b.y) / 2 - r.top); return; }
-      if (drag && P.size === 1) { moved = true; let [x, y] = toImg(e.clientX, e.clientY); x = Math.max(0, Math.min(W - 1, x)); y = Math.max(0, Math.min(H - 1, y)); pts[drag.k][drag.i] = [x / W, y / H]; if (drag.k === 'h') hoopAt(x, y); draw(); return; }
       if (Math.hypot(e.clientX - q.x0, e.clientY - q.y0) > 10) moved = true; if (moved && z > 1) { tx += dx; ty += dy; apply(); } });
-    const up = e => { const q = P.get(e.pointerId); P.delete(e.pointerId); if (P.size < 2) pinch = null; if (drag) { drag = null; return; } if (!q || moved || P.size || fit) return;
+    const up = e => { const q = P.get(e.pointerId); P.delete(e.pointerId); if (P.size < 2) pinch = null; if (!q || moved || P.size || fit) return;
       const st = S[si]; if (pts[st.k].length >= (st.max || 999)) pts[st.k].shift(); let [x, y] = toImg(e.clientX, e.clientY); if (x < 0 || y < 0 || x >= W || y >= H) return;
       if (st.k === 'h') { const k = 480 / W, c2 = document.createElement('canvas'); c2.width = 480; c2.height = Math.round(H * k); const g2 = c2.getContext('2d'); g2.drawImage(fr, 0, 0, c2.width, c2.height);
-        const rr = A.hoopFromTap(g2.getImageData(0, 0, c2.width, c2.height).data, c2.width, c2.height, Math.round(x * k), Math.round(y * k)); hoopN = rr.hoop; hoopAt(x, y); } // aro: fica exatamente onde você tocou (o tamanho vem da imagem); arraste para ajustar
+        const rr = A.hoopFromTap(g2.getImageData(0, 0, c2.width, c2.height).data, c2.width, c2.height, Math.round(x * k), Math.round(y * k)); hoopN = rr.hoop; x = rr.hoop.cx * W; y = rr.hoop.y * H; }
       else if (st.snap) { const sp = lmSnap(img, Math.round(x), Math.round(y), st.snap); x = sp[0]; y = sp[1]; }
       pts[st.k].push([x / W, y / H]); draw(); };
     V.addEventListener('pointerup', up); V.addEventListener('pointercancel', e => { P.delete(e.pointerId); if (P.size < 2) pinch = null; });
