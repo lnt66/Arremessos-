@@ -1414,10 +1414,16 @@ $('luz').value = store('arremessos-luz') || 'auto'; $('luz').onchange = e => sto
 const FNORM = 0.4552; // distância focal ÷ largura da imagem, medida no seu vídeo de referência (aro de 0,45 m a 7 m)
 let camAutoD = null;
 try { // versão do app: aparece embaixo do título; quando você volta ao app e há versão nova publicada, ele recarrega sozinho (se não estiver analisando nem ao vivo)
-const APPV = '2026-12-15.4';
+const APPV = '2026-12-15.5';
 setTimeout(() => { const el = document.getElementById('appV'); if (el) el.textContent = 'Versão ' + APPV; }, 0);
 async function appUpd() { try { if (!/github\.io$/.test(location.hostname) || document.hidden) return; if (typeof running !== 'undefined' && running) return; if (typeof live !== 'undefined' && live) return; if (typeof PRE !== 'undefined' && PRE) return; if (typeof markMode !== 'undefined' && markMode) return; if (typeof fast !== 'undefined' && fast) return;
-  const t = await (await fetch(location.pathname, { cache: 'no-store' })).text(), m = t.match(/const APPV = '([^']+)'/); if (m && m[1] !== APPV) location.reload(); } catch (e) {} }
+  const t = await (await fetch(location.pathname, { cache: 'no-store' })).text(), m = t.match(/const APPV = '([^']+)'/); if (!m || m[1] === APPV) return;
+  const busy = (typeof cur !== 'undefined' && cur) || (typeof vid !== 'undefined' && (vid.currentSrc || vid.src)) || document.getElementById('lmBox') || document.getElementById('ugBox');
+  if (!APP_T0 || performance.now() - APP_T0 > 15000 || busy) { updBar(m[1]); return; } location.reload(); /* só recarrega sozinho logo ao abrir, com nada em uso; depois disso, só avisa */ } catch (e) {} }
+var APP_T0 = performance.now();
+function updBar(v) { if (document.getElementById('updBar')) return; const d = document.createElement('div'); d.id = 'updBar'; d.style.cssText = 'position:fixed;left:8px;right:8px;bottom:8px;z-index:9997;background:#1f5e38;color:#fff;border-radius:12px;padding:8px 12px;display:flex;gap:8px;align-items:center;justify-content:space-between;font:15px sans-serif;box-shadow:0 2px 12px rgba(0,0,0,.4)';
+  d.innerHTML = '<span>Versão nova do app pronta.</span><span><button id="updGo" style="min-height:40px">Atualizar</button> <button id="updX" style="min-height:40px">Depois</button></span>'; document.body.appendChild(d);
+  d.querySelector('#updGo').onclick = () => location.reload(); d.querySelector('#updX').onclick = () => d.remove(); }
 document.addEventListener('visibilitychange', () => { if (!document.hidden) setTimeout(appUpd, 800); });
 setTimeout(appUpd, 4000);
 globalThis.__bolaC = (c => c === 'w' || c === 'y' ? c : null)(localStorage.getItem('arremessos-bola'));
