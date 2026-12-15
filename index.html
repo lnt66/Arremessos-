@@ -221,7 +221,7 @@ body[data-t="coach"] .coCs{display:flex!important;margin:2px 0 10px;gap:6px}.coC
       <div class="fix" id="fixBar" hidden>
         <div class="fixtop"><button id="fxPrev" aria-label="Arremesso anterior">◀</button><div id="fxTxt"></div><button id="fxNext" aria-label="Próximo arremesso">▶</button></div>
         <div class="fixbtns"><button class="big ok" id="fxC">✓ Cesta</button><button class="big no" id="fxE">✗ Erro</button></div>
-        <div class="note" id="fxArc" style="margin:6px 2px 0"></div><div class="note" id="fxMv" style="margin:6px 2px 0"></div>
+        <div class="note" id="fxUgRow" style="margin:6px 2px 0;display:flex;gap:6px;align-items:center;flex-wrap:wrap">📍 <select id="fxUg" aria-label="Lugar do arremesso" style="min-height:40px;flex:1;max-width:60%"></select><button id="fxUgMap" style="min-height:40px">Tocar no mapa</button></div><div class="note" id="fxArc" style="margin:6px 2px 0"></div><div class="note" id="fxMv" style="margin:6px 2px 0"></div>
         <div class="body" id="fxBody" hidden><svg id="fxFig" viewBox="0 0 60 90" width="60" height="90" aria-hidden="true"></svg><div><div id="fxBTxt"></div><div class="hb"><span>Mão:</span><button id="fxHD">Direita</button><button id="fxHE">Esquerda</button></div></div></div>
         <div class="fixbtns sm"><button id="fxAgain">▶ Ver o arremesso</button><button id="fxZoom"></button><button id="fxDel">Não foi arremesso</button><button id="fxAdd">+ Faltou um aqui</button></div>
       </div>
@@ -1414,7 +1414,7 @@ $('luz').value = store('arremessos-luz') || 'auto'; $('luz').onchange = e => sto
 const FNORM = 0.4552; // distância focal ÷ largura da imagem, medida no seu vídeo de referência (aro de 0,45 m a 7 m)
 let camAutoD = null;
 try { // versão do app: aparece embaixo do título; quando você volta ao app e há versão nova publicada, ele recarrega sozinho (se não estiver analisando nem ao vivo)
-const APPV = '2026-12-14.4';
+const APPV = '2026-12-15.2';
 setTimeout(() => { const el = document.getElementById('appV'); if (el) el.textContent = 'Versão ' + APPV; }, 0);
 async function appUpd() { try { if (!/github\.io$/.test(location.hostname) || document.hidden) return; if (typeof running !== 'undefined' && running) return; if (typeof live !== 'undefined' && live) return; if (typeof PRE !== 'undefined' && PRE) return; if (typeof markMode !== 'undefined' && markMode) return; if (typeof fast !== 'undefined' && fast) return;
   const t = await (await fetch(location.pathname, { cache: 'no-store' })).text(), m = t.match(/const APPV = '([^']+)'/); if (m && m[1] !== APPV) location.reload(); } catch (e) {} }
@@ -1896,10 +1896,37 @@ function showFix() {
   $('fxC').classList.toggle('sel', s.made); $('fxE').classList.toggle('sel', !s.made);
   $('fxPrev').disabled = sel <= 0; $('fxNext').disabled = sel >= S.length - 1;
   $('fxDel').textContent = delArm2 === sel ? 'Toque de novo p/ apagar' : 'Não foi arremesso';
+  fxUgFill(s);
   showMv(s);
   showBody(s); try { showHL(); } catch (e) {}
   $('fxArc').innerHTML = s.arc ? `Arco <b>${s.arc.a > 0 ? '+' : ''}${String(s.arc.a.toFixed(1)).replace('.', ',')} m</b> acima do aro${!s.made && s.arc.d ? ` · errou <b>${{ C: 'curto', L: 'longo', A: 'no aro' }[s.arc.d]}</b>` : ''}` : '';
 }
+// ---------- corrigir o lugar de um arremesso do vídeo: lista de pontos ou toque no mapa da quadra ----------
+function fxUgFill(s) { const el = $('fxUg'); if (!el || !s) return; const g = s.geo, k = ugKey(s);
+  el.innerHTML = UG_OPT.map(([v, n]) => `<option value="${v}" ${k === v ? 'selected' : ''}>${v ? n : 'Automático' + (g && !g.u && g.dist != null ? ' (' + fmtM(g.dist) + ' ' + SIDES[sideIdx(toCourt(g))] + ')' : '')}</option>`).join('') + (g && g.u && !g.uk ? `<option value="__m" selected>No mapa: ${fmtM(g.dist)} ${SIDES[sideIdx(toCourt(g))]}</option>` : '');
+  el.onchange = e => { if (e.target.value === '__m') return; ugSet(s, e.target.value); s.fixed = true; render(); saveCur(); };
+  $('fxUgMap').onclick = () => ugMap(s); }
+function ugMap(s) { // meia quadra vista de cima: aro em cima, arcos de 2, 4 e 6 m e lance livre; toque onde você estava
+  const old = $('ugBox'); if (old) old.remove(); const box = document.createElement('div'); box.id = 'ugBox';
+  box.style.cssText = 'position:fixed;inset:0;z-index:9998;background:rgba(8,12,18,.97);display:flex;flex-direction:column;align-items:center;justify-content:center;padding:12px;color:#fff';
+  const XL = -6.8, XR = 6.8, Y1 = 7.6, Wm = XR - XL; // metros mostrados: largura e profundidade a partir do aro
+  box.innerHTML = `<b style="margin-bottom:6px">Toque onde seus pés estavam no arremesso #${s.n}</b><canvas id="ugC" style="width:min(94vw,520px);touch-action:none;border-radius:10px;background:#1f5fa8"></canvas><div id="ugT" class="note" style="margin:8px 0;min-height:22px;color:#fff"></div><div style="display:flex;gap:8px"><button id="ugOk" class="primary" style="min-height:48px" disabled>✓ Salvar lugar</button><button id="ugX" style="min-height:48px">Cancelar</button></div>`;
+  document.body.appendChild(box); const C = box.querySelector('#ugC'), dpr = Math.min(2, devicePixelRatio || 1), cw = C.getBoundingClientRect().width, ch = cw * Y1 / Wm;
+  C.width = Math.round(cw * dpr); C.height = Math.round(ch * dpr); C.style.height = ch + 'px'; const g = C.getContext('2d'), k = C.width / Wm, P = (x, y) => [(x - XL) * k, (y + 0.6) * k];
+  let pick = s.geo && s.geo.dist != null ? { x: s.geo.cx, y: s.geo.cy } : null;
+  const draw = () => { g.clearRect(0, 0, C.width, C.height); g.fillStyle = '#1f5fa8'; g.fillRect(0, 0, C.width, C.height);
+    g.strokeStyle = '#fff'; g.lineWidth = 2 * dpr; for (const R of [2, 4, 6]) { g.beginPath(); for (let a = -90; a <= 90; a += 3) { const r = a * Math.PI / 180, [px, py] = P(R * Math.sin(r), R * Math.cos(r)); a === -90 ? g.moveTo(px, py) : g.lineTo(px, py); } g.stroke(); }
+    g.beginPath(); g.moveTo(...P(0, 0.3)); g.lineTo(...P(0, Y1)); g.stroke(); g.lineWidth = 4 * dpr; g.beginPath(); g.moveTo(...P(-0.4, 4.2)); g.lineTo(...P(0.4, 4.2)); g.stroke();
+    g.fillStyle = 'rgba(0,0,0,.35)'; g.fillRect(P(4.6, 0)[0], 0, C.width, C.height); // à direita a quadra acaba em ~4,5 m
+    g.strokeStyle = '#ff7a1a'; g.lineWidth = 3 * dpr; g.beginPath(); g.arc(...P(0, 0), 0.25 * k, 0, 7); g.stroke();
+    g.fillStyle = '#fff'; g.font = `${12 * dpr}px sans-serif`; for (const R of [2, 4, 6]) g.fillText(R + ' m', ...P(-R * 0.72 - 0.2, R * 0.7));
+    if (pick) { const [px, py] = P(pick.x, pick.y); g.fillStyle = '#ffd23f'; g.beginPath(); g.arc(px, py, 9 * dpr, 0, 7); g.fill(); g.strokeStyle = '#000'; g.lineWidth = 2 * dpr; g.stroke(); } };
+  const setP = e => { const r = C.getBoundingClientRect(), x = XL + (e.clientX - r.left) / r.width * Wm, y = (e.clientY - r.top) / r.height * (Y1 + 0.6) - 0.6; pick = { x: Math.max(XL, Math.min(XR, x)), y: Math.max(0, Math.min(Y1, y)) }; const d = Math.hypot(pick.x, pick.y);
+    box.querySelector('#ugT').textContent = `${fmtM(d)} · ${SIDES[sideIdx({ x: pick.x, y: pick.y })]}`; box.querySelector('#ugOk').disabled = false; draw(); };
+  let dn = false; C.onpointerdown = e => { dn = true; C.setPointerCapture(e.pointerId); setP(e); }; C.onpointermove = e => { if (dn) setP(e); }; C.onpointerup = () => { dn = false; };
+  box.querySelector('#ugX').onclick = () => box.remove();
+  box.querySelector('#ugOk').onclick = () => { if (!pick) return; const cx = +pick.x.toFixed(2), cy = +pick.y.toFixed(2); s.geo = { dist: +Math.hypot(cx, cy).toFixed(2), cx, cy, dx: cx, dz: cy, u: 1 }; s.fixed = true; box.remove(); render(); saveCur(); try { fxUgFill(s); } catch (e) {} status('Lugar do arremesso #' + s.n + ' corrigido ✓', 'on'); };
+  draw(); }
 function showMv(s) {
   const el = $('fxMv'); if (!s || s.manual) { el.innerHTML = ''; return; }
   const mv = s.mv || { ty: null, fl: [] }, rest = mvTxt({ ...mv, ty: null });
@@ -3675,7 +3702,7 @@ function lineMarker(file, opt = {}) { // abre a tela de marcação; resolve true
     msg('');
     const W = fr.width, H = fr.height, img = fr.getContext('2d').getImageData(0, 0, W, H), R = MK_R(), f2 = v => String(v).replace('.', ',');
     const S = [
-      { k: 'h', txt: 'Toque no aro (o anel laranja).', min: 1, max: 1, col: '#ffd23f' },
+      { k: 'h', txt: 'Toque no aro (o anel laranja). Se não ficou no centro, arraste o ponto até lá.', min: 1, max: 1, col: '#ffd23f' },
       { k: 'v', txt: 'Toque no ponto embaixo do aro, onde as linhas laranja se encontram.', min: 1, max: 1, col: '#ff7a1a', snap: 'or' },
       { k: 'c', txt: 'Linha laranja do meio (a reta que vem para a câmera): toque em 2 ou mais pontos.', min: 2, col: '#ff7a1a', snap: 'or' },
       { k: 'ce', txt: 'Ponta da linha do meio, a 6 m da cesta (onde ela encontra o arco de 6 m): toque nela.', min: 1, max: 1, col: '#ffb000', snap: 'or' },
@@ -3699,6 +3726,9 @@ function lineMarker(file, opt = {}) { // abre a tela de marcação; resolve true
       C.style.width = w + 'px'; C.style.height = h + 'px'; C.style.transform = `translate(${tx}px,${ty}px)`; };
     const zoomAt = (nz, px, py) => { const { s0 } = fitView(); nz = Math.max(1, Math.min(8, nz)); const ix = (px - tx) / (s0 * z), iy = (py - ty) / (s0 * z); z = nz; tx = px - ix * s0 * z; ty = py - iy * s0 * z; apply(); draw(); };
     const toImg = (clientX, clientY) => { const r = C.getBoundingClientRect(); return [(clientX - r.left) / r.width * W, (clientY - r.top) / r.height * H]; };
+    // arrastar um ponto já marcado: encostou perto (≤ 34 px na tela), ele segue o dedo, livre, sem grudar em nada
+    let drag = null; const hitPt = (cx, cy) => { const r = C.getBoundingClientRect(); let best = null, bd = 34; for (const k in pts) for (let i = 0; i < pts[k].length; i++) { const q = pts[k][i], d = Math.hypot(r.left + q[0] * r.width - cx, r.top + q[1] * r.height - cy); if (d < bd) { bd = d; best = { k, i }; } } return best; };
+    const hoopAt = (x, y) => { const hw = hoopN && hoopN.w ? hoopN.w : 0.03, hh = hoopN && hoopN.bot != null ? (hoopN.bot - hoopN.top) / 2 : hw * 0.15, cx = x / W, cy = y / H; hoopN = { ...(hoopN || {}), cx, y: cy, w: hw, x0: cx - hw / 2, x1: cx + hw / 2, top: cy - hh, bot: cy + hh }; };
     const close = ok => { if (!live) try { screen.orientation.unlock(); if (document.fullscreenElement) document.exitFullscreen(); } catch (e) {} removeEventListener('resize', onRs); box.remove(); LMK = null; done(ok); };
     const draw = () => {
       cx.drawImage(fr, 0, 0); const s = W / 640 / Math.sqrt(z);
@@ -3717,14 +3747,15 @@ function lineMarker(file, opt = {}) { // abre a tela de marcação; resolve true
     const onRs = () => { try { apply(); draw(); } catch (e) {} }; addEventListener('resize', onRs);
     try { new ResizeObserver(() => onRs()).observe(V); } catch (e) {} // a barra de cima muda de altura com o texto de cada passo: a imagem tem que caber inteira
     const P = new Map(); let moved = false, pinch = null;
-    V.addEventListener('pointerdown', e => { if (e.target.closest('.lmZoom')) return; V.setPointerCapture(e.pointerId); P.set(e.pointerId, { x: e.clientX, y: e.clientY, x0: e.clientX, y0: e.clientY }); if (P.size === 1) moved = false; if (P.size === 2) { const [a, b] = [...P.values()]; pinch = { d: Math.hypot(a.x - b.x, a.y - b.y), z }; moved = true; } e.preventDefault(); });
+    V.addEventListener('pointerdown', e => { if (e.target.closest('.lmZoom')) return; V.setPointerCapture(e.pointerId); P.set(e.pointerId, { x: e.clientX, y: e.clientY, x0: e.clientX, y0: e.clientY }); if (P.size === 1) { moved = false; drag = fit ? null : hitPt(e.clientX, e.clientY); } else drag = null; if (P.size === 2) { const [a, b] = [...P.values()]; pinch = { d: Math.hypot(a.x - b.x, a.y - b.y), z }; moved = true; } e.preventDefault(); });
     V.addEventListener('pointermove', e => { const q = P.get(e.pointerId); if (!q) return; const dx = e.clientX - q.x, dy = e.clientY - q.y; q.x = e.clientX; q.y = e.clientY;
       if (P.size >= 2 && pinch) { const [a, b] = [...P.values()], r = V.getBoundingClientRect(), d = Math.hypot(a.x - b.x, a.y - b.y); zoomAt(pinch.z * d / Math.max(10, pinch.d), (a.x + b.x) / 2 - r.left, (a.y + b.y) / 2 - r.top); return; }
+      if (drag && P.size === 1) { moved = true; let [x, y] = toImg(e.clientX, e.clientY); x = Math.max(0, Math.min(W - 1, x)); y = Math.max(0, Math.min(H - 1, y)); pts[drag.k][drag.i] = [x / W, y / H]; if (drag.k === 'h') hoopAt(x, y); draw(); return; }
       if (Math.hypot(e.clientX - q.x0, e.clientY - q.y0) > 10) moved = true; if (moved && z > 1) { tx += dx; ty += dy; apply(); } });
-    const up = e => { const q = P.get(e.pointerId); P.delete(e.pointerId); if (P.size < 2) pinch = null; if (!q || moved || P.size || fit) return;
+    const up = e => { const q = P.get(e.pointerId); P.delete(e.pointerId); if (P.size < 2) pinch = null; if (drag) { drag = null; return; } if (!q || moved || P.size || fit) return;
       const st = S[si]; if (pts[st.k].length >= (st.max || 999)) pts[st.k].shift(); let [x, y] = toImg(e.clientX, e.clientY); if (x < 0 || y < 0 || x >= W || y >= H) return;
       if (st.k === 'h') { const k = 480 / W, c2 = document.createElement('canvas'); c2.width = 480; c2.height = Math.round(H * k); const g2 = c2.getContext('2d'); g2.drawImage(fr, 0, 0, c2.width, c2.height);
-        const rr = A.hoopFromTap(g2.getImageData(0, 0, c2.width, c2.height).data, c2.width, c2.height, Math.round(x * k), Math.round(y * k)); hoopN = rr.hoop; x = rr.hoop.cx * W; y = rr.hoop.y * H; }
+        const rr = A.hoopFromTap(g2.getImageData(0, 0, c2.width, c2.height).data, c2.width, c2.height, Math.round(x * k), Math.round(y * k)); hoopN = rr.hoop; hoopAt(x, y); } // aro: fica exatamente onde você tocou (o tamanho vem da imagem); arraste para ajustar
       else if (st.snap) { const sp = lmSnap(img, Math.round(x), Math.round(y), st.snap); x = sp[0]; y = sp[1]; }
       pts[st.k].push([x / W, y / H]); draw(); };
     V.addEventListener('pointerup', up); V.addEventListener('pointercancel', e => { P.delete(e.pointerId); if (P.size < 2) pinch = null; });
