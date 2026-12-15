@@ -241,7 +241,7 @@ body[data-t="coach"] .coCs{display:flex!important;margin:2px 0 10px;gap:6px}.coC
       <div class="btns">
         <div class="liveopt" id="velOpt"><span>Velocidade da análise do vídeo:</span><div class="chips" id="vel"><button data-v="rapida">⚡ Rápida</button><button data-v="normal">Normal</button><button data-v="completa">🔍 Completa</button></div><span id="velTxt" style="font-size:13px;opacity:.8"></span></div>
         <label class="btn main big pick">Enviar vídeo do celular<input type="file" accept="video/*" id="fOpen" aria-label="Escolher vídeo"></label>
-        <label class="row" style="margin-top:6px"><input type="checkbox" id="v05"> <b>Vídeo gravado em 0,5x</b> (grande-angular): o app analisa a parte do meio, com a altura toda, e usa um aro e linhas só para o 0,5x</label>
+        <label class="row" style="margin-top:6px"><input type="checkbox" id="v05"> <b>Vídeo gravado em 0,5x</b> (grande-angular): o app analisa a parte do meio, com a altura toda, e abre a marcação do aro e das linhas em todo vídeo</label>
         <button class="big live" id="bLive">● Ao vivo com a câmera</button>
         <button class="big" id="bRecSave" hidden></button>
         <div class="liveopt" id="liveOpt"><span>Câmera:</span><div class="chips" id="camSide"><button data-c="environment">Traseira</button><button data-c="user">Frontal</button></div><span>Série ao vivo:</span><div class="chips" id="goal"><button data-g="0" class="on">Livre</button><button data-g="10">10</button><button data-g="25">25</button><button data-g="50">50</button><button data-g="100">100</button></div>
@@ -1414,7 +1414,7 @@ $('luz').value = store('arremessos-luz') || 'auto'; $('luz').onchange = e => sto
 const FNORM = 0.4552; // distância focal ÷ largura da imagem, medida no seu vídeo de referência (aro de 0,45 m a 7 m)
 let camAutoD = null;
 try { // versão do app: aparece embaixo do título; quando você volta ao app e há versão nova publicada, ele recarrega sozinho (se não estiver analisando nem ao vivo)
-const APPV = '2026-12-14.1';
+const APPV = '2026-12-14.2';
 setTimeout(() => { const el = document.getElementById('appV'); if (el) el.textContent = 'Versão ' + APPV; }, 0);
 async function appUpd() { try { if (!/github\.io$/.test(location.hostname) || document.hidden) return; if (typeof running !== 'undefined' && running) return; if (typeof live !== 'undefined' && live) return; if (typeof PRE !== 'undefined' && PRE) return; if (typeof markMode !== 'undefined' && markMode) return; if (typeof fast !== 'undefined' && fast) return;
   const t = await (await fetch(location.pathname, { cache: 'no-store' })).text(), m = t.match(/const APPV = '([^']+)'/); if (m && m[1] !== APPV) location.reload(); } catch (e) {} }
@@ -1849,7 +1849,7 @@ window.__mk = () => ({ mkRefine, mkLastRefine, setMarks, mkCam, headGeo, shotGeo
 try { window.__mv = () => ({ poseTrk, poseMore, bodyMetrics, classifyShot, poseMoves, ballMoves, geoK, floorNow, floorGeo, toCourt, proc, cam: () => +$('cam').value || 7, angDeg }); } catch (e) {}
 try { window.__arcs = () => arcsSince(0); window.__cands = () => rimCands(); } catch (e) {}
 try { window.__shots = () => A.shots.map(x => ({ t: x.ta ? (x.t + x.ta) / 2 : x.t, made: x.made, p: x.p, f: x.f, occ: x.occ, dn: x.dNear, body: x.body })); } catch (e) {}
-async function openVid(f) { if (!f) return; setLens($('v05').checked ? '05' : '1x'); if ($('mkAsk').checked || !(MARKS && MARKS.H && MARKS.manual)) { /* linhas nunca marcadas: abre a marcação sozinho */ try { await lineMarker(f); } catch (e) { console.error(e); msg('A marcação das linhas falhou; analisando sem ela.'); } } startFile(f); }
+async function openVid(f) { if (!f) return; setLens($('v05').checked ? '05' : '1x'); if ($('mkAsk').checked || ROI || !(MARKS && MARKS.H && MARKS.manual)) { /* 0,5x: marca aro e linhas sempre, em todo vídeo */ /* linhas nunca marcadas: abre a marcação sozinho */ try { await lineMarker(f); } catch (e) { console.error(e); msg('A marcação das linhas falhou; analisando sem ela.'); } } startFile(f); }
 $('fOpen').onchange = e => { const f = e.target.files[0]; e.target.value = ''; openVid(f); };
 $('fAny').onchange = e => { const f = e.target.files[0]; e.target.value = ''; openVid(f); };
 $('v05').checked = store('arremessos-lente') === '05'; ROI = $('v05').checked ? ROI05 : null; $('v05').onchange = e => { setLens(e.target.checked ? '05' : '1x'); msg(e.target.checked ? 'Lente 0,5x: o próximo vídeo usa o aro e as linhas do 0,5x (marque-os no primeiro vídeo).' : 'Lente normal (1x) de volta, com o aro e as linhas de sempre.'); };
