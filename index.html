@@ -1414,7 +1414,7 @@ $('luz').value = store('arremessos-luz') || 'auto'; $('luz').onchange = e => sto
 const FNORM = 0.4552; // distância focal ÷ largura da imagem, medida no seu vídeo de referência (aro de 0,45 m a 7 m)
 let camAutoD = null;
 try { // versão do app: aparece embaixo do título; quando você volta ao app e há versão nova publicada, ele recarrega sozinho (se não estiver analisando nem ao vivo)
-const APPV = '2026-12-14.3';
+const APPV = '2026-12-14.4';
 setTimeout(() => { const el = document.getElementById('appV'); if (el) el.textContent = 'Versão ' + APPV; }, 0);
 async function appUpd() { try { if (!/github\.io$/.test(location.hostname) || document.hidden) return; if (typeof running !== 'undefined' && running) return; if (typeof live !== 'undefined' && live) return; if (typeof PRE !== 'undefined' && PRE) return; if (typeof markMode !== 'undefined' && markMode) return; if (typeof fast !== 'undefined' && fast) return;
   const t = await (await fetch(location.pathname, { cache: 'no-store' })).text(), m = t.match(/const APPV = '([^']+)'/); if (m && m[1] !== APPV) location.reload(); } catch (e) {} }
@@ -5912,7 +5912,7 @@ function progBegin() { // chamado quando o aro está pronto
         setTimeout(tick, 200); };
       tick(); return; } } if (PROG.p.coach && cur) { cur.coach = 1; cur.aula = PROG.p.name; } PROG.started = true; PROG.t0 = performance.now(); liveSaid = A.shots.map(x => x.t); // o que veio antes não conta no treino
   const st = PROG.p.st[0];
-  if (PROG.p.fin) pgSay(`${HG().intro} ${st.cue}`, true); else if (PROG.p.game) pgSay(`Jogo do ${PN}. Faça ${PROG.p.goal} pontos. Cesta vale 2, de 6 metros vale 3. Primeira jogada: ${st.gname}.`, true); else pgSay(PROG.p.mode === 'time' ? `${PROG.p.name}. Valendo! Você tem ${PROG.p.sec} segundos.` : `${PROG.p.name}. ${st.d === 'b' ? '' : 'Primeira posição: ' + stName(st) + '. '}${st.cue ? cueOf(PROG, st) + ' ' : ''}${PROG.p.mode === 'make' ? 'Acerte para avançar.' : st.n + ' arremessos.'}`, true);
+  if (PROG.p.fin) pgSay(`${HG().intro} ${st.cue}`, true); else if (PROG.p.game) pgSay(`Jogo do ${PN}. Faça ${PROG.p.goal} pontos. Cesta vale 2, de 6 metros vale 3. Primeira jogada: ${st.gname}.`, true); else pgSay(PROG.p.mode === 'time' ? `${PROG.p.name}. Valendo! Você tem ${PROG.p.sec} segundos.` : `${PROG.p.name}. ${st.d === 'b' ? '' : 'Primeira posição: ' + stName(st) + '. '}${st.cue ? cueOf(PROG, st) + movHow(PROG, st) + ' ' : ''}${PROG.p.mode === 'make' ? 'Acerte para avançar.' : st.n + ' arremessos.'}`, true);
   progHud();
 }
 // ---------- "no lugar?" ANTES de arremessar: parado no ponto, ele diz "pode"; fora, diz para onde ir ----------
@@ -6712,7 +6712,7 @@ function progShot(sh) {
   if (!next) { pgSay(P.p.mode === 'make' ? (sh.made ? `Cesta! ${R.c} de ${st.mk || 1}.` : 'Errou. De novo.') : `${ivN ? ivN + '! ' : ''}${sh.made ? 'Cesta' : 'Errou'}. ${R.c} de ${R.a}.`, false); progHud(); return; }
   if (P.i + 1 < P.p.st.length) {
     P.i++; const ns = P.p.st[P.i];
-    pgSay(`${P.p.mode === 'make' ? (R.c >= (st.mk || 1) ? (st.mk > 1 ? `Cesta! Posição feita em ${R.a} arremessos.` : 'Cesta!') : 'Passou.') : `Posição concluída: ${R.c} de ${R.a}.${metaStep(P, st, R)}`} Próxima: ${stName(ns)}.${ns.cue ? ' ' + cueOf(P, ns) : ''}`, false);
+    pgSay(`${P.p.mode === 'make' ? (R.c >= (st.mk || 1) ? (st.mk > 1 ? `Cesta! Posição feita em ${R.a} arremessos.` : 'Cesta!') : 'Passou.') : `Posição concluída: ${R.c} de ${R.a}.${metaStep(P, st, R)}`} Próxima: ${stName(ns)}.${ns.cue ? ' ' + cueOf(P, ns) + movHow(P, ns) : ''}`, false);
     progHud(); return;
   }
   if (P.p.mode === 'count') P.lastMeta = `Último bloco: ${R.c} de ${R.a}.${metaStep(P, st, R)} `;
@@ -6736,6 +6736,24 @@ function progHud() {
 }
 const metaSt = id => { try { return JSON.parse(store('arremessos-meta-' + id) || 'null') || { lv: 0, seq: 0 }; } catch (e) { return { lv: 0, seq: 0 }; } };
 const metaOf = (P, st) => st.meta == null ? null : Math.min(st.n, st.meta + metaSt(P.p.id).lv); // cada nível sobe 1 cesta em cada meta
+// "como fazer" de cada movimento: dito na 1ª vez que ele aparece no treino (curto, 2 a 3 passos)
+const MOV_HOW = {
+  forma: 'Como fazer: pés na largura dos ombros, cotovelo embaixo da bola, suba e solte no alto com o punho caído. Segure a pose até a bola cair.',
+  cs: 'Como fazer: joelhos já dobrados antes de pegar a bola. Pegue na altura do peito e suba direto, sem driblar.',
+  drib: 'Como fazer: um drible forte para a frente, pare com os dois pés ao mesmo tempo, ombros de frente para a cesta, e suba sem pausa.',
+  giro: 'Como fazer: de costas para a cesta, bola protegida no peito. Gire sobre o pé de dentro, fique de frente para a cesta e arremesse alto, caindo um pouco para trás.',
+  hes: 'Como fazer: drible para a frente, diminua de repente como se fosse parar, levante os olhos, acelere de novo e arremesse na linha.',
+  pop: 'Como fazer: corra até a linha, plante o pé de dentro, vire o corpo de frente para a cesta com a bola já no peito e arremesse.',
+  bandD: 'Como fazer: último drible com a direita, passo direito, passo esquerdo, suba com o joelho direito e solte com a mão direita no quadrado da tabela.',
+  bandE: 'Como fazer: ao contrário da direita. Passo esquerdo, passo direito, suba com o joelho esquerdo e solte com a mão esquerda no quadrado da tabela.',
+  ll: 'Como fazer: sempre a mesma rotina. Pés na marca, dois dribles, respire, olhe o aro e solte com o punho caído.',
+  longe: 'Como fazer: dobre mais os joelhos e solte subindo, num movimento só. A força vem das pernas, não do braço.' };
+function movType(st) { const c = (st.cue || '').toLowerCase();
+  if (/giro|fadeaway|de costas/.test(c)) return 'giro'; if (/hesita/.test(c)) return 'hes'; if (/pick and pop/.test(c)) return 'pop';
+  if (st.d === 'b' || /bandeja/.test(c)) return /esquerda/.test(c) && /m[aã]o esquerda|com a esquerda/.test(c) ? 'bandE' : 'bandD';
+  if (st.d === 'll' || /lance livre|lances livres/.test(c)) return 'll'; if (/um drible|pull-up|pull up/.test(c)) return 'drib';
+  if (/pegar e arremessar|pegue|pés prontos/.test(c)) return 'cs'; if (/equil|forma/.test(c)) return 'forma'; if (st.d === 'l') return 'longe'; return null; }
+function movHow(P, st) { if (!P || !st) return ''; const k = movType(st); if (!k) return ''; P.how = P.how || {}; if (P.how[k]) return ''; P.how[k] = 1; return ' ' + MOV_HOW[k]; }
 const cueOf = (P, st) => st.meta == null ? st.cue : st.cue.replace(/Meta: \d+ de \d+\./, `Meta: ${metaOf(P, st)} de ${st.n}.`); // a meta falada segue o nível
 function metaStep(P, st, R) { const m = metaOf(P, st); if (m == null) return ''; P.metaN = (P.metaN || 0) + 1; if (R.c >= m) { P.metaOk = (P.metaOk || 0) + 1; return ' Meta batida!'; } return ` A meta era ${m}.`; }
 function progEnd(aborted) {
