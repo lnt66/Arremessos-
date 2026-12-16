@@ -1420,7 +1420,7 @@ $('luz').value = store('arremessos-luz') || 'auto'; $('luz').onchange = e => sto
 const FNORM = 0.4552; // distância focal ÷ largura da imagem, medida no seu vídeo de referência (aro de 0,45 m a 7 m)
 let camAutoD = null;
 try { // versão do app: aparece embaixo do título; quando você volta ao app e há versão nova publicada, ele recarrega sozinho (se não estiver analisando nem ao vivo)
-const APPV = '2026-12-15.9';
+const APPV = '2026-12-15.10';
 setTimeout(() => { const el = document.getElementById('appV'); if (el) el.textContent = 'Versão ' + APPV; }, 0);
 async function appUpd() { try { if (!/github\.io$/.test(location.hostname) || document.hidden) return; if (typeof running !== 'undefined' && running) return; if (typeof live !== 'undefined' && live) return; if (typeof PRE !== 'undefined' && PRE) return; if (typeof markMode !== 'undefined' && markMode) return; if (typeof fast !== 'undefined' && fast) return;
   const t = await (await fetch(location.pathname, { cache: 'no-store' })).text(), m = t.match(/const APPV = '([^']+)'/); if (!m || m[1] === APPV) return;
@@ -4712,8 +4712,9 @@ function liveTalkText(o, full) { // monta a frase com o que você escolheu ouvir
 const INC_BOM = ['Isso aí!', 'Mão quente!', 'Está pegando fogo!', 'Continua assim!', 'Que fase!'], INC_RUIM = ['Calma, respira e foca no aro.', 'Vamos, a próxima cai.', 'Ajusta e segue.', 'Pés firmes, olho no aro.'];
 let talkMem = { recD: null, recS: null, lastInc: 0, lastDica: 0 };
 function renderAvProgs() { const el = $('avProgs'); if (!el) return; const L = [customProg(), ...PROGS].filter(p => p && !p.coach && !p.pers && !p.game && !p.fin && !(p.st || []).some(x => x.iv));
-  el.innerHTML = L.map((p, i) => `<div class="prog2" style="display:flex;gap:8px;align-items:center;justify-content:space-between;margin:6px 0"><div><b>${esc(p.name)}</b><br><small>${esc(p.desc || '')}</small></div><button class="primary" data-ag="${i}" style="min-height:48px;flex:none">▶ Começar</button></div>`).join('');
-  for (const b of el.querySelectorAll('[data-ag]')) b.onclick = () => { const p = L[+b.dataset.ag]; progStart(p); }; }
+  el.innerHTML = `<label style="display:flex;gap:8px;align-items:center;margin:6px 0 10px"><input type="checkbox" id="guia6" ${USE6() ? 'checked' : ''}> <span><b>Usar a linha de 6 m</b> nos treinos de profissional <small>(desligado, os blocos de 6 m viram 4 m)</small></span></label>` + L.map((p, i) => (p.pro && !(L[i - 1] || {}).pro ? '<h4 style="margin:14px 0 4px">⭐ Estilo profissional, na sua quadra</h4>' : '') + `<div class="prog2" style="display:flex;gap:8px;align-items:center;justify-content:space-between;margin:6px 0"><div><b>${esc(p.name)}</b><br><small>${esc(p.desc || '')}</small></div><button class="primary" data-ag="${i}" style="min-height:48px;flex:none">▶ Começar</button></div>`).join('');
+  for (const b of el.querySelectorAll('[data-ag]')) b.onclick = () => { const p = L[+b.dataset.ag]; progStart(p); };
+  $('guia6').onchange = e => store('arremessos-guia-6', e.target.checked ? '1' : '0'); }
 $('guiaCE').checked = GCE(); $('guiaCE').onchange = e => store('arremessos-guia-ce', e.target.checked ? '1' : '0');
 function liveTalk(sh, S) {
   if (GUIA_ON && !PROG) { const n = GTT.length; say(`${n}${GCE() ? (sh.made ? ', cesta' : ', errou') : ''}.`, false); return; } // guia livre: só a contagem
@@ -5324,6 +5325,46 @@ const PROGS = [
     { ...ST(1, 'm', 10), cue: 'Um drible e arremesso: um passo atrás da linha de 4, um drible para a frente, pare e suba. De frente.' },
     { ...ST(1, 'l', 10), cue: 'Linha de 6, de frente. Força das pernas, um movimento só.' }, { ...ST(0, 'l', 10), cue: 'Linha de 6, pela esquerda.' },
     { sd: null, d: 'll', n: 20, cue: 'Lances livres: sempre a mesma rotina. 20 arremessos.' }] },
+  // ---- estilo profissional, adaptados à sua quadra (direita só até 4,5 m; 6 m só de frente e pela esquerda). Com "Usar a linha de 6 m" desligado, os blocos de 6 m viram 4 m ----
+  { id: 'pro_forma', pro: 1, name: 'Forma de profissional (120)', desc: 'Como Curry e Ray Allen começam todo treino: forma perto da cesta, uma mão só, depois a linha de 4 nas 5 posições e por fim a de 6 m. Termina com lances livres. 120 arremessos.', mode: 'count', st: [
+    { ...ST(1, 'p', 10), cue: 'Uma mão só, a 2 metros de frente: a mão de apoio nas costas. Bola sai reta, punho caído.' },
+    { ...ST(1, 'p', 10), cue: 'Forma a 2 metros, de frente, agora com as duas mãos. A mão de apoio só segura, não empurra.' }, { ...ST(0, 'p', 10), cue: 'Forma a 2 metros, pela esquerda.' }, { ...ST(2, 'p', 10), cue: 'Forma a 2 metros, pela direita.' },
+    { ...ST(0, 'm', 10), cue: 'Linha de 4, canto esquerdo. Pés prontos antes de pegar a bola.' }, { ...ST(0, 'm', 10), cue: 'Linha de 4, 45 graus à esquerda. Pés prontos.' }, { ...ST(1, 'm', 10), cue: 'Linha de 4, de frente. Pés prontos.' }, { ...ST(2, 'm', 10), cue: 'Linha de 4, 45 graus à direita. Pés prontos.' }, { ...ST(2, 'm', 10), cue: 'Linha de 4, canto direito. Pés prontos.' },
+    { ...ST(1, 'l', 10), cue: 'Linha de 6, de frente. Mesma forma, a força vem das pernas.', s6: { d: 'm', cue: 'Linha de 4, de frente, com salto maior: a força vem das pernas.' } }, { ...ST(0, 'l', 10), cue: 'Linha de 6, pela esquerda.', s6: { d: 'm', cue: 'Linha de 4, pela esquerda, com salto maior.' } },
+    { sd: null, d: 'll', n: 10, cue: 'Lances livres: sempre a mesma rotina. 10 arremessos.' }] },
+  { id: 'pro_pl', pro: 1, name: 'Perto e longe (120)', desc: 'Treino clássico de mecânica: no mesmo lugar, alterne um arremesso perto e um longe. Ensina a mesma forma em distâncias diferentes, só mudando as pernas. 120 arremessos.', mode: 'count', st: [
+    { ...ST(1, 'l', 20), cue: 'Alterne de frente: um da linha de 2 metros, o próximo da de 6. Mesma forma, só muda a força das pernas.', s6: { d: 'm', cue: 'Alterne de frente: um da linha de 2 metros, o próximo da de 4. Mesma forma, só muda a força das pernas.' } },
+    { ...ST(0, 'l', 20), cue: 'Alterne pela esquerda: um da linha de 2, o próximo da de 6.', s6: { d: 'm', cue: 'Alterne pela esquerda: um da linha de 2, o próximo da de 4.' } },
+    { ...ST(2, 'm', 20), cue: 'Alterne pela direita: um da linha de 2, o próximo da de 4.' },
+    { ...ST(0, 'l', 20), cue: 'Alterne a 45 graus à esquerda: um da linha de 4, o próximo da de 6.', s6: { d: 'm', cue: 'Alterne a 45 graus à esquerda: um da linha de 2, o próximo da de 4.' } },
+    { ...ST(1, 'm', 20), cue: 'Alterne de frente: um da linha de 2, o próximo do lance livre.' },
+    { sd: null, d: 'll', n: 20, cue: 'Lances livres: sempre a mesma rotina. 20 arremessos.' }] },
+  { id: 'pro_ray', pro: 1, name: 'Escada de distância, estilo Ray Allen (150)', desc: 'Ray Allen fazia forma e ia se afastando até o arremesso longo, com lances livres entre os blocos. Nas 5 posições: 2 m e depois 4 m. Depois a linha de 6, e 5 lances livres a cada bloco. 150 arremessos.', mode: 'count', st: [
+    { ...ST(0, 'p', 5), cue: 'Canto esquerdo, linha de 2.' }, { ...ST(0, 'm', 10), cue: 'Canto esquerdo, linha de 4. Pés prontos.' }, { sd: null, d: 'll', n: 5, cue: 'Lances livres: 5.' },
+    { ...ST(0, 'p', 5), cue: '45 graus à esquerda, linha de 2.' }, { ...ST(0, 'm', 10), cue: '45 graus à esquerda, linha de 4. Pés prontos.' }, { sd: null, d: 'll', n: 5, cue: 'Lances livres: 5.' },
+    { ...ST(1, 'p', 5), cue: 'De frente, linha de 2.' }, { ...ST(1, 'm', 10), cue: 'De frente, linha de 4. Pés prontos.' }, { sd: null, d: 'll', n: 5, cue: 'Lances livres: 5.' },
+    { ...ST(2, 'p', 5), cue: '45 graus à direita, linha de 2.' }, { ...ST(2, 'm', 10), cue: '45 graus à direita, linha de 4. Pés prontos.' }, { sd: null, d: 'll', n: 5, cue: 'Lances livres: 5.' },
+    { ...ST(2, 'p', 5), cue: 'Canto direito, linha de 2.' }, { ...ST(2, 'm', 10), cue: 'Canto direito, linha de 4. Pés prontos.' }, { sd: null, d: 'll', n: 5, cue: 'Lances livres: 5.' },
+    { ...ST(1, 'l', 15), cue: 'Linha de 6, de frente. A força vem das pernas.', s6: { d: 'm', cue: 'Linha de 4, de frente, um passo atrás da linha.' } }, { ...ST(0, 'l', 15), cue: 'Linha de 6, 45 graus à esquerda.', s6: { d: 'm', cue: 'Linha de 4, 45 graus à esquerda, um passo atrás da linha.' } }, { sd: null, d: 'll', n: 5, cue: 'Lances livres: 5.' },
+    { ...ST(0, 'l', 10), cue: 'Linha de 6, canto esquerdo.', s6: { d: 'm', cue: 'Linha de 4, canto esquerdo.' } }, { sd: null, d: 'll', n: 5, cue: 'Lances livres finais: 5. Cansado, mesma rotina.' }] },
+  { id: 'pro_klay', pro: 1, name: 'Arremesso em movimento, estilo Klay (120)', desc: 'Klay Thompson treina chegando no lugar já pronto para arremessar. Sozinho, você faz isso com o auto-passe: joga a bola com efeito para a frente, pega no quique e sobe. Inclui o arremesso recuando do canto, como o de Ray Allen nas finais de 2013. 120 arremessos.', mode: 'count', st: [
+    { ...ST(0, 'm', 12), cue: 'Auto-passe, canto esquerdo da linha de 4: jogue a bola com efeito, pegue no quique e suba.' }, { ...ST(0, 'm', 12), cue: 'Auto-passe, 45 graus à esquerda, linha de 4.' }, { ...ST(1, 'm', 12), cue: 'Auto-passe, de frente, linha de 4.' }, { ...ST(2, 'm', 12), cue: 'Auto-passe, 45 graus à direita, linha de 4.' }, { ...ST(2, 'm', 12), cue: 'Auto-passe, canto direito, linha de 4.' },
+    { ...ST(0, 'm', 10), cue: 'Recuando: comece na linha de 2, ande de costas até o canto esquerdo da linha de 4, pare os pés e arremesse.' },
+    { ...ST(1, 'l', 15), cue: 'Auto-passe na linha de 6, de frente.', s6: { d: 'm', cue: 'Auto-passe um passo atrás da linha de 4, de frente.' } }, { ...ST(0, 'l', 15), cue: 'Auto-passe na linha de 6, pela esquerda.', s6: { d: 'm', cue: 'Auto-passe um passo atrás da linha de 4, pela esquerda.' } },
+    { sd: null, d: 'll', n: 20, cue: 'Lances livres, respirando forte: mesma rotina. 20 arremessos.' }] },
+  { id: 'pro_mec', pro: 1, name: 'Mecânica pura (100)', desc: 'Para limpar o arremesso: uma mão só, segurar a pose, saltar e cair no mesmo lugar, e a linha de 6 só com a força das pernas. Arremessos lentos e perfeitos, sem pressa. 100 arremessos.', mode: 'count', st: [
+    { ...ST(1, 'p', 15), cue: 'Uma mão só, a 2 metros de frente. Cotovelo embaixo da bola, punho caído no fim.' },
+    { ...ST(1, 'p', 15), cue: 'Forma com as duas mãos, a 2 metros: segure a pose até a bola cair.' },
+    { ...ST(1, 'm', 15), cue: 'Linha de 4, de frente: salte e caia no mesmo lugar, sem ir para a frente nem para o lado.' },
+    { ...ST(0, 'm', 10), cue: 'Linha de 4, pela esquerda: segure a pose, olhos no aro até a bola cair.' }, { ...ST(2, 'm', 10), cue: 'Linha de 4, pela direita: segure a pose.' },
+    { ...ST(1, 'l', 15), cue: 'Linha de 6, de frente: dobre mais os joelhos e solte subindo, num movimento só.', s6: { d: 'm', cue: 'Linha de 4, de frente: dobre mais os joelhos e solte subindo, num movimento só.' } },
+    { sd: null, d: 'll', n: 20, cue: 'Lances livres: a mesma rotina em todos. 20 arremessos.' }] },
+  { id: 'pro_jogo', pro: 1, name: 'Pré-jogo de profissional (100)', desc: 'Parecida com o aquecimento dos jogadores da NBA antes do jogo: perto, média nas 5 posições, um drible e arremesso, longe e lances livres. Ritmo de jogo. 100 arremessos.', mode: 'count', st: [
+    { ...ST(0, 'p', 5), cue: 'Linha de 2, pela esquerda. Ritmo de jogo.' }, { ...ST(1, 'p', 5), cue: 'Linha de 2, de frente.' }, { ...ST(2, 'p', 5), cue: 'Linha de 2, pela direita.' },
+    { ...ST(0, 'm', 7), cue: 'Linha de 4, canto esquerdo. Pés prontos.' }, { ...ST(0, 'm', 7), cue: 'Linha de 4, 45 graus à esquerda. Pés prontos.' }, { ...ST(1, 'm', 7), cue: 'Linha de 4, de frente. Pés prontos.' }, { ...ST(2, 'm', 7), cue: 'Linha de 4, 45 graus à direita. Pés prontos.' }, { ...ST(2, 'm', 7), cue: 'Linha de 4, canto direito. Pés prontos.' },
+    { ...ST(0, 'm', 5), cue: 'Um drible e arremesso, pela esquerda: um passo atrás da linha de 4, um drible, pare e suba.' }, { ...ST(1, 'm', 5), cue: 'Um drible e arremesso, de frente.' }, { ...ST(2, 'm', 5), cue: 'Um drible e arremesso, pela direita.' },
+    { ...ST(1, 'l', 10), cue: 'Linha de 6, de frente.', s6: { d: 'm', cue: 'Linha de 4, de frente, um passo atrás.' } }, { ...ST(0, 'l', 10), cue: 'Linha de 6, pela esquerda.', s6: { d: 'm', cue: 'Linha de 4, pela esquerda, um passo atrás.' } },
+    { sd: null, d: 'll', n: 15, cue: 'Lances livres: 15, como no jogo.' }] },
   { id: 'base200', name: 'Base 200 (com metas)', desc: '200 arremessos, sempre a mesma rotina, com meta em cada bloco: forma, giro de costas do Durant a 2 e 4 m, linha de 4 nas 5 posições, um drible, 6 m, bandejas com as duas mãos e lances livres. Batendo todas as metas em 3 treinos seguidos, ela fica Dominada e as metas sobem.', mode: 'count', metas: true, st: [
     { ...ST(1, 'p', 10), meta: 8, cue: 'Forma a 2 metros, de frente. Meta: 8 de 10.' },
     { ...ST(0, 'p', 10), meta: 5, cue: 'Giro do Durant pela esquerda: de costas para a cesta na linha de 2, gire pelo ombro e arremesse. Meta: 5 de 10.' },
@@ -5938,8 +5979,10 @@ function renderBuild() {
 $('pgAdd').onclick = () => { BUILD.push(ST(1, 'm', 5)); renderBuild(); };
 $('pgSaveC').onclick = () => { if (!BUILD.length) return; store('arremessos-prog-meu', JSON.stringify({ st: BUILD })); renderProgs(); progStart(customProg()); };
 // rodando
+const USE6 = () => store('arremessos-guia-6') !== '0';
 function progStart(p) {
   if (!p) return;
+  if (p.st && p.st.some(x => x.s6)) { const u6 = USE6(); p = { ...p, st: p.st.map(x => { if (!x.s6) return x; const y = { ...x, ...(u6 ? {} : x.s6) }; delete y.s6; return y; }) }; }
   PROG = { p, i: 0, a: 0, c: 0, out: 0, res: p.st.map(() => ({ a: 0, c: 0, out: 0 })), started: false, t0: 0, done: false, voz: CO_VOZ ? 1 : 0 }; CO_VOZ = 0;
   document.body.dataset.t = 'treino'; for (const x of $('tabs').children) x.classList.toggle('on', x.dataset.t === 'treino');
   liveStart();
@@ -6800,8 +6843,13 @@ const MOV_HOW = {
   bandD: 'Como fazer: último drible com a direita, passo direito, passo esquerdo, suba com o joelho direito e solte com a mão direita no quadrado da tabela.',
   bandE: 'Como fazer: ao contrário da direita. Passo esquerdo, passo direito, suba com o joelho esquerdo e solte com a mão esquerda no quadrado da tabela.',
   ll: 'Como fazer: sempre a mesma rotina. Pés na marca, dois dribles, respire, olhe o aro e solte com o punho caído.',
+  uma: 'Como fazer: só a mão do arremesso na bola, a outra nas costas. Cotovelo embaixo da bola, empurre para cima e deixe o punho cair. Se a bola sair torta, a mão está de lado.',
+  toss: 'Como fazer: jogue a bola um metro e meio à frente com efeito para trás, dê dois passos curtos até ela, pegue no quique com os joelhos já dobrados e suba direto.',
+  alt: 'Como fazer: a mesma forma perto e longe. Para o longe, dobre mais os joelhos; o braço faz sempre o mesmo movimento.',
+  back: 'Como fazer: ande de costas olhando a cesta, plante os dois pés atrás da linha, alinhe os ombros e só então arremesse.',
   longe: 'Como fazer: dobre mais os joelhos e solte subindo, num movimento só. A força vem das pernas, não do braço.' };
 function movType(st) { const c = (st.cue || '').toLowerCase();
+  if (/uma m[aã]o s[oó]/.test(c)) return 'uma'; if (/auto-passe/.test(c)) return 'toss'; if (/^alterne/.test(c)) return 'alt'; if (/recuando/.test(c)) return 'back';
   if (/giro|fadeaway|de costas/.test(c)) return 'giro'; if (/hesita/.test(c)) return 'hes'; if (/pick and pop/.test(c)) return 'pop';
   if (st.d === 'b' || /bandeja/.test(c)) return /esquerda/.test(c) && /m[aã]o esquerda|com a esquerda/.test(c) ? 'bandE' : 'bandD';
   if (st.d === 'll' || /lance livre|lances livres/.test(c)) return 'll'; if (/um drible|pull-up|pull up/.test(c)) return 'drib';
