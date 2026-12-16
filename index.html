@@ -1420,7 +1420,7 @@ $('luz').value = store('arremessos-luz') || 'auto'; $('luz').onchange = e => sto
 const FNORM = 0.4552; // distância focal ÷ largura da imagem, medida no seu vídeo de referência (aro de 0,45 m a 7 m)
 let camAutoD = null;
 try { // versão do app: aparece embaixo do título; quando você volta ao app e há versão nova publicada, ele recarrega sozinho (se não estiver analisando nem ao vivo)
-const APPV = '2026-12-15.10';
+const APPV = '2026-12-16.1';
 setTimeout(() => { const el = document.getElementById('appV'); if (el) el.textContent = 'Versão ' + APPV; }, 0);
 async function appUpd() { try { if (!/github\.io$/.test(location.hostname) || document.hidden) return; if (typeof running !== 'undefined' && running) return; if (typeof live !== 'undefined' && live) return; if (typeof PRE !== 'undefined' && PRE) return; if (typeof markMode !== 'undefined' && markMode) return; if (typeof fast !== 'undefined' && fast) return;
   const t = await (await fetch(location.pathname, { cache: 'no-store' })).text(), m = t.match(/const APPV = '([^']+)'/); if (!m || m[1] === APPV) return;
@@ -4712,7 +4712,7 @@ function liveTalkText(o, full) { // monta a frase com o que você escolheu ouvir
 const INC_BOM = ['Isso aí!', 'Mão quente!', 'Está pegando fogo!', 'Continua assim!', 'Que fase!'], INC_RUIM = ['Calma, respira e foca no aro.', 'Vamos, a próxima cai.', 'Ajusta e segue.', 'Pés firmes, olho no aro.'];
 let talkMem = { recD: null, recS: null, lastInc: 0, lastDica: 0 };
 function renderAvProgs() { const el = $('avProgs'); if (!el) return; const L = [customProg(), ...PROGS].filter(p => p && !p.coach && !p.pers && !p.game && !p.fin && !(p.st || []).some(x => x.iv));
-  el.innerHTML = `<label style="display:flex;gap:8px;align-items:center;margin:6px 0 10px"><input type="checkbox" id="guia6" ${USE6() ? 'checked' : ''}> <span><b>Usar a linha de 6 m</b> nos treinos de profissional <small>(desligado, os blocos de 6 m viram 4 m)</small></span></label>` + L.map((p, i) => (p.pro && !(L[i - 1] || {}).pro ? '<h4 style="margin:14px 0 4px">⭐ Estilo profissional, na sua quadra</h4>' : '') + `<div class="prog2" style="display:flex;gap:8px;align-items:center;justify-content:space-between;margin:6px 0"><div><b>${esc(p.name)}</b><br><small>${esc(p.desc || '')}</small></div><button class="primary" data-ag="${i}" style="min-height:48px;flex:none">▶ Começar</button></div>`).join('');
+  el.innerHTML = `<label style="display:flex;gap:8px;align-items:center;margin:6px 0 10px"><input type="checkbox" id="guia6" ${USE6() ? 'checked' : ''}> <span><b>Usar a linha de 6 m</b> nos treinos <small>(desligado, em todos os treinos do ao vivo os blocos de 6 m viram 4 m)</small></span></label>` + L.map((p, i) => (p.pro && !(L[i - 1] || {}).pro ? '<h4 style="margin:14px 0 4px">⭐ Estilo profissional, na sua quadra</h4>' : '') + `<div class="prog2" style="display:flex;gap:8px;align-items:center;justify-content:space-between;margin:6px 0"><div><b>${esc(p.name)}</b><br><small>${esc(p.desc || '')}</small></div><button class="primary" data-ag="${i}" style="min-height:48px;flex:none">▶ Começar</button></div>`).join('');
   for (const b of el.querySelectorAll('[data-ag]')) b.onclick = () => { const p = L[+b.dataset.ag]; progStart(p); };
   $('guia6').onchange = e => store('arremessos-guia-6', e.target.checked ? '1' : '0'); }
 $('guiaCE').checked = GCE(); $('guiaCE').onchange = e => store('arremessos-guia-ce', e.target.checked ? '1' : '0');
@@ -5982,7 +5982,9 @@ $('pgSaveC').onclick = () => { if (!BUILD.length) return; store('arremessos-prog
 const USE6 = () => store('arremessos-guia-6') !== '0';
 function progStart(p) {
   if (!p) return;
-  if (p.st && p.st.some(x => x.s6)) { const u6 = USE6(); p = { ...p, st: p.st.map(x => { if (!x.s6) return x; const y = { ...x, ...(u6 ? {} : x.s6) }; delete y.s6; return y; }) }; }
+  if (p.st && !p.coach && !p.pers && p.st.some(x => x.s6 || x.d === 'l')) { const u6 = USE6(); /* sem a linha de 6: todo bloco de 6 m de qualquer treino do ao vivo vira 4 m */
+    const to4 = c => String(c || '').replace(/da linha de 6 metros|da linha de 6/gi, 'de um passo atrás da linha de 4').replace(/até a linha de 6 metros|até a de 6 metros|até a linha de 6|até a de 6/gi, 'até um passo atrás da linha de 4').replace(/na linha de 6|linha de 6/gi, 'linha de 4, um passo atrás,').replace(/a de 6\b/gi, 'a de 4').replace(/6 metros/gi, '4 metros');
+    p = { ...p, st: p.st.map(x => { if (u6) { if (!x.s6) return x; const y = { ...x }; delete y.s6; return y; } if (x.s6) { const y = { ...x, ...x.s6 }; delete y.s6; return y; } return x.d === 'l' ? { ...x, d: 'm', cue: to4(x.cue) } : x; }) }; }
   PROG = { p, i: 0, a: 0, c: 0, out: 0, res: p.st.map(() => ({ a: 0, c: 0, out: 0 })), started: false, t0: 0, done: false, voz: CO_VOZ ? 1 : 0 }; CO_VOZ = 0;
   document.body.dataset.t = 'treino'; for (const x of $('tabs').children) x.classList.toggle('on', x.dataset.t === 'treino');
   liveStart();
