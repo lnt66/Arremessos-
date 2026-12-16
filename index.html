@@ -1420,7 +1420,7 @@ $('luz').value = store('arremessos-luz') || 'auto'; $('luz').onchange = e => sto
 const FNORM = 0.4552; // distância focal ÷ largura da imagem, medida no seu vídeo de referência (aro de 0,45 m a 7 m)
 let camAutoD = null;
 try { // versão do app: aparece embaixo do título; quando você volta ao app e há versão nova publicada, ele recarrega sozinho (se não estiver analisando nem ao vivo)
-const APPV = '2026-12-15.8';
+const APPV = '2026-12-15.9';
 setTimeout(() => { const el = document.getElementById('appV'); if (el) el.textContent = 'Versão ' + APPV; }, 0);
 async function appUpd() { try { if (!/github\.io$/.test(location.hostname) || document.hidden) return; if (typeof running !== 'undefined' && running) return; if (typeof live !== 'undefined' && live) return; if (typeof PRE !== 'undefined' && PRE) return; if (typeof markMode !== 'undefined' && markMode) return; if (typeof fast !== 'undefined' && fast) return;
   const t = await (await fetch(location.pathname, { cache: 'no-store' })).text(), m = t.match(/const APPV = '([^']+)'/); if (!m || m[1] === APPV) return;
@@ -4814,7 +4814,7 @@ async function liveStart() {
       if (sh.tx != null ? now - sh.tx < 0.6 : (now - (sh.ta || sh.t + 1.2) < 1.2 || (sh.te != null && now - sh.te < 1.0))) continue; // fala logo que a bola passou pela altura do aro (ou saiu dele)
       if (liveSaid.some(t => Math.abs(t - sh.t) < 1)) continue;
       if (GUIA_ON && (GPAUSE || (PROG && PROG.gpause))) { liveSaid.push(sh.t); continue; } // pausado: não conta
-      if (GUIA_ON) { const g = GSEEN.find(q => Math.abs(q.t - sh.t) < 1); if (!g) { GSEEN.push({ t: sh.t, n: 1, it: GIT }); continue; } if (g.it !== GIT) { g.n++; g.it = GIT; } g.t = sh.t; if (g.n < 2) continue; } // guia: só conta o que continua detectado no segundo seguinte (corta os que piscam)
+      if (GUIA_ON) { const g = GSEEN.find(q => Math.abs(q.t - sh.t) < 1); if (!g) { GSEEN.push({ t: sh.t, n: 1, it: GIT }); continue; } if (g.it !== GIT) { g.n++; g.it = GIT; } g.t = sh.t; if (g.n < 2) continue; if (GTT.some(u => Math.abs(u - sh.t) < 2.2)) { liveSaid.push(sh.t); continue; } } /* guia: dois arremessos seus nunca ficam a menos de 2 s um do outro: o segundo é eco do mesmo */ // guia: só conta o que continua detectado no segundo seguinte (corta os que piscam)
       if (!gateOpen()) { const ix = A.shots.indexOf(sh); if (ix >= 0) { A.remove(ix); LD.drop++; } continue; } // sem aro e linhas confirmados, não conta
       liveSaid.push(sh.t); if (GUIA_ON) GTT.push(sh.t); flash(sh.made); if ($('bip').checked) beep(sh.made);
       if (PROG) { try { lfApply(); setFeet(); applyGeo(); classifyAll(); } catch (e) {} const shP = A.shots.find(x => x.t === sh.t) || sh;
