@@ -1420,7 +1420,7 @@ $('luz').value = store('arremessos-luz') || 'auto'; $('luz').onchange = e => sto
 const FNORM = 0.4552; // distância focal ÷ largura da imagem, medida no seu vídeo de referência (aro de 0,45 m a 7 m)
 let camAutoD = null;
 try { // versão do app: aparece embaixo do título; quando você volta ao app e há versão nova publicada, ele recarrega sozinho (se não estiver analisando nem ao vivo)
-const APPV = '2026-12-17.5';
+const APPV = '2026-12-17.6';
 setTimeout(() => { const el = document.getElementById('appV'); if (el) el.textContent = 'Versão ' + APPV; }, 0);
 async function appUpd() { try { if (!/github\.io$/.test(location.hostname) || document.hidden) return; if (typeof running !== 'undefined' && running) return; if (typeof live !== 'undefined' && live) return; if (typeof PRE !== 'undefined' && PRE) return; if (typeof markMode !== 'undefined' && markMode) return; if (typeof fast !== 'undefined' && fast) return;
   const t = await (await fetch(location.pathname, { cache: 'no-store' })).text(), m = t.match(/const APPV = '([^']+)'/); if (!m || m[1] === APPV) return;
@@ -1616,9 +1616,15 @@ function guiaHit(t) { /* um arremesso percebido pelo contador do aro */
   if (!live || !GUIA_ON) return; if (GPAUSE || (PROG && PROG.gpause)) return; if (GTT.some(u => Math.abs(u - t) < 2.2)) return;
   liveSaid.push(t); GTT.push(t); try { const f = $('flash'); f.textContent = PROG ? '✓' : String(GTT.length); f.style.color = 'var(--cyan)'; f.classList.add('show'); setTimeout(() => f.classList.remove('show'), 600); } catch (e) {} if ($('bip').checked) beep(false);
   const sh = { t, made: false, manual: false, geo: null, mv: { fl: [] }, hz: 1 };
+  const bi = PROG ? PROG.i : -1, bn = PROG && PROG.p.st[PROG.i] ? PROG.p.st[PROG.i].n : 0, nAll = GTT.length;
   try { if (PROG && PROG.started && !PROG.done) progShot(sh); else if (!PROG) liveTalk(sh, []); } catch (e) { console.error(e); }
+  const bEnd = !!PROG && (PROG.i !== bi || PROG.done);
   setTimeout(() => { /* cesta ou não: a rede se mexeu logo depois? (testado nos seus vídeos: acerta quase todos) */ if (!live) return; const mx = HZ.ns.filter(q => q[0] >= t - 0.1 && q[0] <= t + 1.8).reduce((m, q) => Math.max(m, q[1]), 0), made = mx >= 0.07;
-    HZ.mk = HZ.mk || []; HZ.mk.push({ t, made }); if (GV().ce) { say(made ? 'Cesta.' : 'Errou.', false); try { flash(made); } catch (e) {} } }, 1900);
+    HZ.mk = HZ.mk || []; HZ.mk.push({ t, made, bi }); if (GV().ce) { const pc = (c, n) => Math.round(100 * c / Math.max(1, n));
+      let tx = made ? 'Cesta.' : 'Errou.';
+      if (bEnd && bi >= 0) { const B = HZ.mk.filter(x => x.bi === bi), c = B.filter(x => x.made).length; tx += ` No bloco: ${c} de ${B.length}, ${pc(c, B.length)} por cento.`; } /* aproveitamento do bloco que acabou */
+      const ev = GV().tot || 10, A2 = HZ.mk.length, C2 = HZ.mk.filter(x => x.made).length; if (A2 % ev === 0) tx += ` Aproveitamento: ${C2} de ${A2}, ${pc(C2, A2)} por cento.`; /* do treino todo, de tempo em tempo */
+      say(tx, false); try { flash(made); } catch (e) {} } }, 1900);
 }
 function step(mt) {
   if (live) { const n = performance.now(); LFN++; if (!LFT) LFT = n; else if (n - LFT >= 3000) { LFPS = Math.round(LFN * 1000 / (n - LFT)); LFN = 0; LFT = n; LD.fs += LFPS; LD.fn++; LD.fmin = Math.min(LD.fmin, LFPS); } } // quadros por segundo de verdade que a análise recebe
@@ -4776,7 +4782,7 @@ function renderAvProgs() { const el = $('avProgs'); if (!el) return; const L = [
     <label style="display:flex;gap:8px;align-items:center;margin:8px 0"><b>Arremessos por treino:</b> ${so('guiaQt', GQ(), [[0, 'o do treino'], [50, '50'], [75, '75'], [100, '100'], [150, '150'], [200, '200'], [300, '300']])}</label>
     <label style="display:flex;gap:8px;align-items:center;margin:8px 0"><b>Descanso entre blocos:</b> ${so('guiaRest', GREST(), [[0, 'sem'], [20, '20 s'], [40, '40 s'], [60, '1 min']])}</label>
     <details style="margin-top:8px" open><summary style="font-weight:700;min-height:40px">🔊 O que a voz fala e quando</summary>
-    ${[['cada', 'A contagem a cada arremesso ("3 de 10")'], ['avi', 'Avisos do bloco ("metade", "faltam dois")'], ['tec', 'Dicas de técnico ("cotovelo embaixo da bola", "força das pernas"…)'], ['how', 'Como fazer cada movimento, na primeira vez'], ['fim', 'O total no fim do treino'], ['ce', '“Cesta” ou “errou” depois de cada arremesso (aproximado; o certo vem do vídeo)']].map(([k, t]) => `<label style="display:flex;gap:8px;align-items:center;margin:6px 0"><input type="checkbox" data-gv="${k}" ${GV()[k] ? 'checked' : ''}> <span>${t}</span></label>`).join('')}
+    ${[['cada', 'A contagem a cada arremesso ("3 de 10")'], ['avi', 'Avisos do bloco ("metade", "faltam dois")'], ['tec', 'Dicas de técnico ("cotovelo embaixo da bola", "força das pernas"…)'], ['how', 'Como fazer cada movimento, na primeira vez'], ['fim', 'O total no fim do treino'], ['ce', '“Cesta” ou “errou” depois de cada arremesso, com o aproveitamento do bloco e do treino (aproximado; o certo vem do vídeo)']].map(([k, t]) => `<label style="display:flex;gap:8px;align-items:center;margin:6px 0"><input type="checkbox" data-gv="${k}" ${GV()[k] ? 'checked' : ''}> <span>${t}</span></label>`).join('')}
     <label style="display:flex;gap:8px;align-items:center;margin:8px 0"><span>Total do treino a cada</span> ${so('gvTot', GV().tot, [[0, 'nunca'], [5, '5 arremessos'], [10, '10 arremessos'], [20, '20 arremessos'], [25, '25 arremessos'], [50, '50 arremessos']])}</label>
     <label style="display:flex;gap:8px;align-items:center;margin:8px 0"><span>Tempo de treino a cada</span> ${so('gvMin', GV().min, [[0, 'nunca'], [5, '5 min'], [10, '10 min'], [15, '15 min']])}</label>
     <p class="note" style="margin:4px 0">A próxima posição e o que fazer nela são sempre falados.</p></details></div>` + L.map((p, i) => (grpOf(p) && grpOf(p) !== grpOf(L[i - 1] || {}) ? `<h4 style="margin:14px 0 4px">${grpOf(p)}</h4>` : '') + `<div class="prog2" style="display:flex;gap:8px;align-items:center;justify-content:space-between;margin:6px 0"><div><b>${esc(p.name)}</b>${p.mode === 'count' && !p.metas ? '<small data-qn></small>' : ''}<br><small>${esc(p.desc || '')}</small></div><button class="primary" data-ag="${i}" style="min-height:48px;flex:none">▶ Começar</button></div>`).join('');
@@ -4938,7 +4944,7 @@ function liveStop() {
       `Distâncias: ${A.shots.map(x => x.geo && x.geo.dist != null ? x.geo.dist.toFixed(1) : '?').join(' ')}`].join('\n');
     store('arremessos-relatorio-vivo', rel);
     if (!GUIA_ON) setTimeout(() => { msg(`📋 Relatório deste treino pronto. <button id="rsRel" class="primary" style="min-height:44px;margin-top:6px">Copiar relatório</button> <span class="note">cole na conversa com o Claude</span>`, true); }, 3500); } catch (e) { console.error(e); }
-  if (GUIA_ON && ($('spk').checked || GV().fim) && !wasProg) say(`Treino encerrado: ${GTT.length} arremessos.${GV().ce && (HZ.mk || []).length ? ' Mais ou menos ' + HZ.mk.filter(x => x.made).length + ' cestas.' : ''} O vídeo vai para a galeria.`, true);
+  if (GUIA_ON && ($('spk').checked || GV().fim) && !wasProg) say(`Treino encerrado: ${GTT.length} arremessos.${GV().ce && (HZ.mk || []).length ? ' Mais ou menos ' + HZ.mk.filter(x => x.made).length + ' cestas, ' + Math.round(100 * HZ.mk.filter(x => x.made).length / HZ.mk.length) + ' por cento.' : ''} O vídeo vai para a galeria.`, true);
   else if ($('spk').checked && !wasProg && AV.say.fim) say(summaryText() + (A.shots.some(x => x.geo && x.geo.dist != null) ? ` Média de distância: ${fmtM(A.shots.filter(x => x.geo && x.geo.dist != null).reduce((t, x, i, L) => t + x.geo.dist / L.length, 0))}.` : ''), true);
   if (wasProg && !GUIA_ON) { cur.src = 'Treino: ' + wasProg.p.name; saveCur(); renderProgs(); } else if (GUIA_ON) { saveCur(); try { renderProgs(); } catch (e) {} }
   setTimeout(() => { try { checkAch(true); } catch (e) {} }, 800);
