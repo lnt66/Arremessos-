@@ -201,7 +201,7 @@ body[data-t="coach"] .coCs{display:flex!important;margin:2px 0 10px;gap:6px}.coC
 <div class="wrap">
   <h1>Contador de <span>Arremessos</span></h1>
   <div id="appV" style="font-size:12px;color:var(--mute);margin:-8px 0 8px"></div>
-  <nav class="tabs" id="tabs" aria-label="Seções"><button data-t="treino" class="on">Treino</button><button data-t="aovivo">Ao vivo</button><button data-t="perfil">Perfil</button><button data-t="stats">Estatísticas</button><button data-t="hist">Histórico</button><button data-t="coach">Treinador</button><button data-t="trein">Treinos</button><button data-t="lesoes">Lesões</button><button data-t="iverson">Iverson</button><button data-t="jordan">Jordan</button><button data-t="cassell">Cassell</button><button data-t="livingston">Livingston</button><button data-t="tec">Técnica</button><button data-t="conq">Conquistas</button><button data-t="comp">NBA</button><button data-t="quadra">Quadra</button><button data-t="ajustes">Ajustes</button></nav>
+  <nav class="tabs" id="tabs" aria-label="Seções"><button data-t="treino" class="on">Treino</button><button data-t="aovivo">Ao vivo</button><button data-t="perfil">Perfil</button><button data-t="stats">Estatísticas</button><button data-t="hist">Histórico</button><button data-t="coach" hidden>Treinador</button><button data-t="trein">Treinos</button><button data-t="lesoes">Lesões</button><button data-t="iverson">Iverson</button><button data-t="jordan">Jordan</button><button data-t="cassell">Cassell</button><button data-t="livingston">Livingston</button><button data-t="tec">Técnica</button><button data-t="conq">Conquistas</button><button data-t="comp">NBA</button><button data-t="quadra">Quadra</button><button data-t="ajustes">Ajustes</button></nav>
   <div class="grid">
     <section data-tab="treino">
       <div class="chip" id="chip" hidden><span class="dot" id="dot"></span><span id="status">Procurando aro…</span></div>
@@ -1420,7 +1420,7 @@ $('luz').value = store('arremessos-luz') || 'auto'; $('luz').onchange = e => sto
 const FNORM = 0.4552; // distância focal ÷ largura da imagem, medida no seu vídeo de referência (aro de 0,45 m a 7 m)
 let camAutoD = null;
 try { // versão do app: aparece embaixo do título; quando você volta ao app e há versão nova publicada, ele recarrega sozinho (se não estiver analisando nem ao vivo)
-const APPV = '2026-12-17.2';
+const APPV = '2026-12-17.3';
 setTimeout(() => { const el = document.getElementById('appV'); if (el) el.textContent = 'Versão ' + APPV; }, 0);
 async function appUpd() { try { if (!/github\.io$/.test(location.hostname) || document.hidden) return; if (typeof running !== 'undefined' && running) return; if (typeof live !== 'undefined' && live) return; if (typeof PRE !== 'undefined' && PRE) return; if (typeof markMode !== 'undefined' && markMode) return; if (typeof fast !== 'undefined' && fast) return;
   const t = await (await fetch(location.pathname, { cache: 'no-store' })).text(), m = t.match(/const APPV = '([^']+)'/); if (!m || m[1] === APPV) return;
@@ -4757,9 +4757,15 @@ function liveTalkText(o, full) { // monta a frase com o que você escolheu ouvir
 const INC_BOM = ['Isso aí!', 'Mão quente!', 'Está pegando fogo!', 'Continua assim!', 'Que fase!'], INC_RUIM = ['Calma, respira e foca no aro.', 'Vamos, a próxima cai.', 'Ajusta e segue.', 'Pés firmes, olho no aro.'];
 let talkMem = { recD: null, recS: null, lastInc: 0, lastDica: 0 };
 function renderAvProgs() { const el = $('avProgs'); if (!el) return; const L = [customProg(), ...PROGS].filter(p => p && !p.coach && !p.pers && !p.game && !p.fin && !(p.st || []).some(x => x.iv));
-  el.innerHTML = `<label style="display:flex;gap:8px;align-items:center;margin:6px 0 10px"><input type="checkbox" id="guia6" ${USE6() ? 'checked' : ''}> <span><b>Usar a linha de 6 m</b> nos treinos <small>(desligado, em todos os treinos do ao vivo os blocos de 6 m viram 4 m)</small></span></label>` + L.map((p, i) => (p.pro && !(L[i - 1] || {}).pro ? '<h4 style="margin:14px 0 4px">⭐ Estilo profissional, na sua quadra</h4>' : '') + `<div class="prog2" style="display:flex;gap:8px;align-items:center;justify-content:space-between;margin:6px 0"><div><b>${esc(p.name)}</b><br><small>${esc(p.desc || '')}</small></div><button class="primary" data-ag="${i}" style="min-height:48px;flex:none">▶ Começar</button></div>`).join('');
+  const so = (id, v, L2) => `<select id="${id}" style="min-height:44px;font-size:16px">${L2.map(([k, t]) => `<option value="${k}" ${String(v) === String(k) ? 'selected' : ''}>${t}</option>`).join('')}</select>`;
+  el.innerHTML = `<div class="card" style="padding:10px;margin:6px 0 10px"><label style="display:flex;gap:8px;align-items:center;margin:4px 0"><input type="checkbox" id="guia6" ${USE6() ? 'checked' : ''}> <span><b>Usar a linha de 6 m</b> <small>(desligado, todo bloco de 6 m vira 4 m)</small></span></label>
+    <label style="display:flex;gap:8px;align-items:center;margin:8px 0"><b>Arremessos por treino:</b> ${so('guiaQt', GQ(), [[0, 'o do treino'], [50, '50'], [75, '75'], [100, '100'], [150, '150'], [200, '200'], [300, '300']])}</label>
+    <label style="display:flex;gap:8px;align-items:center;margin:8px 0"><b>Descanso entre blocos:</b> ${so('guiaRest', GREST(), [[0, 'sem'], [20, '20 s'], [40, '40 s'], [60, '1 min']])}</label>
+    <label style="display:flex;gap:8px;align-items:center;margin:4px 0"><input type="checkbox" id="guiaTec" ${GTEC() ? 'checked' : ''}> <span><b>Técnico falando</b> <small>(dicas no meio do bloco: "metade", "faltam dois", "cotovelo embaixo da bola"…)</small></span></label></div>` + L.map((p, i) => (p.pro && !(L[i - 1] || {}).pro ? '<h4 style="margin:14px 0 4px">⭐ Profissionais e dinâmicos, na sua quadra</h4>' : '') + `<div class="prog2" style="display:flex;gap:8px;align-items:center;justify-content:space-between;margin:6px 0"><div><b>${esc(p.name)}</b>${p.mode === 'count' && !p.metas ? '<small data-qn></small>' : ''}<br><small>${esc(p.desc || '')}</small></div><button class="primary" data-ag="${i}" style="min-height:48px;flex:none">▶ Começar</button></div>`).join('');
   for (const b of el.querySelectorAll('[data-ag]')) b.onclick = () => { const p = L[+b.dataset.ag]; progStart(p); };
-  $('guia6').onchange = e => store('arremessos-guia-6', e.target.checked ? '1' : '0'); }
+  $('guia6').onchange = e => store('arremessos-guia-6', e.target.checked ? '1' : '0'); $('guiaTec').onchange = e => store('arremessos-guia-tec', e.target.checked ? '1' : '0');
+  $('guiaQt').onchange = e => { store('arremessos-guia-qt', e.target.value); renderAvProgs(); }; $('guiaRest').onchange = e => store('arremessos-guia-rest', e.target.value);
+  for (const d of el.querySelectorAll('[data-qn]')) d.textContent = GQ() ? ` · ${GQ()} arremessos` : ''; }
 $('guiaCE').checked = GCE(); $('guiaCE').onchange = e => store('arremessos-guia-ce', e.target.checked ? '1' : '0');
 function liveTalk(sh, S) {
   if (GUIA_ON && !PROG) { const n = GTT.length; say(`${n}${GCE() ? (sh.made ? ', cesta' : ', errou') : ''}.`, false); return; } // guia livre: só a contagem
@@ -5413,6 +5419,35 @@ const PROGS = [
     { ...ST(0, 'm', 5), cue: 'Um drible e arremesso, pela esquerda: um passo atrás da linha de 4, um drible, pare e suba.' }, { ...ST(1, 'm', 5), cue: 'Um drible e arremesso, de frente.' }, { ...ST(2, 'm', 5), cue: 'Um drible e arremesso, pela direita.' },
     { ...ST(1, 'l', 10), cue: 'Linha de 6, de frente.', s6: { d: 'm', cue: 'Linha de 4, de frente, um passo atrás.' } }, { ...ST(0, 'l', 10), cue: 'Linha de 6, pela esquerda.', s6: { d: 'm', cue: 'Linha de 4, pela esquerda, um passo atrás.' } },
     { sd: null, d: 'll', n: 15, cue: 'Lances livres: 15, como no jogo.' }] },
+  // ---- dinâmicos: mudam de lugar e de movimento o tempo todo, como num treino de profissional ----
+  { id: 'din_surpresa', pro: 1, gen: 1, name: 'Treino surpresa (dinâmico)', desc: 'Cada vez é diferente: o app sorteia blocos de 5 arremessos com lugar e movimento variados (parado, auto-passe, um drible, recuando, longe, lance livre). Use a quantidade escolhida acima (padrão 100).', mode: 'count', st: [ST(1, 'p', 5)] },
+  { id: 'din_curry', pro: 1, name: 'Dinâmico estilo Curry (150)', desc: 'Ritmo alto e muita variação: forma com uma mão, auto-passe dos dois lados, um drible para a direita e para a esquerda, recuando, linha de 6 depois de correr, e 2 lances livres entre os blocos. 150 arremessos.', mode: 'count', st: [
+    { ...ST(1, 'p', 10), cue: 'Uma mão só, a 2 metros de frente. Ritmo, sem pressa.' },
+    { ...ST(0, 'm', 10), cue: 'Auto-passe, 45 graus à esquerda, linha de 4. Pegue no quique e suba.' }, { sd: null, d: 'll', n: 2, cue: 'Dois lances livres, como uma falta no jogo.' },
+    { ...ST(2, 'm', 10), cue: 'Auto-passe, 45 graus à direita, linha de 4.' }, { sd: null, d: 'll', n: 2, cue: 'Dois lances livres, como uma falta no jogo.' },
+    { ...ST(1, 'm', 10), cue: 'Um drible para a direita e arremesso: comece um passo atrás da linha de 4, de frente.' },
+    { ...ST(1, 'm', 10), cue: 'Um drible para a esquerda e arremesso, de frente. Pare com os dois pés.' }, { sd: null, d: 'll', n: 2, cue: 'Dois lances livres, como uma falta no jogo.' },
+    { ...ST(0, 'm', 10), cue: 'Recuando: saia da linha de 2, ande de costas até o canto esquerdo da linha de 4 e arremesse.' },
+    { ...ST(2, 'm', 10), cue: 'Recuando pela direita: da linha de 2 de costas até a linha de 4, pés firmes e arremesse.' }, { sd: null, d: 'll', n: 2, cue: 'Dois lances livres, como uma falta no jogo.' },
+    { ...ST(1, 'l', 10), cue: 'Corra até a linha de 2 e volte para a linha de 6, de frente, e arremesse. Fôlego de jogo.', s6: { d: 'm', cue: 'Corra até a linha de 2 e volte para um passo atrás da linha de 4, de frente, e arremesse.' } },
+    { ...ST(0, 'l', 10), cue: 'Corra até a linha de 2 e volte para a linha de 6, pela esquerda.', s6: { d: 'm', cue: 'Corra até a linha de 2 e volte para um passo atrás da linha de 4, pela esquerda.' } }, { sd: null, d: 'll', n: 2, cue: 'Dois lances livres, como uma falta no jogo.' },
+    { ...ST(0, 'p', 8), cue: 'Bandeja com a direita, saindo da linha de 4 driblando. Rápido.' }, { ...ST(2, 'p', 8), cue: 'Bandeja com a esquerda, pela direita, mão esquerda.' },
+    { sd: null, d: 'll', n: 14, cue: 'Lances livres finais, cansado: a mesma rotina. 14 arremessos.' }] },
+  { id: 'din_pressao', pro: 1, name: 'Pressão de jogo (100)', desc: 'Como no jogo, você nunca arremessa duas vezes seguidas do mesmo jeito: muda de lugar a cada 3 arremessos, passa pelas 5 posições, faz um drible, vai longe e cobra 2 lances livres de tempos em tempos. 100 arremessos.', mode: 'count', st: [
+    { ...ST(0, 'm', 3), cue: 'Canto esquerdo, linha de 4. Pés prontos.' }, { ...ST(1, 'p', 3), cue: 'Linha de 2, de frente.' }, { ...ST(2, 'm', 3), cue: 'Canto direito, linha de 4.' }, { ...ST(0, 'm', 3), cue: '45 graus à esquerda, um drible e arremesso.' }, { ...ST(2, 'm', 3), cue: '45 graus à direita, linha de 4.' }, { sd: null, d: 'll', n: 2, cue: 'Dois lances livres, como uma falta no jogo.' },
+    { ...ST(1, 'l', 3), cue: 'Linha de 6, de frente.', s6: { d: 'm', cue: 'Linha de 4, de frente, um passo atrás.' } }, { ...ST(0, 'p', 3), cue: 'Linha de 2, pela esquerda.' }, { ...ST(1, 'm', 3), cue: 'Linha de 4, de frente, um drible e arremesso.' }, { ...ST(2, 'p', 3), cue: 'Linha de 2, pela direita.' }, { ...ST(0, 'l', 3), cue: 'Linha de 6, pela esquerda.', s6: { d: 'm', cue: 'Linha de 4, pela esquerda, um passo atrás.' } }, { sd: null, d: 'll', n: 2, cue: 'Dois lances livres, como uma falta no jogo.' },
+    { ...ST(0, 'm', 3), cue: 'Auto-passe, canto esquerdo, linha de 4.' }, { ...ST(2, 'm', 3), cue: 'Auto-passe, 45 graus à direita, linha de 4.' }, { ...ST(1, 'm', 3), cue: 'Recuando: da linha de 2 de costas até a de 4, de frente, e arremesse.' }, { ...ST(0, 'p', 3), cue: 'Bandeja com a direita.' }, { ...ST(2, 'm', 3), cue: 'Canto direito, linha de 4.' }, { sd: null, d: 'll', n: 2, cue: 'Dois lances livres, como uma falta no jogo.' },
+    { ...ST(1, 'l', 3), cue: 'Linha de 6, de frente.', s6: { d: 'm', cue: 'Linha de 4, de frente, um passo atrás.' } }, { ...ST(0, 'm', 3), cue: '45 graus à esquerda, linha de 4.' }, { ...ST(1, 'p', 3), cue: 'Linha de 2, de frente, uma mão só.' }, { ...ST(2, 'm', 3), cue: '45 graus à direita, um drible e arremesso.' }, { ...ST(0, 'l', 3), cue: 'Linha de 6, canto esquerdo.', s6: { d: 'm', cue: 'Linha de 4, canto esquerdo, um passo atrás.' } }, { sd: null, d: 'll', n: 2, cue: 'Dois lances livres, como uma falta no jogo.' },
+    { ...ST(0, 'm', 3), cue: 'Canto esquerdo, linha de 4.' }, { ...ST(1, 'm', 3), cue: 'Linha de 4, de frente.' }, { ...ST(2, 'm', 3), cue: 'Canto direito, linha de 4.' }, { ...ST(1, 'p', 3), cue: 'Linha de 2, de frente.' }, { ...ST(0, 'm', 4), cue: 'Auto-passe, 45 graus à esquerda, linha de 4. Últimos.' }, { sd: null, d: 'll', n: 6, cue: 'Lances livres finais. Mesma rotina. 6 arremessos.' }] },
+  { id: 'din_folego', pro: 1, name: 'Fôlego e arremesso (120)', desc: 'Arremesso cansado, como no fim do jogo: antes de cada arremesso você corre até uma linha e volta. Deixa as pernas fortes e ensina a manter a forma cansado. 120 arremessos.', mode: 'count', st: [
+    { ...ST(1, 'm', 15), cue: 'Antes de cada arremesso, corra até a linha de 2 e volte para a linha de 4, de frente. Pés firmes antes de subir.' },
+    { ...ST(0, 'm', 15), cue: 'Antes de cada arremesso, toque a linha de 2 e volte para a linha de 4, 45 graus à esquerda.' },
+    { ...ST(2, 'm', 15), cue: 'Antes de cada arremesso, toque a linha de 2 e volte para a linha de 4, 45 graus à direita.' },
+    { sd: null, d: 'll', n: 10, cue: 'Lances livres respirando forte. 10 arremessos.' },
+    { ...ST(1, 'l', 15), cue: 'Antes de cada arremesso, corra até a linha de 4 e volte para a linha de 6, de frente.', s6: { d: 'm', cue: 'Antes de cada arremesso, corra até a linha de 2 e volte para um passo atrás da linha de 4, de frente.' } },
+    { ...ST(0, 'm', 15), cue: 'Antes de cada arremesso, um sprint até a linha de 2 e volte, canto esquerdo da linha de 4.' },
+    { ...ST(2, 'm', 15), cue: 'Antes de cada arremesso, sprint até a linha de 2 e volte, canto direito da linha de 4.' },
+    { sd: null, d: 'll', n: 20, cue: 'Lances livres finais, bem cansado: a mesma rotina. 20 arremessos.' }] },
   { id: 'base200', name: 'Base 200 (com metas)', desc: '200 arremessos, sempre a mesma rotina, com meta em cada bloco: forma, giro de costas do Durant a 2 e 4 m, linha de 4 nas 5 posições, um drible, 6 m, bandejas com as duas mãos e lances livres. Batendo todas as metas em 3 treinos seguidos, ela fica Dominada e as metas sobem.', mode: 'count', metas: true, st: [
     { ...ST(1, 'p', 10), meta: 8, cue: 'Forma a 2 metros, de frente. Meta: 8 de 10.' },
     { ...ST(0, 'p', 10), meta: 5, cue: 'Giro do Durant pela esquerda: de costas para a cesta na linha de 2, gire pelo ombro e arremesse. Meta: 5 de 10.' },
@@ -6027,9 +6062,46 @@ function renderBuild() {
 $('pgAdd').onclick = () => { BUILD.push(ST(1, 'm', 5)); renderBuild(); };
 $('pgSaveC').onclick = () => { if (!BUILD.length) return; store('arremessos-prog-meu', JSON.stringify({ st: BUILD })); renderProgs(); progStart(customProg()); };
 // rodando
+const GQ = () => +(store('arremessos-guia-qt') || 0), GTEC = () => store('arremessos-guia-tec') !== '0', GREST = () => +(store('arremessos-guia-rest') || 0);
+function genSurpresa(total) { /* blocos de 5 sorteados; direita só até 4 m; 6 m só de frente e pela esquerda */
+  const pick = a => a[Math.floor(Math.random() * a.length)], out = []; let n = 0, last = '';
+  const POOL = [
+    () => ST(1, 'p', 5), () => ({ ...ST(1, 'p', 5), cue: 'Uma mão só, a 2 metros de frente.' }),
+    () => ({ ...ST(0, 'm', 5), cue: 'Canto esquerdo, linha de 4. Pés prontos.' }), () => ({ ...ST(0, 'm', 5), cue: '45 graus à esquerda, linha de 4. Pés prontos.' }), () => ({ ...ST(1, 'm', 5), cue: 'Linha de 4, de frente. Pés prontos.' }), () => ({ ...ST(2, 'm', 5), cue: '45 graus à direita, linha de 4. Pés prontos.' }), () => ({ ...ST(2, 'm', 5), cue: 'Canto direito, linha de 4. Pés prontos.' }),
+    () => ({ ...ST(0, 'm', 5), cue: 'Auto-passe, 45 graus à esquerda, linha de 4.' }), () => ({ ...ST(2, 'm', 5), cue: 'Auto-passe, 45 graus à direita, linha de 4.' }), () => ({ ...ST(1, 'm', 5), cue: 'Auto-passe, de frente, linha de 4.' }),
+    () => ({ ...ST(1, 'm', 5), cue: 'Um drible e arremesso, de frente: um passo atrás da linha de 4.' }), () => ({ ...ST(0, 'm', 5), cue: 'Um drible e arremesso, pela esquerda.' }), () => ({ ...ST(2, 'm', 5), cue: 'Um drible e arremesso, pela direita.' }),
+    () => ({ ...ST(0, 'm', 5), cue: 'Recuando: da linha de 2 de costas até o canto esquerdo da linha de 4 e arremesse.' }),
+    () => ({ ...ST(1, 'm', 5), cue: 'Alterne de frente: um da linha de 2, o próximo da de 4.' }),
+    () => ({ ...ST(1, 'l', 5), cue: 'Linha de 6, de frente. Força das pernas.', s6: { d: 'm', cue: 'Linha de 4, de frente, um passo atrás.' } }), () => ({ ...ST(0, 'l', 5), cue: 'Linha de 6, pela esquerda.', s6: { d: 'm', cue: 'Linha de 4, pela esquerda, um passo atrás.' } }),
+    () => ({ ...ST(0, 'p', 5), cue: 'Bandeja com a direita, saindo da linha de 4 driblando.' }), () => ({ ...ST(2, 'p', 5), cue: 'Linha de 2, pela direita.' }), () => ({ ...ST(0, 'p', 5), cue: 'Linha de 2, pela esquerda.' })];
+  while (n < total - 5) { let b; do { b = pick(POOL)(); } while ((b.cue || b.d + b.sd) === last); last = b.cue || b.d + b.sd; out.push(b); n += 5;
+    if (out.length % 4 === 0 && n < total - 7) { out.push({ sd: null, d: 'll', n: 2, cue: 'Dois lances livres, como uma falta no jogo.' }); n += 2; } }
+  out.push({ sd: null, d: 'll', n: Math.max(2, total - n), cue: 'Lances livres finais. Mesma rotina.' }); return out; }
+function scaleProg(p, Q) { /* muda a quantidade total de arremessos mantendo a proporção de cada bloco */
+  const tot = p.st.reduce((t, x) => t + x.n, 0); if (!Q || !tot || Q === tot) return p; const f = Q / tot;
+  const st = p.st.map(x => ({ ...x, n: Math.max(2, Math.round(x.n * f)) })); let d = Q - st.reduce((t, x) => t + x.n, 0);
+  for (let k = 0; d !== 0 && k < 999; k++) { const i = k % st.length, j = d > 0 ? i : st.length - 1 - i; if (d > 0) { st[j].n++; d--; } else if (st[j].n > 2) { st[j].n--; d++; } }
+  st.forEach(x => { if (x.cue) x.cue = x.cue.replace(/\b\d+ arremessos\b/, x.n + ' arremessos'); if (x.meta != null) x.meta = Math.max(1, Math.round(x.meta * f)); });
+  return { ...p, st, name: p.name.replace(/\(\d+\)/, `(${Q})`) }; }
+const TIPS = { forma: ['Cotovelo embaixo da bola.', 'Segura a pose.', 'Punho caído no fim.', 'Olhos no aro.'], uma: ['Mão de apoio fora.', 'Bola reta.', 'Punho caído.'], cs: ['Joelhos dobrados antes de pegar.', 'Pega e sobe, sem pausa.', 'Pés virados para a cesta.'],
+  drib: ['Para com os dois pés.', 'Drible forte e baixo.', 'Ombros de frente antes de subir.'], longe: ['Força das pernas.', 'Um movimento só.', 'Solta subindo.'], ll: ['Mesma rotina.', 'Respira.', 'Punho caído.'],
+  toss: ['Pega no quique, joelho dobrado.', 'Pés prontos ao pegar.'], alt: ['Mesmo braço, só muda a perna.', 'Mesma forma perto e longe.'], back: ['Pés firmes antes de subir.', 'Ombros alinhados.'],
+  giro: ['Gira pelo pé de dentro.', 'Solta alto.'], hes: ['Muda o ritmo.', 'Acelera depois da pausa.'], pop: ['Plante o pé de dentro.', 'Vire já pronto.'], bandD: ['Joelho para cima.', 'Quadrado da tabela.'], bandE: ['Mão esquerda.', 'Joelho esquerdo para cima.'],
+  x: ['Bom ritmo.', 'Equilíbrio.', 'Continua assim.', 'Concentra.'] };
+function tecSay(P, st, R) { /* fala de técnico durante o bloco */
+  if (!GTEC() || P.p.mode !== 'count') return ''; const n = st.n, a = R.a, k = movType(st) || 'x', T = TIPS[k] || TIPS.x; P.tip = (P.tip || 0) + 1;
+  if (n >= 6 && a === Math.ceil(n / 2)) return ' Metade. ' + T[P.tip % T.length];
+  if (n >= 6 && n - a === 2) return ' Faltam dois.';
+  if (n >= 5 && a % 3 === 0) return ' ' + T[P.tip % T.length];
+  return ''; }
+function restAfter(P) { /* descanso entre blocos: pausa a contagem e avisa quando voltar */
+  const r = GREST(); if (!r || !GUIA_ON || P.p.mode !== 'count') return ''; P.gpause = 1; clearTimeout(P.rt);
+  P.rt = setTimeout(() => { if (PROG !== P || P.done) return; say('Faltam 5 segundos.', false); P.rt = setTimeout(() => { if (PROG !== P || P.done) return; P.gpause = 0; say('Vai!', true); }, 5000); }, Math.max(1000, (r - 5) * 1000));
+  return ` Descanso de ${r} segundos.`; }
 const USE6 = () => store('arremessos-guia-6') !== '0';
 function progStart(p) {
   if (!p) return;
+  if (p.gen) p = { ...p, st: genSurpresa(GQ() || 100) }; else if (GQ() && p.mode === 'count' && !p.coach && !p.pers && !p.game && !p.fin && !p.metas) p = scaleProg(p, GQ());
   if (p.st && !p.coach && !p.pers && p.st.some(x => x.s6 || x.d === 'l')) { const u6 = USE6(); /* sem a linha de 6: todo bloco de 6 m de qualquer treino do ao vivo vira 4 m */
     const to4 = c => String(c || '').replace(/da linha de 6 metros|da linha de 6/gi, 'de um passo atrás da linha de 4').replace(/até a linha de 6 metros|até a de 6 metros|até a linha de 6|até a de 6/gi, 'até um passo atrás da linha de 4').replace(/na linha de 6|linha de 6/gi, 'linha de 4, um passo atrás,').replace(/a de 6\b/gi, 'a de 4').replace(/6 metros/gi, '4 metros');
     p = { ...p, st: p.st.map(x => { if (u6) { if (!x.s6) return x; const y = { ...x }; delete y.s6; return y; } if (x.s6) { const y = { ...x, ...x.s6 }; delete y.s6; return y; } return x.d === 'l' ? { ...x, d: 'm', cue: to4(x.cue) } : x; }) }; }
@@ -6855,10 +6927,10 @@ function progShot(sh) {
     ivGameEnd(P, false); return; }
   if (P.p.mode === 'time') { pgSay(sh.made ? String(P.c) : '', false); progHud(); return; }
   const next = P.p.mode === 'make' ? (R.c >= (st.mk || 1) || R.a >= st.n) : R.a >= st.n;
-  if (!next) { pgSay(P.p.mode === 'make' ? (sh.made ? `Cesta! ${R.c} de ${st.mk || 1}.` : 'Errou. De novo.') : GUIA_ON ? `${R.a} de ${st.n}.${GCE() ? (sh.made ? ' Cesta.' : ' Errou.') : ''}` : `${ivN ? ivN + '! ' : ''}${sh.made ? 'Cesta' : 'Errou'}. ${R.c} de ${R.a}.`, false); progHud(); return; }
+  if (!next) { pgSay(P.p.mode === 'make' ? (sh.made ? `Cesta! ${R.c} de ${st.mk || 1}.` : 'Errou. De novo.') : GUIA_ON ? `${R.a} de ${st.n}.${GCE() ? (sh.made ? ' Cesta.' : ' Errou.') : ''}${tecSay(P, st, R)}` : `${ivN ? ivN + '! ' : ''}${sh.made ? 'Cesta' : 'Errou'}. ${R.c} de ${R.a}.`, false); progHud(); return; }
   if (P.i + 1 < P.p.st.length) {
     P.i++; const ns = P.p.st[P.i];
-    pgSay(`${P.p.mode === 'make' ? (R.c >= (st.mk || 1) ? (st.mk > 1 ? `Cesta! Posição feita em ${R.a} arremessos.` : 'Cesta!') : 'Passou.') : (GUIA_ON && !GCE() ? `${R.a} de ${st.n}. Posição concluída.` : `Posição concluída: ${R.c} de ${R.a}.${metaStep(P, st, R)}`)} Próxima: ${stName(ns)}.${ns.cue ? ' ' + cueOf(P, ns) + movHow(P, ns) : ''}`, false);
+    pgSay(`${P.p.mode === 'make' ? (R.c >= (st.mk || 1) ? (st.mk > 1 ? `Cesta! Posição feita em ${R.a} arremessos.` : 'Cesta!') : 'Passou.') : (GUIA_ON && !GCE() ? `${R.a} de ${st.n}. ${GTEC() ? ['Bom bloco.', 'Boa.', 'Feito.', 'Isso.'][P.i % 4] + ' ' : ''}Posição concluída.${restAfter(P)}` : `Posição concluída: ${R.c} de ${R.a}.${metaStep(P, st, R)}`)} Próxima: ${stName(ns)}.${ns.cue ? ' ' + cueOf(P, ns) + movHow(P, ns) : ''}`, false);
     progHud(); return;
   }
   if (P.p.mode === 'count') P.lastMeta = GUIA_ON && !GCE() ? '' : `Último bloco: ${R.c} de ${R.a}.${metaStep(P, st, R)} `;
