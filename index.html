@@ -1420,7 +1420,7 @@ $('luz').value = store('arremessos-luz') || 'auto'; $('luz').onchange = e => sto
 const FNORM = 0.4552; // distância focal ÷ largura da imagem, medida no seu vídeo de referência (aro de 0,45 m a 7 m)
 let camAutoD = null;
 try { // versão do app: aparece embaixo do título; quando você volta ao app e há versão nova publicada, ele recarrega sozinho (se não estiver analisando nem ao vivo)
-const APPV = '2026-12-17.3';
+const APPV = '2026-12-17.4';
 setTimeout(() => { const el = document.getElementById('appV'); if (el) el.textContent = 'Versão ' + APPV; }, 0);
 async function appUpd() { try { if (!/github\.io$/.test(location.hostname) || document.hidden) return; if (typeof running !== 'undefined' && running) return; if (typeof live !== 'undefined' && live) return; if (typeof PRE !== 'undefined' && PRE) return; if (typeof markMode !== 'undefined' && markMode) return; if (typeof fast !== 'undefined' && fast) return;
   const t = await (await fetch(location.pathname, { cache: 'no-store' })).text(), m = t.match(/const APPV = '([^']+)'/); if (!m || m[1] === APPV) return;
@@ -4669,7 +4669,7 @@ $('spk').onchange = e => store('arremessos-falar', e.target.checked ? '1' : '0')
 if (!store('arremessos-gravar-v2')) { store('arremessos-gravar', '0'); store('arremessos-gravar-v2', '1'); } // gravar o vídeo do ao vivo no celular: desligado (só liga se você marcar)
 $('recV').checked = store('arremessos-gravar') === '1'; $('recV').onchange = e => store('arremessos-gravar', e.target.checked ? '1' : '0');
 // ---- gravação do treino ao vivo: no fim, um toque salva na galeria do celular
-let REC = null, recParts = [], recLog = [], recRot = null;
+let REC = null, recParts = [], recLog = [], recRot = null, GVMIN = null;
 function recStart(st) {
   REC = null; const cf = AV.conf !== false; if ((PROG && PROG.p && PROG.p.coach) || !($('recV').checked || cf || GUIA_ON) || !st || !('MediaRecorder' in window)) return;
   const mime = ['video/mp4;codecs=avc1', 'video/mp4', 'video/webm;codecs=vp9', 'video/webm'].find(m => { try { return MediaRecorder.isTypeSupported(m); } catch (e) { return false; } }); if (!mime) return;
@@ -4756,19 +4756,24 @@ function liveTalkText(o, full) { // monta a frase com o que você escolheu ouvir
 }
 const INC_BOM = ['Isso aí!', 'Mão quente!', 'Está pegando fogo!', 'Continua assim!', 'Que fase!'], INC_RUIM = ['Calma, respira e foca no aro.', 'Vamos, a próxima cai.', 'Ajusta e segue.', 'Pés firmes, olho no aro.'];
 let talkMem = { recD: null, recS: null, lastInc: 0, lastDica: 0 };
+const grpOf = p => p.grp || (p.pro ? '⭐ Profissionais e dinâmicos, na sua quadra' : p.id ? '🏀 Treinos clássicos' : '');
 function renderAvProgs() { const el = $('avProgs'); if (!el) return; const L = [customProg(), ...PROGS].filter(p => p && !p.coach && !p.pers && !p.game && !p.fin && !(p.st || []).some(x => x.iv));
   const so = (id, v, L2) => `<select id="${id}" style="min-height:44px;font-size:16px">${L2.map(([k, t]) => `<option value="${k}" ${String(v) === String(k) ? 'selected' : ''}>${t}</option>`).join('')}</select>`;
   el.innerHTML = `<div class="card" style="padding:10px;margin:6px 0 10px"><label style="display:flex;gap:8px;align-items:center;margin:4px 0"><input type="checkbox" id="guia6" ${USE6() ? 'checked' : ''}> <span><b>Usar a linha de 6 m</b> <small>(desligado, todo bloco de 6 m vira 4 m)</small></span></label>
     <label style="display:flex;gap:8px;align-items:center;margin:8px 0"><b>Arremessos por treino:</b> ${so('guiaQt', GQ(), [[0, 'o do treino'], [50, '50'], [75, '75'], [100, '100'], [150, '150'], [200, '200'], [300, '300']])}</label>
     <label style="display:flex;gap:8px;align-items:center;margin:8px 0"><b>Descanso entre blocos:</b> ${so('guiaRest', GREST(), [[0, 'sem'], [20, '20 s'], [40, '40 s'], [60, '1 min']])}</label>
-    <label style="display:flex;gap:8px;align-items:center;margin:4px 0"><input type="checkbox" id="guiaTec" ${GTEC() ? 'checked' : ''}> <span><b>Técnico falando</b> <small>(dicas no meio do bloco: "metade", "faltam dois", "cotovelo embaixo da bola"…)</small></span></label></div>` + L.map((p, i) => (p.pro && !(L[i - 1] || {}).pro ? '<h4 style="margin:14px 0 4px">⭐ Profissionais e dinâmicos, na sua quadra</h4>' : '') + `<div class="prog2" style="display:flex;gap:8px;align-items:center;justify-content:space-between;margin:6px 0"><div><b>${esc(p.name)}</b>${p.mode === 'count' && !p.metas ? '<small data-qn></small>' : ''}<br><small>${esc(p.desc || '')}</small></div><button class="primary" data-ag="${i}" style="min-height:48px;flex:none">▶ Começar</button></div>`).join('');
+    <details style="margin-top:8px" open><summary style="font-weight:700;min-height:40px">🔊 O que a voz fala e quando</summary>
+    ${[['cada', 'A contagem a cada arremesso ("3 de 10")'], ['avi', 'Avisos do bloco ("metade", "faltam dois")'], ['tec', 'Dicas de técnico ("cotovelo embaixo da bola", "força das pernas"…)'], ['how', 'Como fazer cada movimento, na primeira vez'], ['fim', 'O total no fim do treino']].map(([k, t]) => `<label style="display:flex;gap:8px;align-items:center;margin:6px 0"><input type="checkbox" data-gv="${k}" ${GV()[k] ? 'checked' : ''}> <span>${t}</span></label>`).join('')}
+    <label style="display:flex;gap:8px;align-items:center;margin:8px 0"><span>Total do treino a cada</span> ${so('gvTot', GV().tot, [[0, 'nunca'], [5, '5 arremessos'], [10, '10 arremessos'], [20, '20 arremessos'], [25, '25 arremessos'], [50, '50 arremessos']])}</label>
+    <label style="display:flex;gap:8px;align-items:center;margin:8px 0"><span>Tempo de treino a cada</span> ${so('gvMin', GV().min, [[0, 'nunca'], [5, '5 min'], [10, '10 min'], [15, '15 min']])}</label>
+    <p class="note" style="margin:4px 0">A próxima posição e o que fazer nela são sempre falados.</p></details></div>` + L.map((p, i) => (grpOf(p) && grpOf(p) !== grpOf(L[i - 1] || {}) ? `<h4 style="margin:14px 0 4px">${grpOf(p)}</h4>` : '') + `<div class="prog2" style="display:flex;gap:8px;align-items:center;justify-content:space-between;margin:6px 0"><div><b>${esc(p.name)}</b>${p.mode === 'count' && !p.metas ? '<small data-qn></small>' : ''}<br><small>${esc(p.desc || '')}</small></div><button class="primary" data-ag="${i}" style="min-height:48px;flex:none">▶ Começar</button></div>`).join('');
   for (const b of el.querySelectorAll('[data-ag]')) b.onclick = () => { const p = L[+b.dataset.ag]; progStart(p); };
-  $('guia6').onchange = e => store('arremessos-guia-6', e.target.checked ? '1' : '0'); $('guiaTec').onchange = e => store('arremessos-guia-tec', e.target.checked ? '1' : '0');
+  $('guia6').onchange = e => store('arremessos-guia-6', e.target.checked ? '1' : '0'); for (const c of el.querySelectorAll('[data-gv]')) c.onchange = e => GVset(c.dataset.gv, e.target.checked ? 1 : 0); $('gvTot').onchange = e => GVset('tot', +e.target.value); $('gvMin').onchange = e => GVset('min', +e.target.value);
   $('guiaQt').onchange = e => { store('arremessos-guia-qt', e.target.value); renderAvProgs(); }; $('guiaRest').onchange = e => store('arremessos-guia-rest', e.target.value);
   for (const d of el.querySelectorAll('[data-qn]')) d.textContent = GQ() ? ` · ${GQ()} arremessos` : ''; }
 $('guiaCE').checked = GCE(); $('guiaCE').onchange = e => store('arremessos-guia-ce', e.target.checked ? '1' : '0');
 function liveTalk(sh, S) {
-  if (GUIA_ON && !PROG) { const n = GTT.length; say(`${n}${GCE() ? (sh.made ? ', cesta' : ', errou') : ''}.`, false); return; } // guia livre: só a contagem
+  if (GUIA_ON && !PROG) { const n = GTT.length, V = GV(); const t = V.cada ? `${n}.` : gvTot(n, 0).trim(); if (t) say(t, false); return; } // guia livre: só a contagem
   const upto = S.filter(x => x.t <= sh.t), c = upto.filter(x => x.made).length, a = upto.length, G = upto.filter(x => x.geo && x.geo.dist != null);
   let seq = 0; for (let i = upto.length - 1; i >= 0 && upto[i].made; i--) seq++; let miss = 0; for (let i = upto.length - 1; i >= 0 && !upto[i].made; i--) miss++;
   let run = 0, mseq = 0; for (const x of upto) { run = x.made ? run + 1 : 0; if (run > mseq) mseq = run; }
@@ -4826,6 +4831,7 @@ async function liveStart() {
   catch (e) { exitFull(); msg('A câmera não abriu. Abra o app pelo endereço do GitHub no Chrome e permita o uso da câmera.'); return; }
   vid.srcObject = stream; vid.removeAttribute('src'); live = true; GPAUSE = 0; LFPS = 0; LFN = 0; LFT = 0; GSEEN = []; GIT = 0; GTT = []; Object.assign(LD, { fs: 0, fn: 0, fmin: 99, gc: 0, drop: 0, anc: 0, pms: 0, pn: 0, lfu: 0, lfOff: 0 }); GATE.warned = 0;
   await vid.play().catch(() => {}); recParts = []; recLog = []; recBar(); recStart(stream); HZ.on = false; HZ.n = 0;
+  clearInterval(GVMIN); GVMIN = null; if (GUIA_ON && GV().min) { const t0 = performance.now(), mm = GV().min; GVMIN = setInterval(() => { if (!live) return; const m = Math.round((performance.now() - t0) / 60000); if (!(PROG && PROG.gpause) && !GPAUSE) say(`${m} minutos de treino. ${GTT.length} arremessos.`, false); }, mm * 60000); }
   clearInterval(recRot); recRot = null; const ios0 = /iPhone|iPad|iPod/.test(navigator.userAgent);
   if (GUIA_ON && !ios0) recRot = setInterval(async () => { /* a cada 10 min: fecha o pedaço do vídeo e já salva na galeria */ if (!live || !REC || !stream || liveEnding) return; const st = stream; try { await recStop(); if (live) recStart(st); await recSave({ quiet: true }); guiaTimes(); } catch (e) { console.error(e); } }, globalThis.__ROT || 600000);
   try { wakeL = await navigator.wakeLock.request('screen'); } catch (e) { wakeL = null; }
@@ -4887,7 +4893,7 @@ async function liveStart() {
   }, 1000);
 }
 function liveStop() {
-  clearInterval(recRot); recRot = null; HZ.on = false;
+  clearInterval(recRot); recRot = null; HZ.on = false; clearInterval(GVMIN); GVMIN = null;
   clearInterval(liveT); liveT = null; if (mk) mkEnd(); calib = null; vcStop();
   try { if (PROG && !PROG.done && PROG.p.pers && PROG.started && PROG.p.P.ev.length >= 5) { const tx = persEnd(); msg('🧑‍🏫 ' + tx); } } catch (e) { console.error(e); } // parou antes do fim: o treino pessoal entra na evolução assim mesmo
   const wasProg = PROG; if (PROG && !PROG.done) progEnd(true); PROG = null; $('hudPg').hidden = true;
@@ -4919,7 +4925,7 @@ function liveStop() {
       `Distâncias: ${A.shots.map(x => x.geo && x.geo.dist != null ? x.geo.dist.toFixed(1) : '?').join(' ')}`].join('\n');
     store('arremessos-relatorio-vivo', rel);
     if (!GUIA_ON) setTimeout(() => { msg(`📋 Relatório deste treino pronto. <button id="rsRel" class="primary" style="min-height:44px;margin-top:6px">Copiar relatório</button> <span class="note">cole na conversa com o Claude</span>`, true); }, 3500); } catch (e) { console.error(e); }
-  if (GUIA_ON && $('spk').checked && !wasProg) say(`Treino encerrado: ${GTT.length} arremessos. O vídeo vai para a galeria.`, true);
+  if (GUIA_ON && ($('spk').checked || GV().fim) && !wasProg) say(`Treino encerrado: ${GTT.length} arremessos. O vídeo vai para a galeria.`, true);
   else if ($('spk').checked && !wasProg && AV.say.fim) say(summaryText() + (A.shots.some(x => x.geo && x.geo.dist != null) ? ` Média de distância: ${fmtM(A.shots.filter(x => x.geo && x.geo.dist != null).reduce((t, x, i, L) => t + x.geo.dist / L.length, 0))}.` : ''), true);
   if (wasProg && !GUIA_ON) { cur.src = 'Treino: ' + wasProg.p.name; saveCur(); renderProgs(); } else if (GUIA_ON) { saveCur(); try { renderProgs(); } catch (e) {} }
   setTimeout(() => { try { checkAch(true); } catch (e) {} }, 800);
@@ -5448,7 +5454,38 @@ const PROGS = [
     { ...ST(0, 'm', 15), cue: 'Antes de cada arremesso, um sprint até a linha de 2 e volte, canto esquerdo da linha de 4.' },
     { ...ST(2, 'm', 15), cue: 'Antes de cada arremesso, sprint até a linha de 2 e volte, canto direito da linha de 4.' },
     { sd: null, d: 'll', n: 20, cue: 'Lances livres finais, bem cansado: a mesma rotina. 20 arremessos.' }] },
-  { id: 'base200', name: 'Base 200 (com metas)', desc: '200 arremessos, sempre a mesma rotina, com meta em cada bloco: forma, giro de costas do Durant a 2 e 4 m, linha de 4 nas 5 posições, um drible, 6 m, bandejas com as duas mãos e lances livres. Batendo todas as metas em 3 treinos seguidos, ela fica Dominada e as metas sobem.', mode: 'count', metas: true, st: [
+  // ---- mais treinos (todos respeitam a quadra: direita só até 4 m) ----
+  { id: 'm_rapido', grp: '📋 Mais treinos', name: 'Treino rápido (50)', desc: 'Para dia corrido: 10 de 2 m, a linha de 4 nas 5 posições, 5 longe e 10 lances livres. 50 arremessos, uns 15 minutos.', mode: 'count', st: [
+    { ...ST(1, 'p', 10), cue: 'Forma a 2 metros, de frente.' }, { ...ST(0, 'm', 5), cue: 'Canto esquerdo, linha de 4.' }, { ...ST(0, 'm', 5), cue: '45 graus à esquerda, linha de 4.' }, { ...ST(1, 'm', 5), cue: 'Linha de 4, de frente.' }, { ...ST(2, 'm', 5), cue: '45 graus à direita, linha de 4.' }, { ...ST(2, 'm', 5), cue: 'Canto direito, linha de 4.' },
+    { ...ST(1, 'l', 5), cue: 'Linha de 6, de frente.', s6: { d: 'm', cue: 'Linha de 4, de frente, um passo atrás.' } }, { sd: null, d: 'll', n: 10, cue: 'Lances livres. 10 arremessos.' }] },
+  { id: 'm_l4', grp: '📋 Mais treinos', name: 'Só a linha de 4 (100)', desc: 'A distância mais usada no jogo: 20 arremessos em cada uma das 5 posições da linha de 4. Os 10 primeiros de cada posição parado, os 10 últimos com um drible.', mode: 'count', st: [
+    { ...ST(0, 'm', 10), cue: 'Canto esquerdo, linha de 4, parado.' }, { ...ST(0, 'm', 10), cue: 'Canto esquerdo, um drible e arremesso.' }, { ...ST(0, 'm', 10), cue: '45 graus à esquerda, linha de 4, parado.' }, { ...ST(0, 'm', 10), cue: '45 graus à esquerda, um drible e arremesso.' },
+    { ...ST(1, 'm', 10), cue: 'Linha de 4, de frente, parado.' }, { ...ST(1, 'm', 10), cue: 'De frente, um drible e arremesso.' }, { ...ST(2, 'm', 10), cue: '45 graus à direita, linha de 4, parado.' }, { ...ST(2, 'm', 10), cue: '45 graus à direita, um drible e arremesso.' },
+    { ...ST(2, 'm', 10), cue: 'Canto direito, linha de 4, parado.' }, { ...ST(2, 'm', 10), cue: 'Canto direito, um drible e arremesso.' }] },
+  { id: 'm_volta3', grp: '📋 Mais treinos', name: 'Volta ao mundo nas 3 linhas (150)', desc: 'Passa pelas 5 posições na linha de 2, depois na de 4 e por fim na de 6 (de frente e pela esquerda). 150 arremessos.', mode: 'count', st: [
+    { ...ST(0, 'p', 10), cue: 'Linha de 2, pela esquerda.' }, { ...ST(1, 'p', 10), cue: 'Linha de 2, de frente.' }, { ...ST(2, 'p', 10), cue: 'Linha de 2, pela direita.' },
+    { ...ST(0, 'm', 10), cue: 'Canto esquerdo, linha de 4.' }, { ...ST(0, 'm', 10), cue: '45 graus à esquerda, linha de 4.' }, { ...ST(1, 'm', 10), cue: 'Linha de 4, de frente.' }, { ...ST(2, 'm', 10), cue: '45 graus à direita, linha de 4.' }, { ...ST(2, 'm', 10), cue: 'Canto direito, linha de 4.' },
+    { ...ST(0, 'l', 15), cue: 'Linha de 6, canto esquerdo.', s6: { d: 'm', cue: 'Linha de 4, canto esquerdo, um passo atrás.' } }, { ...ST(0, 'l', 15), cue: 'Linha de 6, 45 graus à esquerda.', s6: { d: 'm', cue: 'Linha de 4, 45 graus à esquerda, um passo atrás.' } }, { ...ST(1, 'l', 15), cue: 'Linha de 6, de frente.', s6: { d: 'm', cue: 'Linha de 4, de frente, um passo atrás.' } },
+    { sd: null, d: 'll', n: 15, cue: 'Lances livres. 15 arremessos.' }] },
+  { id: 'm_drib', grp: '📋 Mais treinos', name: 'Um drible para todo lado (100)', desc: 'Arremesso depois de um drible, o que mais aparece no jogo: drible para a direita, para a esquerda, para a frente e para trás (step back), dos dois lados e de frente. 100 arremessos.', mode: 'count', st: [
+    { ...ST(1, 'm', 10), cue: 'Um drible para a direita e arremesso, de frente. Comece um passo atrás da linha de 4.' }, { ...ST(1, 'm', 10), cue: 'Um drible para a esquerda e arremesso, de frente.' },
+    { ...ST(0, 'm', 10), cue: 'Pela esquerda: um drible para a frente, pare e suba na linha de 4.' }, { ...ST(2, 'm', 10), cue: 'Pela direita: um drible para a frente, pare e suba na linha de 4.' },
+    { ...ST(1, 'm', 10), cue: 'Step back: comece na linha de 2, um drible para trás até a linha de 4 e arremesse. De frente.' }, { ...ST(0, 'm', 10), cue: 'Step back pela esquerda: da linha de 2 para a de 4.' },
+    { ...ST(0, 'm', 10), cue: 'Um drible para o meio, pela esquerda, linha de 4.' }, { ...ST(2, 'm', 10), cue: 'Um drible para o meio, pela direita, linha de 4.' },
+    { sd: null, d: 'll', n: 20, cue: 'Lances livres. 20 arremessos.' }] },
+  { id: 'm_fin', grp: '📋 Mais treinos', name: 'Finalizações perto da cesta (100)', desc: 'Bandeja dos dois lados e com as duas mãos, bandeja por baixo, floater (bola alta de perto) e arremesso de 2 m depois de parar. 100 arremessos.', mode: 'count', st: [
+    { sd: 2, d: 'b', n: 15, cue: 'Bandejas com a mão direita, pela direita, saindo da linha de 4 driblando.' }, { sd: 0, d: 'b', n: 15, cue: 'Bandejas com a mão esquerda, pela esquerda.' },
+    { sd: 1, d: 'b', n: 10, cue: 'Bandeja de frente, alternando a mão: uma direita, uma esquerda.' }, { ...ST(1, 'p', 15), cue: 'Floater: venha driblando da linha de 4, pare na de 2 e solte a bola alta com uma mão.' },
+    { ...ST(0, 'p', 15), cue: 'Um drible forte, pare nos dois pés na linha de 2 e arremesse, pela esquerda.' }, { ...ST(2, 'p', 15), cue: 'Um drible forte, pare nos dois pés na linha de 2 e arremesse, pela direita.' },
+    { sd: null, d: 'll', n: 15, cue: 'Lances livres. 15 arremessos.' }] },
+  { id: 'm_ll100', grp: '📋 Mais treinos', name: 'Lances livres 100', desc: '10 séries de 10 lances livres, sempre a mesma rotina. Entre as séries ande até a linha de 6 e volte, para o coração subir um pouco, como no jogo.', mode: 'count', st: Array.from({ length: 10 }, (_, k) => ({ sd: null, d: 'll', n: 10, cue: k ? 'Ande até a linha de 6 e volte. Série ' + (k + 1) + ' de lances livres: mesma rotina.' : 'Série 1 de lances livres: pés na marca, dois dribles, respire e solte.' })) },
+  { id: 'm_300', grp: '📋 Mais treinos', name: 'Volume 300', desc: 'Dia de muito volume: forma, linha de 4 nas 5 posições duas vezes, um drible, longe, bandejas e lances livres ao longo do treino. 300 arremessos.', mode: 'count', st: [
+    { ...ST(1, 'p', 20), cue: 'Forma a 2 metros, de frente.' }, { ...ST(0, 'p', 10), cue: 'Linha de 2, pela esquerda.' }, { ...ST(2, 'p', 10), cue: 'Linha de 2, pela direita.' }, { sd: null, d: 'll', n: 10, cue: 'Lances livres. 10 arremessos.' },
+    { ...ST(0, 'm', 15), cue: 'Canto esquerdo, linha de 4.' }, { ...ST(0, 'm', 15), cue: '45 graus à esquerda, linha de 4.' }, { ...ST(1, 'm', 15), cue: 'Linha de 4, de frente.' }, { ...ST(2, 'm', 15), cue: '45 graus à direita, linha de 4.' }, { ...ST(2, 'm', 15), cue: 'Canto direito, linha de 4.' }, { sd: null, d: 'll', n: 10, cue: 'Lances livres. 10 arremessos.' },
+    { ...ST(1, 'm', 15), cue: 'Um drible e arremesso, de frente.' }, { ...ST(0, 'm', 15), cue: 'Um drible e arremesso, pela esquerda.' }, { ...ST(2, 'm', 15), cue: 'Um drible e arremesso, pela direita.' }, { sd: null, d: 'll', n: 10, cue: 'Lances livres. 10 arremessos.' },
+    { ...ST(1, 'l', 15), cue: 'Linha de 6, de frente.', s6: { d: 'm', cue: 'Linha de 4, de frente, um passo atrás.' } }, { ...ST(0, 'l', 15), cue: 'Linha de 6, pela esquerda.', s6: { d: 'm', cue: 'Linha de 4, pela esquerda, um passo atrás.' } }, { sd: 0, d: 'b', n: 10, cue: 'Bandejas com a direita.' }, { sd: 2, d: 'b', n: 10, cue: 'Bandejas com a mão esquerda.' },
+    { ...ST(0, 'm', 10), cue: 'Auto-passe, 45 graus à esquerda, linha de 4.' }, { ...ST(2, 'm', 10), cue: 'Auto-passe, 45 graus à direita, linha de 4.' }, { sd: null, d: 'll', n: 20, cue: 'Lances livres finais. 20 arremessos.' }] },
+  { id: 'base200', grp: '🎯 Com metas', name: 'Base 200 (com metas)', desc: '200 arremessos, sempre a mesma rotina, com meta em cada bloco: forma, giro de costas do Durant a 2 e 4 m, linha de 4 nas 5 posições, um drible, 6 m, bandejas com as duas mãos e lances livres. Batendo todas as metas em 3 treinos seguidos, ela fica Dominada e as metas sobem.', mode: 'count', metas: true, st: [
     { ...ST(1, 'p', 10), meta: 8, cue: 'Forma a 2 metros, de frente. Meta: 8 de 10.' },
     { ...ST(0, 'p', 10), meta: 5, cue: 'Giro do Durant pela esquerda: de costas para a cesta na linha de 2, gire pelo ombro e arremesse. Meta: 5 de 10.' },
     { ...ST(2, 'p', 10), meta: 5, cue: 'Giro do Durant pela direita: de costas, gire e arremesse. Meta: 5 de 10.' },
@@ -6031,7 +6068,7 @@ async function clipExport(L) { // monta um vídeo com os melhores lances e salva
 }
 window.__iv = { run: () => ivClipsRun() };
 let PROG = null;
-var PG_LAST = ''; const pgSay = (t, now) => { if (t) PG_LAST = t; if ($('pgVoice').checked || (PROG && (PROG.voz || (PROG.p && (PROG.p.pers || PROG.p.coach))))) say(t, now); }; // no treinador a voz é obrigatória: treinando, não dá para ler a tela
+var PG_LAST = ''; const pgSay = (t, now) => { if (!t) return; PG_LAST = t; if ($('pgVoice').checked || (PROG && (PROG.voz || (PROG.p && (PROG.p.pers || PROG.p.coach))))) say(t, now); }; // no treinador a voz é obrigatória: treinando, não dá para ler a tela
 const stName = st => (st.sd == null ? '' : SIDE_UI[st.sd] + ', ') + (st.d ? DIST[st.d][2] : 'qualquer lugar');
 // "Meu treino" de 100 arremessos (montado com você em 08/12): só avança acertando; a ênfase é a linha de 4 m
 const MEU100 = { mode: 'make', st: [
@@ -6062,7 +6099,11 @@ function renderBuild() {
 $('pgAdd').onclick = () => { BUILD.push(ST(1, 'm', 5)); renderBuild(); };
 $('pgSaveC').onclick = () => { if (!BUILD.length) return; store('arremessos-prog-meu', JSON.stringify({ st: BUILD })); renderProgs(); progStart(customProg()); };
 // rodando
-const GQ = () => +(store('arremessos-guia-qt') || 0), GTEC = () => store('arremessos-guia-tec') !== '0', GREST = () => +(store('arremessos-guia-rest') || 0);
+const GV0 = { cada: 1, tot: 0, min: 0, tec: 1, avi: 1, how: 1, fim: 1 };
+const GV = () => { try { return Object.assign({}, GV0, JSON.parse(store('arremessos-guia-voz') || '{}')); } catch (e) { return { ...GV0 }; } };
+const GVset = (k, v) => { const o = GV(); o[k] = v; store('arremessos-guia-voz', JSON.stringify(o)); };
+function gvTot(n, T) { /* total do treino de tempo em tempo (a cada N arremessos) */ const v = GV(); if (!v.tot || !n || n % v.tot) return ''; return T ? ` ${n} no total, faltam ${Math.max(0, T - n)}.` : ` ${n} arremessos.`; }
+const GQ = () => +(store('arremessos-guia-qt') || 0), GTEC = () => GV().tec || GV().avi, GREST = () => +(store('arremessos-guia-rest') || 0);
 function genSurpresa(total) { /* blocos de 5 sorteados; direita só até 4 m; 6 m só de frente e pela esquerda */
   const pick = a => a[Math.floor(Math.random() * a.length)], out = []; let n = 0, last = '';
   const POOL = [
@@ -6090,9 +6131,10 @@ const TIPS = { forma: ['Cotovelo embaixo da bola.', 'Segura a pose.', 'Punho ca�
   x: ['Bom ritmo.', 'Equilíbrio.', 'Continua assim.', 'Concentra.'] };
 function tecSay(P, st, R) { /* fala de técnico durante o bloco */
   if (!GTEC() || P.p.mode !== 'count') return ''; const n = st.n, a = R.a, k = movType(st) || 'x', T = TIPS[k] || TIPS.x; P.tip = (P.tip || 0) + 1;
-  if (n >= 6 && a === Math.ceil(n / 2)) return ' Metade. ' + T[P.tip % T.length];
-  if (n >= 6 && n - a === 2) return ' Faltam dois.';
-  if (n >= 5 && a % 3 === 0) return ' ' + T[P.tip % T.length];
+  const V = GV();
+  if (n >= 6 && a === Math.ceil(n / 2)) return (V.avi ? ' Metade.' : '') + (V.tec ? ' ' + T[P.tip % T.length] : '');
+  if (V.avi && n >= 6 && n - a === 2) return ' Faltam dois.';
+  if (V.tec && n >= 5 && a % 3 === 0) return ' ' + T[P.tip % T.length];
   return ''; }
 function restAfter(P) { /* descanso entre blocos: pausa a contagem e avisa quando voltar */
   const r = GREST(); if (!r || !GUIA_ON || P.p.mode !== 'count') return ''; P.gpause = 1; clearTimeout(P.rt);
@@ -6927,10 +6969,10 @@ function progShot(sh) {
     ivGameEnd(P, false); return; }
   if (P.p.mode === 'time') { pgSay(sh.made ? String(P.c) : '', false); progHud(); return; }
   const next = P.p.mode === 'make' ? (R.c >= (st.mk || 1) || R.a >= st.n) : R.a >= st.n;
-  if (!next) { pgSay(P.p.mode === 'make' ? (sh.made ? `Cesta! ${R.c} de ${st.mk || 1}.` : 'Errou. De novo.') : GUIA_ON ? `${R.a} de ${st.n}.${GCE() ? (sh.made ? ' Cesta.' : ' Errou.') : ''}${tecSay(P, st, R)}` : `${ivN ? ivN + '! ' : ''}${sh.made ? 'Cesta' : 'Errou'}. ${R.c} de ${R.a}.`, false); progHud(); return; }
+  if (!next) { pgSay(P.p.mode === 'make' ? (sh.made ? `Cesta! ${R.c} de ${st.mk || 1}.` : 'Errou. De novo.') : GUIA_ON ? `${GV().cada ? `${R.a} de ${st.n}.` : ''}${tecSay(P, st, R)}${gvTot(P.a, P.p.st.reduce((t, x) => t + x.n, 0))}`.trim() : `${ivN ? ivN + '! ' : ''}${sh.made ? 'Cesta' : 'Errou'}. ${R.c} de ${R.a}.`, false); progHud(); return; }
   if (P.i + 1 < P.p.st.length) {
     P.i++; const ns = P.p.st[P.i];
-    pgSay(`${P.p.mode === 'make' ? (R.c >= (st.mk || 1) ? (st.mk > 1 ? `Cesta! Posição feita em ${R.a} arremessos.` : 'Cesta!') : 'Passou.') : (GUIA_ON && !GCE() ? `${R.a} de ${st.n}. ${GTEC() ? ['Bom bloco.', 'Boa.', 'Feito.', 'Isso.'][P.i % 4] + ' ' : ''}Posição concluída.${restAfter(P)}` : `Posição concluída: ${R.c} de ${R.a}.${metaStep(P, st, R)}`)} Próxima: ${stName(ns)}.${ns.cue ? ' ' + cueOf(P, ns) + movHow(P, ns) : ''}`, false);
+    pgSay(`${P.p.mode === 'make' ? (R.c >= (st.mk || 1) ? (st.mk > 1 ? `Cesta! Posição feita em ${R.a} arremessos.` : 'Cesta!') : 'Passou.') : (GUIA_ON && !GCE() ? `${GV().cada ? R.a + ' de ' + st.n + '. ' : ''}${GV().tec ? ['Bom bloco.', 'Boa.', 'Feito.', 'Isso.'][P.i % 4] + ' ' : ''}Posição concluída.${gvTot(P.a, P.p.st.reduce((t, x) => t + x.n, 0))}${restAfter(P)}` : `Posição concluída: ${R.c} de ${R.a}.${metaStep(P, st, R)}`)} Próxima: ${stName(ns)}.${ns.cue ? ' ' + cueOf(P, ns) + movHow(P, ns) : ''}`, false);
     progHud(); return;
   }
   if (P.p.mode === 'count') P.lastMeta = GUIA_ON && !GCE() ? '' : `Último bloco: ${R.c} de ${R.a}.${metaStep(P, st, R)} `;
@@ -6976,7 +7018,7 @@ function movType(st) { const c = (st.cue || '').toLowerCase();
   if (st.d === 'b' || /bandeja/.test(c)) return /esquerda/.test(c) && /m[aã]o esquerda|com a esquerda/.test(c) ? 'bandE' : 'bandD';
   if (st.d === 'll' || /lance livre|lances livres/.test(c)) return 'll'; if (/um drible|pull-up|pull up/.test(c)) return 'drib';
   if (/pegar e arremessar|pegue|pés prontos/.test(c)) return 'cs'; if (/equil|forma/.test(c)) return 'forma'; if (st.d === 'l') return 'longe'; return null; }
-function movHow(P, st) { if (!P || !st) return ''; const k = movType(st); if (!k) return ''; P.how = P.how || {}; if (P.how[k]) return ''; P.how[k] = 1; return ' ' + MOV_HOW[k]; }
+function movHow(P, st) { if (!P || !st || !GV().how) return ''; const k = movType(st); if (!k) return ''; P.how = P.how || {}; if (P.how[k]) return ''; P.how[k] = 1; return ' ' + MOV_HOW[k]; }
 const cueOf = (P, st) => GUIA_ON && !GCE() ? (st.cue || '').replace(/\s*Meta: \d+ de \d+\./, '') : st.meta == null ? st.cue : st.cue.replace(/Meta: \d+ de \d+\./, `Meta: ${metaOf(P, st)} de ${st.n}.`); // a meta falada segue o nível
 function metaStep(P, st, R) { const m = metaOf(P, st); if (m == null) return ''; P.metaN = (P.metaN || 0) + 1; if (R.c >= m) { P.metaOk = (P.metaOk || 0) + 1; return ' Meta batida!'; } return ` A meta era ${m}.`; }
 function progEnd(aborted) {
