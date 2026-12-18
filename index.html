@@ -1420,7 +1420,7 @@ $('luz').value = store('arremessos-luz') || 'auto'; $('luz').onchange = e => sto
 const FNORM = 0.4552; // distância focal ÷ largura da imagem, medida no seu vídeo de referência (aro de 0,45 m a 7 m)
 let camAutoD = null;
 try { // versão do app: aparece embaixo do título; quando você volta ao app e há versão nova publicada, ele recarrega sozinho (se não estiver analisando nem ao vivo)
-const APPV = '2026-12-16.1';
+const APPV = '2026-12-17.1';
 setTimeout(() => { const el = document.getElementById('appV'); if (el) el.textContent = 'Versão ' + APPV; }, 0);
 async function appUpd() { try { if (!/github\.io$/.test(location.hostname) || document.hidden) return; if (typeof running !== 'undefined' && running) return; if (typeof live !== 'undefined' && live) return; if (typeof PRE !== 'undefined' && PRE) return; if (typeof markMode !== 'undefined' && markMode) return; if (typeof fast !== 'undefined' && fast) return;
   const t = await (await fetch(location.pathname, { cache: 'no-store' })).text(), m = t.match(/const APPV = '([^']+)'/); if (!m || m[1] === APPV) return;
@@ -4781,7 +4781,7 @@ async function liveStart() {
   const lfT = setInterval(() => { if (!live) { clearInterval(lfT); setTimeout(() => { LF.buf = []; }, 1500); return; } try { lfGrab(); } catch (e) {} }, 100);
   SNAP.buf = []; SNAP.touchAt = 0; const snapT = setInterval(() => { if (!live) return clearInterval(snapT); try { snapGrab(); } catch (e) {} }, 400);
   window.__calDone = 0; vcStart(); GATE = { aro: false, lin: false, ask: false, bad: 0 }; try { gateHide(); } catch (e) {} talkMem = { recD: null, recS: null, lastInc: 0, lastDica: 0 }; NIGHT.g = 1; const nightT = setInterval(() => { if (!live) { clearInterval(nightT); vid.style.filter = ''; return; } try { nightTick(); vid.style.filter = nightFilter() === 'none' ? '' : nightFilter(); } catch (e) {} }, 2000); setTimeout(camLight, 3500);
-  window.__ancOk = 0; A.setProfile(liveProfile()); prep(); cur.src = 'Ao vivo'; liveSaid = []; liveEnding = false; calStart(); vid.playbackRate = 1;
+  window.__ancOk = 0; A.setProfile(liveProfile()); prep(); cur.src = 'Ao vivo'; if (GUIA_ON) { cur.noStats = true; cur.src = 'Guia (fora das estatísticas)'; } liveSaid = []; liveEnding = false; calStart(); vid.playbackRate = 1;
   setTimeout(() => { try { if (!live) return; if (proc.width && ancLoad() && ancCheck('Aro encontrado ✓')) { calDone('Aro encontrado ✓', true); window.__ancOk = 1; GATE.aro = true;
         if (MARKS && MARKS.manual && MARKS.date && Date.now() - Date.parse(MARKS.date) < 6 * 3600e3) GATE.lin = true; } // linhas marcadas à mão hoje, seguem o aro
       if (gateOpen()) gateGo(); else { gateAsk(GATE.aro ? 'Achei o aro pela tabela. Falta conferir as linhas.' : ''); if ($('spk').checked) say('Marque o aro e as linhas.', true); } } catch (e) { console.error(e); } }, 1800);
