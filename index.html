@@ -1425,7 +1425,7 @@ $('luz').value = store('arremessos-luz') || 'auto'; $('luz').onchange = e => sto
 const FNORM = 0.4552; // distância focal ÷ largura da imagem, medida no seu vídeo de referência (aro de 0,45 m a 7 m)
 let camAutoD = null;
 try { // versão do app: aparece embaixo do título; quando você volta ao app e há versão nova publicada, ele recarrega sozinho (se não estiver analisando nem ao vivo)
-const APPV = '2026-12-18.1';
+const APPV = '2026-12-18.2';
 setTimeout(() => { const el = document.getElementById('appV'); if (el) el.textContent = 'Versão ' + APPV; }, 0);
 async function appUpd() { try { if (!/github\.io$/.test(location.hostname) || document.hidden) return; if (typeof running !== 'undefined' && running) return; if (typeof live !== 'undefined' && live) return; if (typeof PRE !== 'undefined' && PRE) return; if (typeof markMode !== 'undefined' && markMode) return; if (typeof fast !== 'undefined' && fast) return;
   const t = await (await fetch(location.pathname, { cache: 'no-store' })).text(), m = t.match(/const APPV = '([^']+)'/); if (!m || m[1] === APPV) return;
@@ -2337,7 +2337,7 @@ function snapshotCur() {
     shots: PV.concat(S.map(s => [s.made ? 1 : 0, s.geo ? +s.geo.dist.toFixed(2) : null, s.geo ? +s.geo.dx.toFixed(2) : null, s.geo ? +s.geo.dz.toFixed(2) : null, +(+s.t || 0).toFixed(1), s.fixed ? 1 : 0, s.manual ? 1 : 0, s.f ? [s.f.cross, s.f.xin, s.f.emerge, s.f.slow, s.f.net, s.f.size, s.f.rebound, s.f.dwell, s.f.vx || 0].map(v => +(+v || 0).toFixed(3)) : null, s.p == null ? null : +s.p.toFixed(3), s.rev ? 1 : 0, s.doubt ? 1 : 0, s.body || null, s.geo && s.geo.cx != null ? (s.geo.u ? [+s.geo.cx.toFixed(2), +s.geo.cy.toFixed(2), 1] : [+s.geo.cx.toFixed(2), +s.geo.cy.toFixed(2)]) : null, s.arc || null, s.mv ? [s.mv.ty || '', (s.mv.fl || []).join(','), s.mv.nd == null ? -1 : s.mv.nd, s.mv.po == null ? -1 : s.mv.po, s.mv.u ? 1 : 0, s.mv.pose || 0, s.mv.mk || null, s.mv.uf ? 1 : 0, s.mv.xt != null ? s.mv.xt : null, s.mv.fv || null, s.mv.cf || null] : null])) };
 }
 function saveCur() {
-  if (!cur || demo || !A.shots.length) return;
+  if (!cur || demo || !A.shots.length) return; if (hist.some(h => h.id === cur.id && h.guia)) return; /* treino do guia: salvo à parte */
   const obj = snapshotCur();
   const i = hist.findIndex(h => h.id === obj.id); if (i >= 0) hist[i] = obj; else hist.push(obj);
   lsSave(); renderHist();
@@ -4714,10 +4714,11 @@ function recName(p, i, n) { const p2 = k => String(k).padStart(2, '0'); return `
 const guiaKey = n => String(n || '').toLowerCase().replace(/\s*\(\d+\)(?=\.\w+$)/, '').replace(/\.\w+$/, '');
 function guiaTimes() { /* guarda, para cada vídeo do guia, os momentos em que o ao vivo contou um arremesso */
   try { const M = JSON.parse(store('arremessos-guia-tt') || '{}'), base = startT / 1000;
-    recLog.forEach(p => { if (p.p0 == null || !p.fname) return; const a = p.p0 / 1000, b = (p.p1 || performance.now()) / 1000; const L = GTT.map(t => +(base + t - a).toFixed(1)).filter(v => v >= 0 && v <= b - a + 1); M[guiaKey(p.fname)] = { L, d: Date.now() }; });
+    recLog.forEach(p => { if (p.p0 == null || !p.fname) return; const a = p.p0 / 1000, b = (p.p1 || performance.now()) / 1000; const L = GTT.map(t => +(base + t - a).toFixed(1)).filter(v => v >= 0 && v <= b - a + 1); M[guiaKey(p.fname)] = { L, d: Date.now(), sid: GLAST || (cur && cur.id) }; });
     const K = Object.keys(M).sort((x, y) => M[y].d - M[x].d); K.slice(30).forEach(k => delete M[k]); store('arremessos-guia-tt', JSON.stringify(M)); } catch (e) { console.error(e); } }
 function guiaCheck(file) { /* vídeo do guia enviado: confere a análise com os momentos que o ao vivo contou */
   try { const M = JSON.parse(store('arremessos-guia-tt') || '{}'), G = M[guiaKey(file && file.name)]; if (!G || !G.L || !G.L.length || !A || !A.shots) return;
+    if (G.sid) { const hs = hist.find(h => h.id === G.sid && h.lv && !h.noStats); if (hs) { hist = hist.map(h => h.id === G.sid ? { ...h, noStats: true, src: h.src + ' (trocado pelo vídeo)' } : h); localHist = hist.slice(); lsSave(); try { renderHist(); } catch (e) {} } }
     const S = A.shots.map(s => s.t), L = G.L, miss = L.filter(t => !S.some(u => Math.abs(u - t) < 2.5)), n = S.length;
     if (!miss.length) { setTimeout(() => msg(`✓ Conferido com o ao vivo: ele contou ${L.length}, a análise achou ${n} arremessos. Nenhum ficou de fora.`), 1500); return; }
     setTimeout(() => { msg(`⚠️ O ao vivo contou ${L.length} arremessos e a análise achou ${n}. ${miss.length === 1 ? 'Este momento ficou' : 'Estes ' + miss.length + ' momentos ficaram'} sem arremesso na análise. Toque para ver: ` + miss.map(t => `<button class="gck" data-t="${t}" style="min-height:40px;margin:3px">▶ ${fmtT(t)}</button>`).join('') + ` Se foi arremesso, toque logo depois em <b>+ Cesta</b> ou <b>+ Erro</b> (lista de arremessos) ou <b>+ Faltou um aqui</b>.`, true);
@@ -4812,11 +4813,12 @@ function renderAvProgs() { try { renderGv(); } catch (e) { console.error(e); } c
   el.innerHTML = resumeHtml() + planoHtml() + `<div class="card" style="padding:10px;margin:6px 0 10px"><label style="display:flex;gap:8px;align-items:center;margin:4px 0"><input type="checkbox" id="guia6" ${USE6() ? 'checked' : ''}> <span><b>Usar a linha de 6 m</b> <small>(desligado, todo bloco de 6 m vira 4 m)</small></span></label>
     <label style="display:flex;gap:8px;align-items:center;margin:8px 0"><b>Arremessos por treino:</b> ${so('guiaQt', GQ(), [[0, 'o do treino'], [50, '50'], [75, '75'], [100, '100'], [150, '150'], [200, '200'], [300, '300']])}</label>
     <label style="display:flex;gap:8px;align-items:center;margin:8px 0"><b>Descanso entre blocos:</b> ${so('guiaRest', GREST(), [[0, 'sem'], [20, '20 s'], [40, '40 s'], [60, '1 min']])}</label>
+    <label style="display:flex;gap:8px;align-items:center;margin:8px 0"><input type="checkbox" id="guiaSt" style="flex:none;width:22px;height:22px" ${GSTATS() ? 'checked' : ''}> <span><b>Salvar as estatísticas direto do ao vivo</b> <small>(cesta ou erro aproximado e a distância que o treino pediu; no fim você confere bloco por bloco)</small></span></label>
     <label style="display:flex;gap:8px;align-items:center;margin:8px 0;flex-wrap:wrap"><b>Contagem:</b> ${so('guiaSens', GSENS(), [[1, 'mais sensível (conta a menos? use esta)'], [0, 'normal'], [-1, 'mais rígida (conta a mais? use esta)']])}</label>
 </div>` + L.map((p, i) => (grpOf(p) && grpOf(p) !== grpOf(L[i - 1] || {}) ? `<h4 style="margin:14px 0 4px">${grpOf(p)}</h4>` : '') + `<div class="prog2" style="display:flex;gap:8px;align-items:center;justify-content:space-between;margin:6px 0"><div><b>${esc(p.name)}</b>${p.mode === 'count' && !p.metas ? '<small data-qn></small>' : ''}<br><small>${esc(p.desc || '')}</small></div><button class="primary" data-ag="${i}" style="min-height:48px;flex:none">▶ Começar</button></div>`).join('');
   for (const b of el.querySelectorAll('[data-ag]')) b.onclick = () => { const p = L[+b.dataset.ag]; progStart(p); };
   $('guia6').onchange = e => store('arremessos-guia-6', e.target.checked ? '1' : '0'); 
-  $('guiaQt').onchange = e => { store('arremessos-guia-qt', e.target.value); renderAvProgs(); }; $('guiaSens').onchange = e => store('arremessos-guia-sens', e.target.value);
+  $('guiaQt').onchange = e => { store('arremessos-guia-qt', e.target.value); renderAvProgs(); }; $('guiaSens').onchange = e => store('arremessos-guia-sens', e.target.value); $('guiaSt').onchange = e => store('arremessos-guia-stats', e.target.checked ? '1' : '0');
   if ($('planGo')) $('planGo').onclick = () => { const p = PROGS.find(x => x.id === PLANO[new Date().getDay()][1]); if (p) progStart(p); };
   if ($('resNo')) $('resNo').onclick = () => { store('arremessos-guia-resume', ''); renderAvProgs(); };
   if ($('resGo')) $('resGo').onclick = () => { const r = guiaRes(); if (!r) return; store('arremessos-guia-resume', ''); if (r.k === 'p') progStart(r.p, r); else { GRES = r.n || 0; $('avGo').click(); } }; $('guiaRest').onchange = e => store('arremessos-guia-rest', e.target.value);
@@ -4943,6 +4945,30 @@ async function liveStart() {
     status(`Ao vivo · ${S.length} arremessos · ${S.filter(x => x.made).length} cestas · ${fmtT((performance.now() - t0) / 1000)}`, 'on');
   }, 1000);
 }
+// ---------- GUIA: salvar no Histórico (sempre) e, se pedir, já nas estatísticas, com conferência rápida por bloco ----------
+const GSTATS = () => store('arremessos-guia-stats') === '1';
+function gGeo(st) { /* lugar do arremesso = o que o treino pediu */ if (!st || !st.d) return null; const d = { p: 2, m: 4, l: 6, ll: 4.2, b: 0.8 }[st.d] || 4, c = (st.cue || '').toLowerCase();
+  let a = st.sd == null || st.d === 'll' ? 0 : st.sd === 1 ? 0 : (/canto/.test(c) ? 80 : /45/.test(c) ? 45 : 55) * (st.sd === 0 ? -1 : 1); const r = a * Math.PI / 180, cx = d * Math.sin(r), cy = d * Math.cos(r); return { dist: d, cx, cy }; }
+function gPack(made, st, t) { const g = gGeo(st), fl = st && st.d === 'll' ? 'llp' : ''; return [made ? 1 : 0, g ? +g.dist.toFixed(2) : null, g ? +g.cx.toFixed(2) : null, g ? +g.cy.toFixed(2) : null, +(+t || 0).toFixed(1), 1, 1, null, null, 1, 0, null, g ? [+g.cx.toFixed(2), +g.cy.toFixed(2), 1] : null, null, ['', fl, -1, -1, 0, 0, null, 0, null, null, null]]; }
+function guiaFinish(P) {
+  try { if (!cur) return; const n = GTT.length, mk = HZ.mk || [], gmin = Math.round((performance.now() - startT) / 60000), name = P ? P.p.name : 'treino livre';
+    const B = P ? P.p.st.map((st, i) => { const a = (P.res[i] || {}).a || 0, M = mk.filter(x => x.bi === i); return { st, a, c: Math.min(a, M.filter(x => x.made).length), T: M.map(x => x.t) }; }).filter(b => b.a > 0)
+      : [{ st: null, a: n, c: Math.min(n, mk.filter(x => x.made).length), T: mk.map(x => x.t) }];
+    const id = cur.id, base = { id, date: cur.date, src: `Guia: ${name} · ${n} arremessos · ${gmin} min`, ga: n, gmin, dur: gmin * 60, cam: +$('cam').value || 7, a: n, c: 0, shots: [], noStats: true, guia: 1 };
+    const put = o => { const i = hist.findIndex(h => h.id === o.id); if (i >= 0) hist[i] = o; else hist.push(o); localHist = hist.slice(); lsSave(); try { renderHist(); render(); } catch (e) {} };
+    put(base); GLAST = id; if (!GSTATS() || !n) return;
+    const box = document.createElement('div'); box.id = 'gRev'; box.style.cssText = 'position:fixed;left:8px;right:8px;bottom:8px;max-height:80vh;overflow:auto;z-index:9999;background:var(--card,#1d1f24);border:2px solid var(--cyan,#2cc);border-radius:14px;padding:12px;box-shadow:0 6px 30px #000a';
+    const draw = () => { const A2 = B.reduce((t, b) => t + b.a, 0), C2 = B.reduce((t, b) => t + b.c, 0);
+      box.innerHTML = `<b style="font-size:18px">📊 Conferir antes de salvar</b><p class="note" style="margin:4px 0 8px">Cestas que o ao vivo contou em cada bloco (aproximado). Corrija com − e +.</p>` + B.map((b, i) => `<div style="display:flex;align-items:center;gap:8px;justify-content:space-between;margin:6px 0"><span style="flex:1">${b.st ? esc(stName(b.st)) + (b.st.cue && /drible|auto-passe|recuando|bandeja|giro/i.test(b.st.cue) ? ' <small>(' + esc(b.st.cue.split(/[.:]/)[0].slice(0, 40)) + ')</small>' : '') : 'Treino livre'}</span><button data-gm="${i}" style="min-width:46px;min-height:46px;font-size:22px">−</button><b style="min-width:70px;text-align:center">${b.c} de ${b.a}</b><button data-gp="${i}" style="min-width:46px;min-height:46px;font-size:22px">+</button></div>`).join('') +
+        `<p style="margin:10px 0 6px"><b>Total: ${C2} de ${A2} (${A2 ? Math.round(100 * C2 / A2) : 0}%)</b></p><div class="btns"><button class="primary" id="gSv" style="min-height:50px">✓ Salvar nas estatísticas</button><button id="gNo" style="min-height:50px">Não salvar</button></div>`;
+      for (const x of box.querySelectorAll('[data-gm]')) x.onclick = () => { const b = B[+x.dataset.gm]; if (b.c > 0) b.c--; draw(); };
+      for (const x of box.querySelectorAll('[data-gp]')) x.onclick = () => { const b = B[+x.dataset.gp]; if (b.c < b.a) b.c++; draw(); };
+      box.querySelector('#gNo').onclick = () => box.remove();
+      box.querySelector('#gSv').onclick = () => { const shots = []; for (const b of B) for (let k = 0; k < b.a; k++) shots.push(gPack(k < b.c, b.st, b.T[k] != null ? b.T[k] : 0));
+        put({ ...base, src: `Ao vivo: ${name} · ${gmin} min`, noStats: undefined, a: A2, c: C2, shots, lv: 1 }); box.remove(); msg(`✓ Salvo nas estatísticas: ${C2} de ${A2} (${A2 ? Math.round(100 * C2 / A2) : 0}%). Se enviar o vídeo deste treino, a análise do vídeo fica no lugar deste.`); }; };
+    draw(); setTimeout(() => document.body.appendChild(box), 2500);
+  } catch (e) { console.error(e); } }
+var GLAST = null;
 function liveStop() {
   if (GUIA_ON) store('arremessos-guia-resume', ''); clearInterval(GSAV); GSAV = null;
   clearInterval(recRot); recRot = null; HZ.on = false; clearInterval(GVMIN); GVMIN = null;
@@ -4954,7 +4980,7 @@ function liveStop() {
   A.flush(end); A.finalize(); camMeasure(); lfApply(); setFeet(); setArcs(); applyGeo();
   if (GOAL && liveEnding) while (A.shots.length > GOAL) A.remove(A.shots.length - 1);
   cur.dur = cur.t0 ? (Date.now() - cur.t0) / 1000 : 0;
-  const confOn = !GUIA_ON && AV.conf !== false && !wasProg && facing !== 'user', liveId = cur.id, liveDate = cur.date; if (GUIA_ON) { cur.noStats = true; cur.ga = GTT.filter(x => x >= 0).length + GTT.filter(x => x < 0).length; cur.gmin = Math.round((performance.now() - startT) / 60000); cur.src = (wasProg ? 'Guia: ' + wasProg.p.name : 'Guia: treino livre') + ` · ${cur.ga} arremessos · ${cur.gmin} min`; }
+  const confOn = !GUIA_ON && AV.conf !== false && !wasProg && facing !== 'user', liveId = cur.id, liveDate = cur.date; if (GUIA_ON) guiaFinish(wasProg && !wasProg.p.coach && !wasProg.p.pers && wasProg.res ? wasProg : null); if (GUIA_ON) { cur.noStats = true; cur.ga = GTT.filter(x => x >= 0).length + GTT.filter(x => x < 0).length; cur.gmin = Math.round((performance.now() - startT) / 60000); cur.src = (wasProg ? 'Guia: ' + wasProg.p.name : 'Guia: treino livre') + ` · ${cur.ga} arremessos · ${cur.gmin} min`; }
   const recP = recStop(); recP.then(() => { recBar(); if (GUIA_ON && recParts.length) { const sv = recSave(); guiaTimes(); sv.catch(e => msg('Não consegui salvar o vídeo: ' + e.message + ' Toque em 💾 Salvar o vídeo.')); return; } if (confOn && recParts.length === 1 && recParts[0].ext === 'mp4') { setTimeout(() => confRun(recParts[0], liveId, liveDate), 1200); return; }
     if (confOn && recParts.length) msg(recParts[0].ext !== 'mp4' ? 'Não deu para conferir pelo vídeo: este navegador grava em WebM. Atualize o Chrome.' : 'Não deu para conferir pelo vídeo: a câmera foi trocada no meio do treino.');
     if (recParts.length) msg('Treino gravado. <button id="rsRec" class="primary" style="min-height:44px;margin-top:6px">💾 Salvar o vídeo na galeria</button> <button id="rsRev" style="min-height:44px;margin-top:6px">🔎 Revisão rápida</button>', true); });
