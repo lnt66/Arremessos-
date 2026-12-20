@@ -289,6 +289,7 @@ body[data-t="coach"] .coCs{display:flex!important;margin:2px 0 10px;gap:6px}.coC
         <h3>📋 Treinos guiados</h3>
         <div id="avProgs"></div>
         <details style="margin-top:10px"><summary><b>⚙️ Câmera, bola e marcação</b></summary>
+        <label class="row"><input type="checkbox" id="mkCe"> Ao marcar as linhas, pedir a ponta da linha do meio a 6 m <small>(desmarque se ela não aparece nos seus vídeos)</small></label>
         <h3>🏀 Cor da bola</h3>
         <div class="chips" id="bolaCor"><button data-c="o">🟠 Laranja</button><button data-c="y">🟡 Amarelada / gasta</button><button data-c="w">⚪ Branca</button></div>
         <p class="note" id="bolaMsg" style="margin:4px 0 8px"></p>
@@ -1425,7 +1426,7 @@ $('luz').value = store('arremessos-luz') || 'auto'; $('luz').onchange = e => sto
 const FNORM = 0.4552; // distância focal ÷ largura da imagem, medida no seu vídeo de referência (aro de 0,45 m a 7 m)
 let camAutoD = null;
 try { // versão do app: aparece embaixo do título; quando você volta ao app e há versão nova publicada, ele recarrega sozinho (se não estiver analisando nem ao vivo)
-const APPV = '2026-12-18.2';
+const APPV = '2026-12-20.1';
 setTimeout(() => { const el = document.getElementById('appV'); if (el) el.textContent = 'Versão ' + APPV; }, 0);
 async function appUpd() { try { if (!/github\.io$/.test(location.hostname) || document.hidden) return; if (typeof running !== 'undefined' && running) return; if (typeof live !== 'undefined' && live) return; if (typeof PRE !== 'undefined' && PRE) return; if (typeof markMode !== 'undefined' && markMode) return; if (typeof fast !== 'undefined' && fast) return;
   const t = await (await fetch(location.pathname, { cache: 'no-store' })).text(), m = t.match(/const APPV = '([^']+)'/); if (!m || m[1] === APPV) return;
@@ -2108,7 +2109,7 @@ function preCircle(h, W, H) { const rect = ov.getBoundingClientRect(), dpr = Mat
 function prePrompt() { const has = profile && profile.hoop;
   status(has ? 'Confira o aro antes de analisar' : 'Toque no aro antes de analisar', 'warn');
   const hi = has && profile.hoop.y < 0.15; // aro colado no alto da imagem: a bola sobe e some por cima, o app não vê se entrou
-  msg(`${has ? 'O círculo azul está em cima do aro? Se não, toque no aro ou arraste o círculo até ele.' : 'Toque no aro ou encoste o dedo e arraste o círculo até o anel.'}${hi ? '<br><b style="color:var(--warn,#ffc531)">⚠ O aro está quase saindo por cima da imagem.</b> A bola sobe e some, e o app perde arremessos e não vê se entrou. No próximo treino incline a câmera um pouco para cima, até o aro ficar a mais ou menos 1/4 da altura da imagem, com céu ou parede livre acima dele.' : ''}<br><button id="preOk" class="primary" style="min-height:48px;margin-top:6px">✓ Aro certo: analisar</button> <button id="preLin" style="min-height:48px;margin-top:6px">📏 Marcar aro e linhas</button>${MARKS && MARKS.H && MARKS.manual ? '' : '<br><small>Você ainda não marcou as linhas: sem elas a distância é estimada.</small>'}`, true);
+  msg(`${has ? 'O círculo azul está em cima do aro? Se não, toque no aro ou arraste o círculo até ele.' : 'Toque no aro ou encoste o dedo e arraste o círculo até o anel.'}${hi ? '<br><b style="color:var(--warn,#ffc531)">⚠ O aro está quase saindo por cima da imagem.</b> A bola sobe e some, e o app perde arremessos e não vê se entrou. No próximo treino incline a câmera um pouco para cima, até o aro ficar a mais ou menos 1/4 da altura da imagem, com céu ou parede livre acima dele.' : ''}<br><button id="preOk" class="primary" style="min-height:48px;margin-top:6px">✓ Aro certo: analisar</button> <button id="preLin" style="min-height:48px;margin-top:6px">📏 Marcar aro e linhas</button><label style="display:flex;gap:8px;align-items:center;margin:6px 0"><input type="checkbox" style="flex:none;width:22px;height:22px" ${store('arremessos-mk-ce') !== '0' ? 'checked' : ''} onchange="try { localStorage.setItem('arremessos-mk-ce', this.checked ? '1' : '0'); } catch (e) {} try { document.getElementById('mkCe').checked = this.checked; } catch (e) {}"> <small>Marcar também a ponta da linha do meio a 6 m (desmarque se ela não aparece no vídeo)</small></label>${MARKS && MARKS.H && MARKS.manual ? '' : '<br><small>Você ainda não marcou as linhas: sem elas a distância é estimada.</small>'}`, true);
   $('preOk').onclick = () => { if (!(profile && profile.hoop)) { status('Toque no aro primeiro', 'warn'); return; } const r = PRE && PRE.res; PRE = null; markMode = false; if (r) r(true); };
   $('preLin').onclick = () => { const r = PRE && PRE.res; PRE = null; markMode = false; PRE_LIN = true; if (r) r(true); };
   try { stageShow(); } catch (e) {} }
@@ -3773,12 +3774,13 @@ function lineMarker(file, opt = {}) { // abre a tela de marcação; resolve true
       { k: 'h', txt: 'Toque no aro (o anel laranja).', min: 1, max: 1, col: '#ffd23f' },
       { k: 'v', txt: 'Toque no ponto embaixo do aro, onde as linhas laranja se encontram.', min: 1, max: 1, col: '#ff7a1a', snap: 'or' },
       { k: 'c', txt: 'Linha laranja do meio (a reta que vem para a câmera): toque em 2 ou mais pontos.', min: 2, col: '#ff7a1a', snap: 'or' },
-      { k: 'ce', txt: 'Ponta da linha do meio, a 6 m da cesta (onde ela encontra o arco de 6 m): toque nela.', min: 1, max: 1, col: '#ffb000', snap: 'or' },
+      { k: 'ce', txt: 'Ponta da linha do meio, a 6 m da cesta (onde ela encontra o arco de 6 m): toque nela, ou em "Pular" se ela não aparece no vídeo.', min: 1, max: 1, col: '#ffb000', snap: 'or', opt: true },
       { k: 'a0', r: R[0], txt: `Arco de ${f2(R[0])} m: toque em 5 pontos em cima da linha preta, espalhados: as duas pontas, o meio e um entre cada um (quanto mais, mais exato).`, min: 5, col: '#3fd0e0', snap: 'dk' },
       { k: 'a1', r: R[1], txt: `Arco de ${f2(R[1])} m: toque em 5 pontos em cima da linha preta, espalhados: as duas pontas, o meio e um entre cada um (quanto mais, mais exato).`, min: 5, col: '#7cff6b', snap: 'dk' },
       { k: 'ft', txt: 'Linha branca do lance livre: toque em 2 ou mais pontos em cima dela.', min: 2, col: '#ffffff', snap: 'wh', opt: true },
       { k: 'a2', r: R[2], txt: `Arco de ${f2(R[2])} m (opcional): toque em 5 pontos em cima da linha, espalhados: as duas pontas, o meio e um entre cada um, ou em "Pular".`, min: 5, col: '#ff6bd6', snap: 'dk', opt: true }
     ];
+    if (store('arremessos-mk-ce') === '0') S.splice(S.findIndex(s => s.k === 'ce'), 1); /* opção: não pedir a ponta da linha de 6 m */
     if (opt.hoop) { S.splice(S.findIndex(s => s.k === 'h'), 1); for (const s2 of S) if (s2.k === 'a2' || s2.k === 'ft') { s2.opt = false; s2.txt = s2.txt.replace(' (opcional)', '').replace(', ou em "Pular"', ''); } } // ao vivo: todas as linhas obrigatórias
     const pts = Object.fromEntries(S.map(s => [s.k, []])); let si = 0, fit = null, hoopN = opt.hoop || null;
     const box = document.createElement('div'); box.id = 'lmBox';
@@ -4808,6 +4810,7 @@ function planoHtml() { const d = new Date().getDay(), [dn, id, tx] = PLANO[d], p
 function resumeHtml() { const r = guiaRes(); if (!r) return ''; const txt = r.k === 'p' ? `${esc(r.p.name)}, bloco ${r.i + 1} de ${r.p.st.length}, ${r.a} arremessos feitos` : `treino livre, ${r.n} arremessos feitos`;
   return `<div class="card" style="padding:10px;margin:6px 0 10px;border:2px solid var(--cyan)"><b>⏯ O treino parou no meio</b><br><small>${txt}</small><div class="btns" style="margin-top:8px"><button class="primary" id="resGo" style="min-height:48px">▶ Continuar de onde parou</button><button id="resNo" style="min-height:48px">Descartar</button></div></div>`; }
 const grpOf = p => p.grp || (p.pro ? '⭐ Profissionais e dinâmicos, na sua quadra' : p.id ? '🏀 Treinos clássicos' : '');
+try { const c = document.getElementById('mkCe'); c.checked = store('arremessos-mk-ce') !== '0'; c.onchange = e => store('arremessos-mk-ce', e.target.checked ? '1' : '0'); } catch (e) {}
 function renderAvProgs() { try { renderGv(); } catch (e) { console.error(e); } const el = $('avProgs'); if (!el) return; const L = [customProg(), ...PROGS].filter(p => p && !p.coach && !p.pers && !p.game && !p.fin && !(p.st || []).some(x => x.iv));
   const so = (id, v, L2) => `<select id="${id}" style="min-height:44px;font-size:16px">${L2.map(([k, t]) => `<option value="${k}" ${String(v) === String(k) ? 'selected' : ''}>${t}</option>`).join('')}</select>`;
   el.innerHTML = resumeHtml() + planoHtml() + `<div class="card" style="padding:10px;margin:6px 0 10px"><label style="display:flex;gap:8px;align-items:center;margin:4px 0"><input type="checkbox" id="guia6" ${USE6() ? 'checked' : ''}> <span><b>Usar a linha de 6 m</b> <small>(desligado, todo bloco de 6 m vira 4 m)</small></span></label>
