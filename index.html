@@ -1426,7 +1426,7 @@ $('luz').value = store('arremessos-luz') || 'auto'; $('luz').onchange = e => sto
 const FNORM = 0.4552; // distância focal ÷ largura da imagem, medida no seu vídeo de referência (aro de 0,45 m a 7 m)
 let camAutoD = null;
 try { // versão do app: aparece embaixo do título; quando você volta ao app e há versão nova publicada, ele recarrega sozinho (se não estiver analisando nem ao vivo)
-const APPV = '2026-12-20.1';
+const APPV = '2026-12-21.1';
 setTimeout(() => { const el = document.getElementById('appV'); if (el) el.textContent = 'Versão ' + APPV; }, 0);
 async function appUpd() { try { if (!/github\.io$/.test(location.hostname) || document.hidden) return; if (typeof running !== 'undefined' && running) return; if (typeof live !== 'undefined' && live) return; if (typeof PRE !== 'undefined' && PRE) return; if (typeof markMode !== 'undefined' && markMode) return; if (typeof fast !== 'undefined' && fast) return;
   const t = await (await fetch(location.pathname, { cache: 'no-store' })).text(), m = t.match(/const APPV = '([^']+)'/); if (!m || m[1] === APPV) return;
@@ -3870,6 +3870,8 @@ function shotGeo(s) {
   const g = fo ? floorGeo(fo) : null; let h = null;
   try { if (b.nz) h = headGeo(b.nz, MYH() * (b.sh ? CALK() : 0.907)); else if (s.head) h = headGeo(s.head, MYH()); } catch (e) {}
   if (h) { const c = toCourt(h); h = { ...h, cx: c.x, cy: c.y, dist: Math.hypot(c.x, c.y) }; if (h.dist > 14) h = null; }
+  // regra: o lugar é dado pelos PÉS em cima das linhas. A cabeça e o tronco só entram quando não há pé (perna cortada ou fora da imagem)
+  if (g && (b.f || MARKS)) return g;
   // o tamanho do seu tronco na imagem diz a que distância da câmera você está: é o juiz quando o pé e a cabeça discordam
   let c = null; try { c = mkCam(); } catch (e) {}
   const zb = c && b.tq ? c.f * (MYH() * (b.sh ? 0.30 : 0.388)) / (b.tq * 480) : null, zOf = q => q && c ? Math.hypot(q.cx - c.pos[0], q.cy - c.pos[1]) : null;
