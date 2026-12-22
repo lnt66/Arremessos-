@@ -1426,7 +1426,7 @@ $('luz').value = store('arremessos-luz') || 'auto'; $('luz').onchange = e => sto
 const FNORM = 0.4552; // distância focal ÷ largura da imagem, medida no seu vídeo de referência (aro de 0,45 m a 7 m)
 let camAutoD = null;
 try { // versão do app: aparece embaixo do título; quando você volta ao app e há versão nova publicada, ele recarrega sozinho (se não estiver analisando nem ao vivo)
-const APPV = '2026-12-21.10';
+const APPV = '2026-12-21.11';
 setTimeout(() => { const el = document.getElementById('appV'); if (el) el.textContent = 'Versão ' + APPV; }, 0);
 async function appUpd() { try { if (!/github\.io$/.test(location.hostname) || document.hidden) return; if (typeof running !== 'undefined' && running) return; if (typeof live !== 'undefined' && live) return; if (typeof PRE !== 'undefined' && PRE) return; if (typeof markMode !== 'undefined' && markMode) return; if (typeof fast !== 'undefined' && fast) return;
   const t = await (await fetch(location.pathname, { cache: 'no-store' })).text(), m = t.match(/const APPV = '([^']+)'/); if (!m || m[1] === APPV) return;
@@ -1633,15 +1633,17 @@ function hzMerge(dur) { /* arremessos que o contador do aro viu e a análise da 
   for (const u of E) { if (A.shots.some(s => s.t >= u - 3.0 && s.t <= u + 1.2)) continue; if (add.some(v => Math.abs(v - u) < 3)) continue; add.push(u); }
   for (const u of add) { const mx = hzNet(u), i = A.addManual(mx >= 0.07, Math.max(0, u - 0.9)), s = A.shots[i]; if (s) { s.manual = false; s.fixed = false; s.rev = false; s.hzAdd = 1; } }
   HZ.added = add.length; if (add.length) setTimeout(() => msg(`🔎 O contador do aro achou ${add.length} arremesso${add.length > 1 ? 's' : ''} que a análise da bola não tinha contado. ${add.length > 1 ? 'Estão' : 'Está'} na lista com <b>conferir</b>: toque em ▶ para ver e corrija se não foi arremesso.`, true), 2500); }
+function finMade(made) { /* passo final: só termina com cesta */ const P = PROG; if (!P || P.done) return; const st = P.p.st[P.i]; if (!st || !st.fin2) return; const R = P.res[P.i]; R.a++; P.a++;
+  if (made) { R.c++; P.c++; if (GV().on) say('Cesta! Terminou fazendo cesta. Treino encerrado.', true); setTimeout(() => progEnd(false), 1500); } else if (GV().on) say(`Não entrou. Mais um para terminar.${R.a >= 3 ? ' Calma, respire, mesma rotina.' : ''}`, true); try { progHud(); } catch (e) {} }
 function guiaHit(t) { /* um arremesso percebido pelo contador do aro */
   if (!live || !GUIA_ON) return; if (GPAUSE || (PROG && PROG.gpause)) return; if (GTT.some(u => Math.abs(u - t) < 2.2)) return;
   liveSaid.push(t); GTT.push(t); GTB.push(PROG && PROG.started ? PROG.i : -1); if (PROG && !GPLAN) try { GPLAN = PROG.p.st.map(gGeo); } catch (e) {} try { const f = $('flash'); f.textContent = PROG ? '✓' : String(GTT.length); f.style.color = 'var(--cyan)'; f.classList.add('show'); setTimeout(() => f.classList.remove('show'), 600); } catch (e) {} if ($('bip').checked) beep(false);
   const sh = { t, made: false, manual: false, geo: null, mv: { fl: [] }, hz: 1 };
-  const bi = PROG ? PROG.i : -1, bn = PROG && PROG.p.st[PROG.i] ? PROG.p.st[PROG.i].n : 0, nAll = GTT.length;
-  try { if (PROG && PROG.started && !PROG.done) progShot(sh); else if (!PROG) liveTalk(sh, []); } catch (e) { console.error(e); }
+  const bi = PROG ? PROG.i : -1, bn = PROG && PROG.p.st[PROG.i] ? PROG.p.st[PROG.i].n : 0, nAll = GTT.length, fin2 = !!(PROG && PROG.started && !PROG.done && PROG.p.st[PROG.i] && PROG.p.st[PROG.i].fin2);
+  try { if (fin2) { if (GV().on) say('Vamos ver…', false); } else if (PROG && PROG.started && !PROG.done) progShot(sh); else if (!PROG) liveTalk(sh, []); } catch (e) { console.error(e); }
   const bEnd = !!PROG && (PROG.i !== bi || PROG.done); guiaSave();
   setTimeout(() => { /* cesta ou não: a rede se mexeu logo depois? (testado nos seus vídeos: acerta quase todos) */ if (!live) return; const mx = HZ.ns.filter(q => q[0] >= t - 0.1 && q[0] <= t + 1.8).reduce((m, q) => Math.max(m, q[1]), 0), made = mx >= 0.07;
-    HZ.mk = HZ.mk || []; HZ.mk.push({ t, made, bi }); if (GAME && GAME.on && !PROG) { gameShot(made); return; } if (GV().ce) { const pc = (c, n) => Math.round(100 * c / Math.max(1, n));
+    HZ.mk = HZ.mk || []; HZ.mk.push({ t, made, bi }); if (GAME && GAME.on && !PROG) { gameShot(made); return; } if (fin2 && PROG && !PROG.done) { finMade(made); return; } if (GV().ce) { const pc = (c, n) => Math.round(100 * c / Math.max(1, n));
       let tx = made ? 'Cesta.' : 'Errou.';
       if (bEnd && bi >= 0) { const B = HZ.mk.filter(x => x.bi === bi), c = B.filter(x => x.made).length; tx += ` No bloco: ${c} de ${B.length}, ${pc(c, B.length)} por cento.`; } /* aproveitamento do bloco que acabou */
       const ev = GV().tot || 10, A2 = HZ.mk.length, C2 = HZ.mk.filter(x => x.made).length; if (A2 % ev === 0) tx += ` Aproveitamento: ${C2} de ${A2}, ${pc(C2, A2)} por cento.`; /* do treino todo, de tempo em tempo */
@@ -6443,6 +6445,7 @@ function progStart(p, rs) {
   if (!p.fixed && p.st && !p.coach && !p.pers && p.st.some(x => x.s6 || x.d === 'l')) { const u6 = USE6(); /* sem a linha de 6: todo bloco de 6 m de qualquer treino do ao vivo vira 4 m */
     const to4 = c => String(c || '').replace(/da linha de 6 metros|da linha de 6/gi, 'de um passo atrás da linha de 4').replace(/até a linha de 6 metros|até a de 6 metros|até a linha de 6|até a de 6/gi, 'até um passo atrás da linha de 4').replace(/na linha de 6|linha de 6/gi, 'linha de 4, um passo atrás,').replace(/a de 6\b/gi, 'a de 4').replace(/6 metros/gi, '4 metros');
     p = { ...p, st: p.st.map(x => { if (u6) { if (!x.s6) return x; const y = { ...x }; delete y.s6; return y; } if (x.s6) { const y = { ...x, ...x.s6 }; delete y.s6; return y; } return x.d === 'l' ? { ...x, d: 'm', cue: to4(x.cue) } : x; }) }; }
+  if (p.mode === 'count' && !p.coach && !p.pers && !p.game && !p.fin && p.st && !p.st.some(x => x.fin2)) p = { ...p, st: [...p.st, { sd: null, d: 'll', n: 1, fin2: 1, cue: 'Para terminar: acerte um lance livre. O treino só acaba quando entrar.' }] }; /* todo treino termina com uma cesta */
   PROG = { p, i: 0, a: 0, c: 0, out: 0, res: p.st.map(() => ({ a: 0, c: 0, out: 0 })), started: false, t0: 0, done: false, voz: CO_VOZ ? 1 : 0 }; CO_VOZ = 0; if (rs) PROG.rs = rs;
   document.body.dataset.t = 'treino'; for (const x of $('tabs').children) x.classList.toggle('on', x.dataset.t === 'treino');
   liveStart();
@@ -6701,6 +6704,7 @@ function persEnd() {
 }
 // guia (ao vivo): "repete", "próximo", "pausa", "continua", "anula" (desconta o último), "mais um" (conta um que não contou)
 function guiaVoice(t) { if (!live || !GUIA_ON) return false;
+  if (PROG && PROG.started && !PROG.done && PROG.p.st[PROG.i] && PROG.p.st[PROG.i].fin2 && /\b(foi cesta|era cesta|entrou)\b/.test(t)) { const R = PROG.res[PROG.i]; if (R.a > 0) { R.a--; PROG.a--; } finMade(true); return true; }
   if (GAME && !PROG) { if (/\b(foi cesta|era cesta|entrou)\b/.test(t)) return gameFix(true); if (/\b(errei|foi erro|nao entrou|não entrou)\b/.test(t)) return gameFix(false);
     if (GAME.done && /\b(continua|de novo|outra vez|joga)\b/.test(t)) { const k = GAME.k, sp = GAME.spot[0]; gameStart(k, sp); GAME.on = false; gameBegin(); return true; } }
   const P = PROG && PROG.started && !PROG.done && !(PROG.p.pers || PROG.p.coach) ? PROG : null, now = (performance.now() - startT) / 1000;
