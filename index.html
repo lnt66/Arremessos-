@@ -1426,7 +1426,7 @@ $('luz').value = store('arremessos-luz') || 'auto'; $('luz').onchange = e => sto
 const FNORM = 0.4552; // distância focal ÷ largura da imagem, medida no seu vídeo de referência (aro de 0,45 m a 7 m)
 let camAutoD = null;
 try { // versão do app: aparece embaixo do título; quando você volta ao app e há versão nova publicada, ele recarrega sozinho (se não estiver analisando nem ao vivo)
-const APPV = '2026-12-21.11';
+const APPV = '2026-12-21.12';
 setTimeout(() => { const el = document.getElementById('appV'); if (el) el.textContent = 'Versão ' + APPV; }, 0);
 async function appUpd() { try { if (!/github\.io$/.test(location.hostname) || document.hidden) return; if (typeof running !== 'undefined' && running) return; if (typeof live !== 'undefined' && live) return; if (typeof PRE !== 'undefined' && PRE) return; if (typeof markMode !== 'undefined' && markMode) return; if (typeof fast !== 'undefined' && fast) return;
   const t = await (await fetch(location.pathname, { cache: 'no-store' })).text(), m = t.match(/const APPV = '([^']+)'/); if (!m || m[1] === APPV) return;
@@ -5604,6 +5604,117 @@ const SIDES = ['esquerda', 'frente', 'direita'], SIDE_AT = ['na esquerda', 'de f
 const DIST = { p: [0.8, 3, 'a 2 metros', 'Perto (2 m)'], m: [3, 5, 'a 4 metros', 'Média (4 m)'], l: [4.8, 8, 'a 6 metros', 'Longe (6 m)'], b: [0, 1.6, 'bandeja', 'Bandeja'], ll: [3.8, 5.4, 'na linha do lance livre', 'Lance livre (4,2 m)'] };
 const ST = (sd, d, n) => ({ sd, d, n }), SK = (sd, d, n, cue, need) => ({ sd, d, n, cue, need });
 const PROGS = [
+  // ---- combos de 100: 10 jogadas de 10, do jeito que você pediu (ex.: 10 bandejas direita, 10 esquerda, 10 jumpers de tal lugar, 10 crossovers…) ----
+  { id: 'cb1', grp: '🔁 Combos de 100 (10 jogadas × 10)', quick: 1, name: 'Combo básico (100)', desc: '10 jogadas de 10: bandejas dos dois lados, jumpers de 2 e 4 m, crossover, um drible para cada lado, floater e lances livres. Termina com uma cesta.', mode: 'count', st: [
+    { sd: 2, d: 'b', n: 10, cue: '10 bandejas com a mão direita, entrando pela direita.' },
+    { sd: 0, d: 'b', n: 10, cue: '10 bandejas com a mão esquerda, entrando pela esquerda.' },
+    { sd: 1, d: 'p', n: 10, cue: '10 jumpers parados, linha de 2, de frente. Pés prontos.' },
+    { sd: 0, d: 'm', n: 10, cue: '10 jumpers parados, 45 graus à esquerda, linha de 4. Pés prontos.' },
+    { sd: 2, d: 'm', n: 10, cue: '10 jumpers parados, 45 graus à direita, linha de 4. Pés prontos.' },
+    { sd: 1, d: 'm', n: 10, cue: '10 crossovers e arremesso, de frente, linha de 4: um crossover forte, pare nos dois pés e suba.' },
+    { sd: 0, d: 'm', n: 10, cue: '10 arremessos com um drible para a direita, 45 graus à esquerda, linha de 4.' },
+    { sd: 2, d: 'm', n: 10, cue: '10 arremessos com um drible para a esquerda, 45 graus à direita, linha de 4.' },
+    { sd: 1, d: 'p', n: 10, cue: '10 floaters: venha driblando da linha de 4, pare na de 2 e solte a bola alta com uma mão.' },
+    { sd: null, d: 'll', n: 10, cue: '10 lances livres. Mesma rotina em todos.' }] },
+  { id: 'cb2', grp: '🔁 Combos de 100 (10 jogadas × 10)', quick: 1, name: 'Combo bandejas (100)', desc: '10 jogadas de 10: todas as finalizações perto da cesta: direita, esquerda, euro step, giro, hesitação, floater e gancho. Termina com uma cesta.', mode: 'count', st: [
+    { sd: 2, d: 'b', n: 10, cue: '10 bandejas com a mão direita, entrando pela direita.' },
+    { sd: 0, d: 'b', n: 10, cue: '10 bandejas com a mão esquerda, entrando pela esquerda.' },
+    { sd: 2, d: 'b', n: 10, cue: '10 bandejas com euro step: dois passos em zigue-zague e bandeja.' },
+    { sd: 0, d: 'b', n: 10, cue: '10 giros driblando e bandeja: gire pelo pé de dentro e termine na tabela.' },
+    { sd: 1, d: 'b', n: 10, cue: '10 hesitações no drible e bandeja: segure o ritmo, acelere e termine.' },
+    { sd: 1, d: 'b', n: 10, cue: '10 bandejas de frente, alternando as mãos: uma direita, uma esquerda.' },
+    { sd: 1, d: 'p', n: 10, cue: '10 floaters: venha driblando da linha de 4, pare na de 2 e solte a bola alta com uma mão.' },
+    { sd: 1, d: 'p', n: 10, cue: '10 ganchos perto da cesta, de lado para a tabela, alternando os lados.' },
+    { sd: 1, d: 'p', n: 10, cue: '10 jumpers parados, linha de 2, de frente. Pés prontos.' },
+    { sd: null, d: 'll', n: 10, cue: '10 lances livres. Mesma rotina em todos.' }] },
+  { id: 'cb3', grp: '🔁 Combos de 100 (10 jogadas × 10)', quick: 1, name: 'Combo drible e arremesso (100)', desc: '10 jogadas de 10: crossover, entre as pernas, um drible para os dois lados, step back, finta e jab step. Termina com uma cesta.', mode: 'count', st: [
+    { sd: 1, d: 'm', n: 10, cue: '10 crossovers e arremesso, de frente, linha de 4: um crossover forte, pare nos dois pés e suba.' },
+    { sd: 0, d: 'm', n: 10, cue: '10 dribles entre as pernas e arremesso, 45 graus à esquerda, linha de 4.' },
+    { sd: 2, d: 'm', n: 10, cue: '10 arremessos com um drible para a direita, 45 graus à direita, linha de 4.' },
+    { sd: 0, d: 'm', n: 10, cue: '10 arremessos com um drible para a esquerda, 45 graus à esquerda, linha de 4.' },
+    { sd: 1, d: 'm', n: 10, cue: '10 step backs e arremesso, de frente, linha de 4: ataque um passo, recue no drible e suba.' },
+    { sd: 0, d: 'm', n: 10, cue: '10 fintas de arremesso, um drible para o lado e arremesso, canto esquerdo da linha de 4.' },
+    { sd: 2, d: 'm', n: 10, cue: '10 jab steps (finta com o pé) e arremesso, canto direito da linha de 4.' },
+    { sd: 1, d: 'p', n: 10, cue: '10 crossovers e arremesso, linha de 2, de frente: um crossover forte, pare nos dois pés e suba.' },
+    { sd: 2, d: 'b', n: 10, cue: '10 bandejas com a mão direita, entrando pela direita.' },
+    { sd: null, d: 'll', n: 10, cue: '10 lances livres. Mesma rotina em todos.' }] },
+  { id: 'cb4', grp: '🔁 Combos de 100 (10 jogadas × 10)', quick: 1, name: 'Combo meia distância (100)', desc: '10 jogadas de 10: jumpers de todos os lados da linha de 2 e 4, auto-passe, recuando e um bloco longe. Termina com uma cesta.', mode: 'count', st: [
+    { sd: 0, d: 'p', n: 10, cue: '10 jumpers parados, linha de 2, pela esquerda. Pés prontos.' },
+    { sd: 2, d: 'p', n: 10, cue: '10 jumpers parados, linha de 2, pela direita. Pés prontos.' },
+    { sd: 0, d: 'm', n: 10, cue: '10 jumpers parados, canto esquerdo da linha de 4. Pés prontos.' },
+    { sd: 2, d: 'm', n: 10, cue: '10 jumpers parados, canto direito da linha de 4. Pés prontos.' },
+    { sd: 1, d: 'm', n: 10, cue: '10 jumpers parados, de frente, linha de 4. Pés prontos.' },
+    { sd: 0, d: 'm', n: 10, cue: '10 auto-passes e arremesso, 45 graus à esquerda, linha de 4.' },
+    { sd: 2, d: 'm', n: 10, cue: '10 auto-passes e arremesso, 45 graus à direita, linha de 4.' },
+    { sd: 0, d: 'm', n: 10, cue: '10 arremessos recuando: da linha de 2 de costas até o canto esquerdo da linha de 4, pés firmes e arremesse.' },
+    { sd: 1, d: 'l', n: 10, cue: '10 jumpers parados, linha de 6, de frente. Pés prontos.', s6: { d: 'm', cue: '10 jumpers parados, linha de 4, de frente, um passo atrás. Pés prontos.' } },
+    { sd: null, d: 'll', n: 10, cue: '10 lances livres. Mesma rotina em todos.' }] },
+  { id: 'cb5', grp: '🔁 Combos de 100 (10 jogadas × 10)', quick: 1, name: 'Combo do armador (100)', desc: '10 jogadas de 10: hesitação, crossover, entre as pernas, step back, pull-up para os dois lados, euro step e floater. Termina com uma cesta.', mode: 'count', st: [
+    { sd: 1, d: 'b', n: 10, cue: '10 hesitações no drible e bandeja: segure o ritmo, acelere e termine.' },
+    { sd: 1, d: 'm', n: 10, cue: '10 crossovers e arremesso, de frente, linha de 4: um crossover forte, pare nos dois pés e suba.' },
+    { sd: 1, d: 'm', n: 10, cue: '10 dribles entre as pernas e arremesso, de frente, linha de 4.' },
+    { sd: 0, d: 'm', n: 10, cue: '10 step backs e arremesso, 45 graus à esquerda, linha de 4: ataque um passo, recue no drible e suba.' },
+    { sd: 1, d: 'm', n: 10, cue: '10 arremessos com um drible para a direita, de frente, linha de 4.' },
+    { sd: 1, d: 'm', n: 10, cue: '10 arremessos com um drible para a esquerda, de frente, linha de 4.' },
+    { sd: 2, d: 'b', n: 10, cue: '10 bandejas com euro step: dois passos em zigue-zague e bandeja.' },
+    { sd: 1, d: 'p', n: 10, cue: '10 floaters: venha driblando da linha de 4, pare na de 2 e solte a bola alta com uma mão.' },
+    { sd: 0, d: 'b', n: 10, cue: '10 bandejas com a mão esquerda, entrando pela esquerda.' },
+    { sd: null, d: 'll', n: 10, cue: '10 lances livres. Mesma rotina em todos.' }] },
+  { id: 'cb6', grp: '🔁 Combos de 100 (10 jogadas × 10)', quick: 1, name: 'Combo do ala (100)', desc: '10 jogadas de 10: auto-passe dos cantos, jab step, finta, recuando, bandejas e um bloco longe. Termina com uma cesta.', mode: 'count', st: [
+    { sd: 0, d: 'm', n: 10, cue: '10 auto-passes e arremesso, canto esquerdo da linha de 4.' },
+    { sd: 2, d: 'm', n: 10, cue: '10 auto-passes e arremesso, canto direito da linha de 4.' },
+    { sd: 0, d: 'm', n: 10, cue: '10 jab steps (finta com o pé) e arremesso, 45 graus à esquerda, linha de 4.' },
+    { sd: 2, d: 'm', n: 10, cue: '10 fintas de arremesso, um drible para o lado e arremesso, 45 graus à direita, linha de 4.' },
+    { sd: 0, d: 'm', n: 10, cue: '10 arremessos recuando: da linha de 2 de costas até o canto esquerdo da linha de 4, pés firmes e arremesse.' },
+    { sd: 2, d: 'b', n: 10, cue: '10 bandejas com a mão direita, entrando pela direita.' },
+    { sd: 0, d: 'b', n: 10, cue: '10 bandejas com a mão esquerda, entrando pela esquerda.' },
+    { sd: 0, d: 'l', n: 10, cue: '10 jumpers parados, linha de 6, pela esquerda. Pés prontos.', s6: { d: 'm', cue: '10 jumpers parados, linha de 4, pela esquerda, um passo atrás. Pés prontos.' } },
+    { sd: 1, d: 'm', n: 10, cue: '10 jumpers parados, de frente, linha de 4. Pés prontos.' },
+    { sd: null, d: 'll', n: 10, cue: '10 lances livres. Mesma rotina em todos.' }] },
+  { id: 'cb7', grp: '🔁 Combos de 100 (10 jogadas × 10)', quick: 1, name: 'Combo do pivô (100)', desc: '10 jogadas de 10: jogo perto da cesta: gancho, bandejas, giro, jumpers de 2 m e floater. Termina com uma cesta.', mode: 'count', st: [
+    { sd: 1, d: 'p', n: 10, cue: '10 ganchos perto da cesta, de lado para a tabela, alternando os lados.' },
+    { sd: 1, d: 'b', n: 10, cue: '10 bandejas de frente, alternando as mãos: uma direita, uma esquerda.' },
+    { sd: 0, d: 'b', n: 10, cue: '10 giros driblando e bandeja: gire pelo pé de dentro e termine na tabela.' },
+    { sd: 1, d: 'p', n: 10, cue: '10 jumpers parados, linha de 2, de frente. Pés prontos.' },
+    { sd: 0, d: 'p', n: 10, cue: '10 jumpers parados, linha de 2, pela esquerda. Pés prontos.' },
+    { sd: 2, d: 'p', n: 10, cue: '10 jumpers parados, linha de 2, pela direita. Pés prontos.' },
+    { sd: 1, d: 'p', n: 10, cue: '10 floaters: venha driblando da linha de 4, pare na de 2 e solte a bola alta com uma mão.' },
+    { sd: 2, d: 'b', n: 10, cue: '10 bandejas com a mão direita, entrando pela direita.' },
+    { sd: 0, d: 'b', n: 10, cue: '10 bandejas com a mão esquerda, entrando pela esquerda.' },
+    { sd: null, d: 'll', n: 10, cue: '10 lances livres. Mesma rotina em todos.' }] },
+  { id: 'cb8', grp: '🔁 Combos de 100 (10 jogadas × 10)', quick: 1, name: 'Combo longe (100)', desc: '10 jogadas de 10: força nas pernas: linha de 6, auto-passe, crossover e step back até a de 4. Termina com uma cesta.', mode: 'count', st: [
+    { sd: 1, d: 'l', n: 10, cue: '10 jumpers parados, linha de 6, de frente. Pés prontos.', s6: { d: 'm', cue: '10 jumpers parados, linha de 4, de frente, um passo atrás. Pés prontos.' } },
+    { sd: 0, d: 'l', n: 10, cue: '10 jumpers parados, linha de 6, pela esquerda. Pés prontos.', s6: { d: 'm', cue: '10 jumpers parados, linha de 4, pela esquerda, um passo atrás. Pés prontos.' } },
+    { sd: 1, d: 'm', n: 10, cue: '10 auto-passes e arremesso, de frente, linha de 4.' },
+    { sd: 0, d: 'm', n: 10, cue: '10 crossovers e arremesso, 45 graus à esquerda, linha de 4: um crossover forte, pare nos dois pés e suba.' },
+    { sd: 2, d: 'm', n: 10, cue: '10 step backs e arremesso, 45 graus à direita, linha de 4: ataque um passo, recue no drible e suba.' },
+    { sd: 1, d: 'l', n: 10, cue: '10 jumpers parados, linha de 6, de frente. Pés prontos.', s6: { d: 'm', cue: '10 jumpers parados, linha de 4, de frente, um passo atrás. Pés prontos.' } },
+    { sd: 1, d: 'm', n: 10, cue: '10 arremessos com um drible para a direita, de frente, linha de 4.' },
+    { sd: 0, d: 'm', n: 10, cue: '10 arremessos recuando: da linha de 2 de costas até o canto esquerdo da linha de 4, pés firmes e arremesse.' },
+    { sd: 2, d: 'm', n: 10, cue: '10 jumpers parados, canto direito da linha de 4. Pés prontos.' },
+    { sd: null, d: 'll', n: 10, cue: '10 lances livres. Mesma rotina em todos.' }] },
+  { id: 'cb9', grp: '🔁 Combos de 100 (10 jogadas × 10)', quick: 1, name: 'Combo das fintas (100)', desc: '10 jogadas de 10: finta de arremesso, jab step, hesitação, giro, euro step e entre as pernas. Termina com uma cesta.', mode: 'count', st: [
+    { sd: 1, d: 'm', n: 10, cue: '10 fintas de arremesso, um drible para o lado e arremesso, de frente, linha de 4.' },
+    { sd: 0, d: 'm', n: 10, cue: '10 jab steps (finta com o pé) e arremesso, 45 graus à esquerda, linha de 4.' },
+    { sd: 2, d: 'm', n: 10, cue: '10 jab steps (finta com o pé) e arremesso, 45 graus à direita, linha de 4.' },
+    { sd: 1, d: 'p', n: 10, cue: '10 fintas de arremesso, um drible para o lado e arremesso, linha de 2, de frente.' },
+    { sd: 1, d: 'b', n: 10, cue: '10 hesitações no drible e bandeja: segure o ritmo, acelere e termine.' },
+    { sd: 0, d: 'b', n: 10, cue: '10 giros driblando e bandeja: gire pelo pé de dentro e termine na tabela.' },
+    { sd: 2, d: 'b', n: 10, cue: '10 bandejas com euro step: dois passos em zigue-zague e bandeja.' },
+    { sd: 0, d: 'm', n: 10, cue: '10 dribles entre as pernas e arremesso, canto esquerdo da linha de 4.' },
+    { sd: 2, d: 'm', n: 10, cue: '10 crossovers e arremesso, canto direito da linha de 4: um crossover forte, pare nos dois pés e suba.' },
+    { sd: null, d: 'll', n: 10, cue: '10 lances livres. Mesma rotina em todos.' }] },
+  { id: 'cb10', grp: '🔁 Combos de 100 (10 jogadas × 10)', quick: 1, name: 'Combo completo (100)', desc: '10 jogadas de 10: um pouco de tudo: bandejas, jumper, crossover, step back, auto-passe, floater, euro step e longe. Termina com uma cesta.', mode: 'count', st: [
+    { sd: 2, d: 'b', n: 10, cue: '10 bandejas com a mão direita, entrando pela direita.' },
+    { sd: 0, d: 'b', n: 10, cue: '10 bandejas com a mão esquerda, entrando pela esquerda.' },
+    { sd: 1, d: 'm', n: 10, cue: '10 jumpers parados, de frente, linha de 4. Pés prontos.' },
+    { sd: 0, d: 'm', n: 10, cue: '10 crossovers e arremesso, 45 graus à esquerda, linha de 4: um crossover forte, pare nos dois pés e suba.' },
+    { sd: 2, d: 'm', n: 10, cue: '10 step backs e arremesso, 45 graus à direita, linha de 4: ataque um passo, recue no drible e suba.' },
+    { sd: 0, d: 'm', n: 10, cue: '10 auto-passes e arremesso, canto esquerdo da linha de 4.' },
+    { sd: 1, d: 'p', n: 10, cue: '10 floaters: venha driblando da linha de 4, pare na de 2 e solte a bola alta com uma mão.' },
+    { sd: 2, d: 'b', n: 10, cue: '10 bandejas com euro step: dois passos em zigue-zague e bandeja.' },
+    { sd: 1, d: 'l', n: 10, cue: '10 jumpers parados, linha de 6, de frente. Pés prontos.', s6: { d: 'm', cue: '10 jumpers parados, linha de 4, de frente, um passo atrás. Pés prontos.' } },
+    { sd: null, d: 'll', n: 10, cue: '10 lances livres. Mesma rotina em todos.' }] },
   // ---- puxados com bola: cerca de 100 arremessos, com exercício físico SEMPRE com a bola na mão antes de cada arremesso ou bloco (pare se sentir dor) ----
   { id: 'q_sprint', grp: '💪 Puxados com bola (cerca de 100)', quick: 1, name: 'Sprint driblando (100)', desc: 'Antes de cada arremesso, drible em velocidade até a linha de 6 e volte driblando; pare os pés e arremesse. Nos lances livres, 10 dribles rápidos no lugar antes de cada um. 100 arremessos.', mode: 'count', st: [
     { ...ST(1, 'm', 20), cue: 'Drible em velocidade até a linha de 6 e volte driblando. Pare os pés e arremesse da linha de 4, de frente.' }, { ...ST(0, 'm', 20), cue: 'Sprint driblando até a linha de 6 e volta, arremesso a 45 graus à esquerda, linha de 4.' },
@@ -7303,6 +7414,14 @@ const metaSt = id => { try { return JSON.parse(store('arremessos-meta-' + id) ||
 const metaOf = (P, st) => st.meta == null ? null : Math.min(st.n, st.meta + metaSt(P.p.id).lv); // cada nível sobe 1 cesta em cada meta
 // "como fazer" de cada movimento: dito na 1ª vez que ele aparece no treino (curto, 2 a 3 passos)
 const MOV_HOW = {
+  cross: 'Como fazer: drible forte de uma mão para a outra, baixo e na frente do corpo; no segundo drible pare nos dois pés, já virado para a cesta, e suba.',
+  pern: 'Como fazer: passe a bola entre as pernas com o pé da frente avançado, pegue com a outra mão, pare nos dois pés e suba.',
+  step: 'Como fazer: ataque um passo para a cesta, empurre com o pé da frente para trás junto com o último drible, caia equilibrado e arremesse.',
+  fake: 'Como fazer: suba a bola como se fosse arremessar, sem tirar os pés do chão; dê um drible para o lado, pare e arremesse.',
+  jab: 'Como fazer: pise firme para a frente com um pé, como se fosse atacar, volte para a posição e arremesse.',
+  euro: 'Como fazer: primeiro passo para um lado, segundo passo cruzando para o outro, protegendo a bola, e termine na tabela.',
+  float: 'Como fazer: pare a um passo da linha de 2, salte de um ou dois pés e solte a bola bem alta com a ponta dos dedos, sem esperar chegar na cesta.',
+  gancho: 'Como fazer: de lado para a cesta, ombro de dentro apontando para o aro, braço estendido por cima da cabeça, solte a bola em arco.',
   forma: 'Como fazer: pés na largura dos ombros, cotovelo embaixo da bola, suba e solte no alto com o punho caído. Segure a pose até a bola cair.',
   cs: 'Como fazer: joelhos já dobrados antes de pegar a bola. Pegue na altura do peito e suba direto, sem driblar.',
   drib: 'Como fazer: um drible forte para a frente, pare com os dois pés ao mesmo tempo, ombros de frente para a cesta, e suba sem pausa.',
@@ -7318,6 +7437,7 @@ const MOV_HOW = {
   back: 'Como fazer: ande de costas olhando a cesta, plante os dois pés atrás da linha, alinhe os ombros e só então arremesse.',
   longe: 'Como fazer: dobre mais os joelhos e solte subindo, num movimento só. A força vem das pernas, não do braço.' };
 function movType(st) { const c = (st.cue || '').toLowerCase();
+  if (/crossover/.test(c)) return 'cross'; if (/entre as pernas/.test(c)) return 'pern'; if (/step back/.test(c)) return 'step'; if (/fintas? de arremesso/.test(c)) return 'fake'; if (/jab step/.test(c)) return 'jab'; if (/euro step/.test(c)) return 'euro'; if (/floater/.test(c)) return 'float'; if (/gancho/.test(c)) return 'gancho';
   if (/uma m[aã]o s[oó]/.test(c)) return 'uma'; if (/auto-passe/.test(c)) return 'toss'; if (/^alterne/.test(c)) return 'alt'; if (/recuando/.test(c)) return 'back';
   if (/giro|fadeaway|de costas/.test(c)) return 'giro'; if (/hesita/.test(c)) return 'hes'; if (/pick and pop/.test(c)) return 'pop';
   if (st.d === 'b' || /bandeja/.test(c)) return /esquerda/.test(c) && /m[aã]o esquerda|com a esquerda/.test(c) ? 'bandE' : 'bandD';
