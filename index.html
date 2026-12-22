@@ -1426,7 +1426,7 @@ $('luz').value = store('arremessos-luz') || 'auto'; $('luz').onchange = e => sto
 const FNORM = 0.4552; // distância focal ÷ largura da imagem, medida no seu vídeo de referência (aro de 0,45 m a 7 m)
 let camAutoD = null;
 try { // versão do app: aparece embaixo do título; quando você volta ao app e há versão nova publicada, ele recarrega sozinho (se não estiver analisando nem ao vivo)
-const APPV = '2026-12-21.2';
+const APPV = '2026-12-21.3';
 setTimeout(() => { const el = document.getElementById('appV'); if (el) el.textContent = 'Versão ' + APPV; }, 0);
 async function appUpd() { try { if (!/github\.io$/.test(location.hostname) || document.hidden) return; if (typeof running !== 'undefined' && running) return; if (typeof live !== 'undefined' && live) return; if (typeof PRE !== 'undefined' && PRE) return; if (typeof markMode !== 'undefined' && markMode) return; if (typeof fast !== 'undefined' && fast) return;
   const t = await (await fetch(location.pathname, { cache: 'no-store' })).text(), m = t.match(/const APPV = '([^']+)'/); if (!m || m[1] === APPV) return;
@@ -1859,7 +1859,7 @@ function render() {
   $('tb').innerHTML = S.length ? S.slice().reverse().map(s => {
     const i = s.n - 1, d = s.geo ? s.geo.dist : null;
     const tt = fmtT(live ? s.t - t0 : s.t);
-    return `<tr${i === sel ? ' class="cur"' : ''}><td>${s.n}</td><td>${reviewable ? `<button class="tbtn" data-r="${i}" aria-label="Rever arremesso ${s.n}">▶ ${tt}</button>` : tt}</td><td><button class="res ${s.made ? 'ok' : 'no'}" data-i="${i}">${s.made ? 'Cesta' : 'Erro'}</button>${s.manual ? ' <span class="fx">manual</span>' : s.fixed ? ' <span class="fx">corrigido</span>' : s.rev ? ' <span class="fx" style="color:var(--ok)">conferido</span>' : ''}</td><td class="n">${d == null ? '–' : d.toFixed(1).replace('.', ',') + ' m'}</td><td>${handTxt(s)}${s.mv && s.mv.ty ? '<br><small>' + MVT[s.mv.ty] + '</small>' : ''}</td></tr>`;
+    return `<tr${i === sel ? ' class="cur"' : ''}><td>${s.n}</td><td>${reviewable ? `<button class="tbtn" data-r="${i}" aria-label="Rever arremesso ${s.n}">▶ ${tt}</button>` : tt}</td><td><button class="res ${s.made ? 'ok' : 'no'}" data-i="${i}">${s.made ? 'Cesta' : 'Erro'}</button>${s.manual ? ' <span class="fx">manual</span>' : s.fixed ? ' <span class="fx">corrigido</span>' : s.rev ? ' <span class="fx" style="color:var(--ok)">conferido</span>' : ''}</td><td class="n">${d == null ? '–' : (reviewable && !live ? `<button class="tbtn" data-pf="${i}" aria-label="Ver onde o app achou os pés">${d.toFixed(1).replace('.', ',')} m 👣</button>` : d.toFixed(1).replace('.', ',') + ' m')}</td><td>${handTxt(s)}${s.mv && s.mv.ty ? '<br><small>' + MVT[s.mv.ty] + '</small>' : ''}</td></tr>`;
   }).join('') : '<tr><td colspan="5" style="color:var(--mute);white-space:normal">Nenhum arremesso ainda.</td></tr>';
   extra(S);
   court();
@@ -2035,6 +2035,7 @@ function addMan(made) {
 }
 $('ang').onchange = e => { store('arremessos-ang-v4', e.target.value); applyGeo(); store('arremessos-ang', e.target.value); render(); renderHist(); };
 $('tb').addEventListener('click', e => {
+  const pf = e.target.closest('button[data-pf]'); if (pf) { footView(+pf.dataset.pf).catch(er => console.error(er)); return; }
   const r = e.target.closest('button[data-r]'); if (!r || !reviewable) return;
   const s = A.shots[+r.dataset.r]; if (!s) return;
   sel = +r.dataset.r; delArm2 = null; render(); playClip(s);
@@ -3865,11 +3866,28 @@ function lineSnap(g) { if (!g || !(MARKS && MARKS.H) || !(g.dist > 0)) return g;
 function applyGeo() { const dm = plaus().dMax; for (const s of A.shots) { if (s.geo && s.geo.u) continue; const g = lineSnap(shotGeo(s)); if (g && g.dist <= dm) s.geo = g; else if (s.geo && !(s.geo.dist <= dm)) s.geo = null;
   if (s.body && !s.body.hf && s.body.hv) { const nh = handRule(s.body.hv, s.geo && s.geo.dist); if (nh !== s.body.h) s.body = Object.assign({}, s.body, { h: nh }); } } } // a mão segue a distância final // distância impossível para a quadra: anulada
 // lugar do arremesso: pelos pés; se a cabeça (nariz ou topo do corpo) discordar muito, vale a cabeça, que não some no reflexo nem sai da imagem
+async function footView(i) { /* mostra o quadro e o ponto que o app usou para medir o lugar */
+  const s = A.shots[i]; if (!s || !vid || !vid.duration) return; const b = s.body || {}, g = s.geo || {};
+  const old = document.getElementById('fvBox'); if (old) old.remove(); vid.pause();
+  const t = Math.max(0, s.t - 0.35); await new Promise(r => { const f = () => { vid.removeEventListener('seeked', f); r(); }; vid.addEventListener('seeked', f); vid.currentTime = t; setTimeout(r, 1500); });
+  const W = Math.min(innerWidth - 16, 900), H = Math.round(W * (vid.videoHeight || 9) / (vid.videoWidth || 16));
+  const box = document.createElement('div'); box.id = 'fvBox'; box.style.cssText = 'position:fixed;inset:0;z-index:9999;background:#000d;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:8px';
+  const c = document.createElement('canvas'); c.width = W; c.height = H; c.style.cssText = 'max-width:100%;touch-action:pinch-zoom'; const x = c.getContext('2d'); x.drawImage(vid, 0, 0, W, H);
+  const dot = (p, col, lab) => { if (!p || p[0] == null) return; const X = p[0] * W, Y = p[1] * H; x.lineWidth = 3; x.strokeStyle = '#000'; x.fillStyle = col; x.beginPath(); x.arc(X, Y, 9, 0, 7); x.fill(); x.stroke(); x.font = 'bold 15px sans-serif'; x.lineWidth = 4; x.strokeText(lab, X + 12, Y + 5); x.fillText(lab, X + 12, Y + 5); };
+  if (A.hoop) { const hn = hoopNorm(); if (hn) { x.strokeStyle = '#3cf'; x.lineWidth = 2; x.beginPath(); x.ellipse(hn.cx * W, hn.y * H, hn.w * W / 2, hn.w * W / 8, 0, 0, 7); x.stroke(); } }
+  dot(b.f, '#3f6', 'pés (esqueleto)'); if (s.foot && s.foot !== b.f) dot(s.foot, '#fc3', 'pés (contorno)'); dot(b.nz, '#39f', 'ombros');
+  const SRC = { esq: 'os pés achados pelo esqueleto (verde)', sil: 'o contorno do corpo (amarelo)', cab: 'a cabeça e os ombros (os pés não apareceram)' };
+  const tx = document.createElement('div'); tx.style.cssText = 'color:#fff;max-width:900px;margin:8px 0;font-size:16px';
+  tx.innerHTML = `<b>Arremesso ${i + 1}: ${g.dist != null ? g.dist.toFixed(1).replace('.', ',') + ' m' : 'sem lugar'}</b>${g.ln ? ' (ajustado à linha de ' + g.ln + ' m; medido ' + String(g.d0).replace('.', ',') + ' m)' : ''}<br>Medido por: ${g.u ? 'você (corrigido à mão)' : SRC[g.src] || '—'}.<br><small>O ponto verde precisa estar no chão, embaixo dos seus pés, no quadro logo antes do salto. Se estiver na sombra, na outra pessoa ou longe dos pés, me conte o que aparece.</small>`;
+  const bt = document.createElement('div'); bt.className = 'btns'; bt.innerHTML = '<button id="fvPrev" style="min-height:48px">◀ 0,2 s</button><button id="fvNext" style="min-height:48px">0,2 s ▶</button><button class="primary" id="fvOk" style="min-height:48px">Fechar</button>';
+  box.append(c, tx, bt); document.body.appendChild(box);
+  const step = async dt => { vid.currentTime = Math.max(0, vid.currentTime + dt); await new Promise(r => { const f = () => { vid.removeEventListener('seeked', f); r(); }; vid.addEventListener('seeked', f); setTimeout(r, 1200); }); x.drawImage(vid, 0, 0, W, H); dot(b.f, '#3f6', 'pés (esqueleto)'); if (s.foot && s.foot !== b.f) dot(s.foot, '#fc3', 'pés (contorno)'); dot(b.nz, '#39f', 'ombros'); };
+  box.querySelector('#fvPrev').onclick = () => step(-0.2); box.querySelector('#fvNext').onclick = () => step(0.2); box.querySelector('#fvOk').onclick = () => box.remove(); }
 function shotGeo(s) {
   const b = s.body || {}, fo = (b.f && b.f[1] < 0.995) ? b.f : (!b.f ? s.foot : null); // pé "fora da imagem" (perna cortada) não vale
-  const g = fo ? floorGeo(fo) : null; let h = null;
+  const g0 = fo ? floorGeo(fo) : null, g = g0 ? { ...g0, src: b.f && fo === b.f ? 'esq' : 'sil' } : null; let h = null;
   try { if (b.nz) h = headGeo(b.nz, MYH() * (b.sh ? CALK() : 0.907)); else if (s.head) h = headGeo(s.head, MYH()); } catch (e) {}
-  if (h) { const c = toCourt(h); h = { ...h, cx: c.x, cy: c.y, dist: Math.hypot(c.x, c.y) }; if (h.dist > 14) h = null; }
+  if (h) { const c = toCourt(h); h = { ...h, cx: c.x, cy: c.y, dist: Math.hypot(c.x, c.y), src: 'cab' }; if (h.dist > 14) h = null; }
   // regra: o lugar é dado pelos PÉS em cima das linhas. A cabeça e o tronco só entram quando não há pé (perna cortada ou fora da imagem)
   if (g && b.f) return g; /* pés do esqueleto: valem sozinhos (a silhueta pode pegar a sombra, então não manda sozinha) */
   // o tamanho do seu tronco na imagem diz a que distância da câmera você está: é o juiz quando o pé e a cabeça discordam
