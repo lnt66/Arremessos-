@@ -1426,7 +1426,7 @@ $('luz').value = store('arremessos-luz') || 'auto'; $('luz').onchange = e => sto
 const FNORM = 0.4552; // distância focal ÷ largura da imagem, medida no seu vídeo de referência (aro de 0,45 m a 7 m)
 let camAutoD = null;
 try { // versão do app: aparece embaixo do título; quando você volta ao app e há versão nova publicada, ele recarrega sozinho (se não estiver analisando nem ao vivo)
-const APPV = '2026-12-21.5';
+const APPV = '2026-12-21.6';
 setTimeout(() => { const el = document.getElementById('appV'); if (el) el.textContent = 'Versão ' + APPV; }, 0);
 async function appUpd() { try { if (!/github\.io$/.test(location.hostname) || document.hidden) return; if (typeof running !== 'undefined' && running) return; if (typeof live !== 'undefined' && live) return; if (typeof PRE !== 'undefined' && PRE) return; if (typeof markMode !== 'undefined' && markMode) return; if (typeof fast !== 'undefined' && fast) return;
   const t = await (await fetch(location.pathname, { cache: 'no-store' })).text(), m = t.match(/const APPV = '([^']+)'/); if (!m || m[1] === APPV) return;
@@ -1618,7 +1618,7 @@ function hzStep(src, vw, vh, t) {
   if (comps(dd).some(c => c.a > 12 * barea)) HZ.big = t;
   const ok = comps(o).some(c => c.a >= AMIN * barea && c.a <= 3 * barea && Math.max(c.bw, c.bh) <= 2.6 * ball && c.cy < rimy);
   if (ok && t - HZ.big > 0.6) HZ.hits.push(t);
-  if (HZ.hits.length >= NEED && t - HZ.last > RFR) { HZ.last = t; HZ.hits = []; HZ.n++; guiaHit(t); }
+  if (HZ.hits.length >= NEED && t - HZ.last > RFR) { HZ.last = t; HZ.hits = []; HZ.n++; if (HZ.up) HZ.ev.push(t); else guiaHit(t); }
 }
 let GRES = 0;
 function guiaSave() { /* guarda o andamento do treino do guia: se o app fechar, dá para continuar */
@@ -1627,6 +1627,12 @@ function guiaSave() { /* guarda o andamento do treino do guia: se o app fechar, 
     else if (!P) d = { k: 'l', n: GTT.length, t: Date.now() };
     if (d && (d.n || d.a)) store('arremessos-guia-resume', JSON.stringify(d)); } catch (e) {} }
 const guiaRes = () => { try { const d = JSON.parse(store('arremessos-guia-resume') || 'null'); return d && Date.now() - d.t < 6 * 3600e3 ? d : null; } catch (e) { return null; } };
+function hzNet(t) { const ns = (HZ.ns || []).filter(q => q[0] >= t - 0.1 && q[0] <= t + 1.8); return ns.reduce((m, q) => Math.max(m, q[1]), 0); }
+function hzMerge(dur) { /* arremessos que o contador do aro viu e a análise da bola não: entram para você conferir */
+  const E = (HZ.ev || []).filter(t => t < dur - 4), add = [];
+  for (const u of E) { if (A.shots.some(s => s.t >= u - 3.0 && s.t <= u + 1.2)) continue; if (add.some(v => Math.abs(v - u) < 3)) continue; add.push(u); }
+  for (const u of add) { const mx = hzNet(u), i = A.addManual(mx >= 0.07, Math.max(0, u - 0.9)), s = A.shots[i]; if (s) { s.manual = false; s.fixed = false; s.rev = false; s.hzAdd = 1; } }
+  HZ.added = add.length; if (add.length) setTimeout(() => msg(`🔎 O contador do aro achou ${add.length} arremesso${add.length > 1 ? 's' : ''} que a análise da bola não tinha contado. ${add.length > 1 ? 'Estão' : 'Está'} na lista com <b>conferir</b>: toque em ▶ para ver e corrija se não foi arremesso.`, true), 2500); }
 function guiaHit(t) { /* um arremesso percebido pelo contador do aro */
   if (!live || !GUIA_ON) return; if (GPAUSE || (PROG && PROG.gpause)) return; if (GTT.some(u => Math.abs(u - t) < 2.2)) return;
   liveSaid.push(t); GTT.push(t); try { const f = $('flash'); f.textContent = PROG ? '✓' : String(GTT.length); f.style.color = 'var(--cyan)'; f.classList.add('show'); setTimeout(() => f.classList.remove('show'), 600); } catch (e) {} if ($('bip').checked) beep(false);
@@ -1859,7 +1865,7 @@ function render() {
   $('tb').innerHTML = S.length ? S.slice().reverse().map(s => {
     const i = s.n - 1, d = s.geo ? s.geo.dist : null;
     const tt = fmtT(live ? s.t - t0 : s.t);
-    return `<tr${i === sel ? ' class="cur"' : ''}><td>${s.n}</td><td>${reviewable ? `<button class="tbtn" data-r="${i}" aria-label="Rever arremesso ${s.n}">▶ ${tt}</button>` : tt}</td><td><button class="res ${s.made ? 'ok' : 'no'}" data-i="${i}">${s.made ? 'Cesta' : 'Erro'}</button>${s.manual ? ' <span class="fx">manual</span>' : s.fixed ? ' <span class="fx">corrigido</span>' : s.rev ? ' <span class="fx" style="color:var(--ok)">conferido</span>' : ''}</td><td class="n">${d == null ? '–' : (reviewable && !live ? `<button class="tbtn" data-pf="${i}" aria-label="Ver onde o app achou os pés">${d.toFixed(1).replace('.', ',')} m 👣</button>` : d.toFixed(1).replace('.', ',') + ' m')}</td><td>${handTxt(s)}${s.mv && s.mv.ty ? '<br><small>' + MVT[s.mv.ty] + '</small>' : ''}</td></tr>`;
+    return `<tr${i === sel ? ' class="cur"' : ''}><td>${s.n}</td><td>${reviewable ? `<button class="tbtn" data-r="${i}" aria-label="Rever arremesso ${s.n}">▶ ${tt}</button>` : tt}</td><td><button class="res ${s.made ? 'ok' : 'no'}" data-i="${i}">${s.made ? 'Cesta' : 'Erro'}</button>${s.hzAdd && !s.fixed && !s.rev ? ' <span class="fx" style="color:var(--warn,#ffc531)">conferir</span>' : s.manual ? ' <span class="fx">manual</span>' : s.fixed ? ' <span class="fx">corrigido</span>' : s.rev ? ' <span class="fx" style="color:var(--ok)">conferido</span>' : ''}</td><td class="n">${d == null ? '–' : (reviewable && !live ? `<button class="tbtn" data-pf="${i}" aria-label="Ver onde o app achou os pés">${d.toFixed(1).replace('.', ',')} m 👣</button>` : d.toFixed(1).replace('.', ',') + ' m')}</td><td>${handTxt(s)}${s.mv && s.mv.ty ? '<br><small>' + MVT[s.mv.ty] + '</small>' : ''}</td></tr>`;
   }).join('') : '<tr><td colspan="5" style="color:var(--mute);white-space:normal">Nenhum arremesso ainda.</td></tr>';
   extra(S);
   court();
@@ -2389,7 +2395,7 @@ function sessDetail(h) {
    <div><b>${streak(L)}</b>maior sequência</div><div><b>${md == null ? '–' : md.toFixed(1).replace('.', ',') + ' m'}</b>distância média</div><div><b>${dur ? fmtT(dur) : '–'}</b>duração</div>
    <div><b>${side(0)}</b>esquerda</div><div><b>${side(1)}</b>centro</div><div><b>${side(2)}</b>direita</div></div>
    ${zonesHTML(L)}
-   <div class="list" style="max-height:260px;margin-top:8px"><table><thead><tr><th>#</th><th>Tempo</th><th>Resultado</th><th class="n">Dist.</th><th>Zona</th></tr></thead><tbody>${L.map((s, i) => `<tr><td>${i + 1}</td><td>${fmtT(s.t)}</td><td style="color:${s.made ? 'var(--ok)' : 'var(--bad)'}">${s.made ? 'Cesta' : 'Erro'}${s.manual ? ' <span class="fx">manual</span>' : s.fixed ? ' <span class="fx">corrigido</span>' : ''}</td><td class="n">${s.geo ? s.geo.dist.toFixed(1).replace('.', ',') + ' m' : '–'}</td><td>${s.geo ? zone(s.geo.dist) : '–'}</td></tr>`).join('')}</tbody></table></div></div>`;
+   <div class="list" style="max-height:260px;margin-top:8px"><table><thead><tr><th>#</th><th>Tempo</th><th>Resultado</th><th class="n">Dist.</th><th>Zona</th></tr></thead><tbody>${L.map((s, i) => `<tr><td>${i + 1}</td><td>${fmtT(s.t)}</td><td style="color:${s.made ? 'var(--ok)' : 'var(--bad)'}">${s.made ? 'Cesta' : 'Erro'}${s.hzAdd && !s.fixed && !s.rev ? ' <span class="fx" style="color:var(--warn,#ffc531)">conferir</span>' : s.manual ? ' <span class="fx">manual</span>' : s.fixed ? ' <span class="fx">corrigido</span>' : ''}</td><td class="n">${s.geo ? s.geo.dist.toFixed(1).replace('.', ',') + ' m' : '–'}</td><td>${s.geo ? zone(s.geo.dist) : '–'}</td></tr>`).join('')}</tbody></table></div></div>`;
 }
 // vídeos mandados no mesmo dia contam como um treino só
 const dayKey = d => { const t = new Date(d); return t.getFullYear() + '-' + (t.getMonth() + 1) + '-' + t.getDate(); };
@@ -7663,7 +7669,7 @@ async function fastAnalyze(file) {
   if (!info || !info.samples.length) return false;
   const cfg = { codec: info.codec, description: info.desc, codedWidth: info.w, codedHeight: info.h };
   try { const sp = await VideoDecoder.isConfigSupported(cfg); if (!sp.supported) return false; } catch (e) { return false; }
-  prep(); fast = true; vid.hidden = true; demoC.hidden = false; keepAwake(true);
+  prep(); fast = true; vid.hidden = true; demoC.hidden = false; keepAwake(true); HZ.up = 0; HZ.on = false; HZ.ev = [];
   cur.dur = info.dur; { const rd = recDate(lastMoov, file); if (rd) cur.date = rd; }
   cur.fname = file.name; cur.fsize = file.size; cur.part = true; let startAt = 0;
   { const old = hist.filter(h => h.part && h.fname === file.name && h.fsize === file.size && h.vt > 10 && h.vt < info.dur - 5).sort((a, b) => b.vt - a.vt)[0];
@@ -7712,6 +7718,7 @@ async function fastAnalyze(file) {
           const VR = VEL_R[VEL] || VEL_R.normal; nextT = vt + (act || !A.hoop ? 1 / VR[0] : 1 / VR[1]) - 0.004;
           const show = (shown++ % 6) === 0;
           analyze(fr, fr.displayWidth, fr.displayHeight, info.rot, vt, false);
+          if (!info.rot && !ROI && A.hoop) { try { if (!HZ.up) { if (hzInit()) { HZ.up = 1; HZ.ev = []; } } if (HZ.up) hzStep(fr, fr.displayWidth, fr.displayHeight, vt); } catch (e) {} } /* segunda passada: o contador leve do aro (o mesmo do ao vivo) */
           if (lastBall && (!snap || lastBall.y < snap.ball.y)) snap = { img: pctx.getImageData(0, 0, proc.width, proc.height), ball: { ...lastBall }, t: vt };
           if (!snap0 && vt > info.dur * 0.3) snap0 = { img: pctx.getImageData(0, 0, proc.width, proc.height), t: vt };
           if (show) {
@@ -7793,7 +7800,8 @@ async function fastAnalyze(file) {
   if (failed && !A.shots.length && done < 5) { running = false; $('prog').hidden = true; keepAwake(false); return false; }
   const stopped = !running;
   running = false; fast = false; reviewable = true; $('bStop').hidden = true; $('bMidHoop').hidden = true; ANA_PAUSE = false; MIDMK = false;
-  if (!stopped) { try { A.flush(info.dur); A.finalize(); applyPend(); } catch (e) { console.error(e); } } pendFx = []; // decide cada arremesso olhando a trajetória completa
+  if (!stopped) { try { A.flush(info.dur); A.finalize(); applyPend(); } catch (e) { console.error(e); } } pendFx = [];
+  if (!stopped) { try { hzMerge(info.dur); } catch (e) { console.error(e); } } HZ.up = 0; // decide cada arremesso olhando a trajetória completa
   if (!stopped && A.hoop && bgMed) { try { sceneSave(bgMed); } catch (e) {} } bgMed = null;
   if (!stopped) { try { const had = !!MARKS, mr = marksFromImgs(mkImgs); setMarks(mr, A.hoop); applyGeo();
       if (had && MARKS && MARKS.builtin && mkLastRefine && !mkLastRefine.ok) setTimeout(() => msg('Não consegui encaixar as linhas do chão neste vídeo (câmera muito diferente ou linhas encobertas). As distâncias usam a última calibração, corrigida pelo aro. Se vierem estranhas, marque as linhas em Quadra → "Marcar as linhas num vídeo".'), 1500);
