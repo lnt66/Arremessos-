@@ -1426,7 +1426,7 @@ $('luz').value = store('arremessos-luz') || 'auto'; $('luz').onchange = e => sto
 const FNORM = 0.4552; // distância focal ÷ largura da imagem, medida no seu vídeo de referência (aro de 0,45 m a 7 m)
 let camAutoD = null;
 try { // versão do app: aparece embaixo do título; quando você volta ao app e há versão nova publicada, ele recarrega sozinho (se não estiver analisando nem ao vivo)
-const APPV = '2026-12-21.7';
+const APPV = '2026-12-21.8';
 setTimeout(() => { const el = document.getElementById('appV'); if (el) el.textContent = 'Versão ' + APPV; }, 0);
 async function appUpd() { try { if (!/github\.io$/.test(location.hostname) || document.hidden) return; if (typeof running !== 'undefined' && running) return; if (typeof live !== 'undefined' && live) return; if (typeof PRE !== 'undefined' && PRE) return; if (typeof markMode !== 'undefined' && markMode) return; if (typeof fast !== 'undefined' && fast) return;
   const t = await (await fetch(location.pathname, { cache: 'no-store' })).text(), m = t.match(/const APPV = '([^']+)'/); if (!m || m[1] === APPV) return;
@@ -4749,9 +4749,47 @@ let REC = null, recParts = [], recLog = [], recRot = null, GVMIN = null, GSAV = 
 function recStart(st) {
   REC = null; const cf = AV.conf !== false; if ((PROG && PROG.p && PROG.p.coach) || !($('recV').checked || cf || GUIA_ON) || !st || !('MediaRecorder' in window)) return;
   const mime = ['video/mp4;codecs=avc1', 'video/mp4', 'video/webm;codecs=vp9', 'video/webm'].find(m => { try { return MediaRecorder.isTypeSupported(m); } catch (e) { return false; } }); if (!mime) return;
-  try { const r = new MediaRecorder(st, { mimeType: mime, videoBitsPerSecond: cf ? 5e6 : 2.5e6 }), ch = []; r.ondataavailable = e => { if (e.data && e.data.size) ch.push(e.data); }; r.start(4000); REC = { r, ch, mime, t: new Date(), p0: performance.now() }; } catch (e) { REC = null; }
+  try { const r = new MediaRecorder(st, { mimeType: mime, videoBitsPerSecond: GUIA_ON ? 3e6 : cf ? 5e6 : 2.5e6 }), ch = []; r.ondataavailable = e => { if (e.data && e.data.size) ch.push(e.data); }; r.start(4000); REC = { r, ch, mime, t: new Date(), p0: performance.now() }; } catch (e) { REC = null; }
 }
-function recStop() { return new Promise(res => { const R = REC; REC = null; if (!R) return res(); let fd = 0; const fin = () => { if (fd++) return res(); if (R.ch.length) { const P = { blob: new Blob(R.ch, { type: R.mime.split(';')[0] }), t: R.t, k: recLog.length + 1, p0: R.p0, p1: performance.now(), ext: /mp4/.test(R.mime) ? 'mp4' : 'webm' }; recParts.push(P); recLog.push(P); } res(); };
+// ---------- duração no arquivo gravado: o Chrome grava o vídeo em pedaços e deixa a duração zerada/ausente; a galeria do celular mostra só segundos ----------
+function fixMp4Dur(u, wallSec) { /* MP4 fragmentado: escreve a duração no mvhd/tkhd/mdhd e cria o mehd */
+  const dv = new DataView(u.buffer, u.byteOffset, u.byteLength), rd = (o, n) => n === 8 ? Number(dv.getBigUint64(o)) : dv.getUint32(o), typ = o => String.fromCharCode(u[o + 4], u[o + 5], u[o + 6], u[o + 7]);
+  const kids = (a, b) => { const L = []; let o = a; while (o + 8 <= b) { let sz = dv.getUint32(o); if (sz === 1) sz = Number(dv.getBigUint64(o + 8)); if (sz < 8 || o + sz > b) break; L.push([o, sz, typ(o)]); o += sz; } return L; };
+  const top = kids(0, u.length), moov = top.find(x => x[2] === 'moov'); if (!moov) return null;
+  const mk = kids(moov[0] + 8, moov[0] + moov[1]), mvhd = mk.find(x => x[2] === 'mvhd'), mvex = mk.find(x => x[2] === 'mvex'); if (!mvhd) return null;
+  const v1 = o => u[o + 8] === 1, mts = v1(mvhd[0]) ? dv.getUint32(mvhd[0] + 28) : dv.getUint32(mvhd[0] + 20);
+  const traks = mk.filter(x => x[2] === 'trak'); let mdts = 0, mdhdO = [];
+  for (const t of traks) { const md = kids(t[0] + 8, t[0] + t[1]).find(x => x[2] === 'mdia'); if (!md) continue; const h = kids(md[0] + 8, md[0] + md[1]).find(x => x[2] === 'mdhd'); if (h) { mdhdO.push(h); mdts = mdts || (v1(h[0]) ? dv.getUint32(h[0] + 28) : dv.getUint32(h[0] + 20)); } }
+  // duração exata: soma das durações das amostras de cada fragmento
+  let sum = 0; try { for (const f of top.filter(x => x[2] === 'moof')) for (const tf of kids(f[0] + 8, f[0] + f[1]).filter(x => x[2] === 'traf')) {
+      const K = kids(tf[0] + 8, tf[0] + tf[1]), th = K.find(x => x[2] === 'tfhd'); let def = 0; if (th) { const fl = (u[th[0] + 9] << 16) | (u[th[0] + 10] << 8) | u[th[0] + 11]; let p = th[0] + 16; if (fl & 1) p += 8; if (fl & 2) p += 4; if (fl & 8) def = dv.getUint32(p); }
+      for (const tr of K.filter(x => x[2] === 'trun')) { const fl = (u[tr[0] + 9] << 16) | (u[tr[0] + 10] << 8) | u[tr[0] + 11], n = dv.getUint32(tr[0] + 12); let p = tr[0] + 16; if (fl & 1) p += 4; if (fl & 4) p += 4;
+        const per = ((fl & 0x100) ? 4 : 0) + ((fl & 0x200) ? 4 : 0) + ((fl & 0x400) ? 4 : 0) + ((fl & 0x800) ? 4 : 0); for (let i = 0; i < n; i++) { sum += (fl & 0x100) ? dv.getUint32(p + i * per) : def; } } }
+    if (traks.length > 1) sum = 0; } catch (e) { sum = 0; }
+  const durMd = sum > 0 && mdts ? sum : Math.round(wallSec * (mdts || 1000)), sec = mdts ? durMd / mdts : wallSec, dMv = Math.round(sec * (mts || 1000));
+  const w = (o, ver, val) => { if (ver) dv.setBigUint64(o, BigInt(val)); else dv.setUint32(o, Math.min(val, 0xffffffff)); };
+  w(mvhd[0] + (v1(mvhd[0]) ? 32 : 24), v1(mvhd[0]), dMv);
+  for (const t of traks) { const th = kids(t[0] + 8, t[0] + t[1]).find(x => x[2] === 'tkhd'); if (th) w(th[0] + (v1(th[0]) ? 36 : 28), v1(th[0]), dMv); }
+  for (const h of mdhdO) w(h[0] + (v1(h[0]) ? 32 : 24), v1(h[0]), durMd);
+  if (!mvex || kids(mvex[0] + 8, mvex[0] + mvex[1]).some(x => x[2] === 'mehd')) return { u, sec };
+  const me = new Uint8Array(20), mv2 = new DataView(me.buffer); mv2.setUint32(0, 20); me.set([109, 101, 104, 100], 4); me[8] = 1; mv2.setBigUint64(12, BigInt(dMv)); // 'mehd' versão 1
+  const out = new Uint8Array(u.length + 20), at = mvex[0] + 8; out.set(u.subarray(0, at), 0); out.set(me, at); out.set(u.subarray(at), at + 20);
+  const ov = new DataView(out.buffer); ov.setUint32(mvex[0], mvex[1] + 20); ov.setUint32(moov[0], moov[1] + 20); return { u: out, sec };
+}
+function fixWebmDur(u, sec) { /* WebM sem duração: coloca o campo Duration nas informações do segmento */
+  const vint = (o) => { const b = u[o]; let len = 1, m = 0x80; while (len <= 8 && !(b & m)) { len++; m >>= 1; } let v = b & (m - 1); for (let i = 1; i < len; i++) v = v * 256 + u[o + i]; return { len, v }; };
+  const find = (id, a, b) => { for (let o = a; o < b - id.length; o++) { let ok = true; for (let k = 0; k < id.length; k++) if (u[o + k] !== id[k]) { ok = false; break; } if (ok) return o; } return -1; };
+  const seg = find([0x18, 0x53, 0x80, 0x67], 0, Math.min(u.length, 200)); if (seg < 0) return null; const ss = vint(seg + 4), segData = seg + 4 + ss.len;
+  const info = find([0x15, 0x49, 0xA9, 0x66], segData, Math.min(u.length, segData + 4096)); if (info < 0) return null; const is = vint(info + 4), iData = info + 4 + is.len, iEnd = iData + is.v;
+  if (find([0x44, 0x89], iData, iEnd) >= 0) return { u, sec };
+  const tsO = find([0x2A, 0xD7, 0xB1], iData, iEnd); let tsc = 1e6; if (tsO >= 0) { const t = vint(tsO + 3); let v = 0; for (let k = 0; k < t.v; k++) v = v * 256 + u[tsO + 3 + t.len + k]; tsc = v || 1e6; }
+  const du = new Uint8Array(11); du.set([0x44, 0x89, 0x88]); new DataView(du.buffer).setFloat64(3, sec * 1e9 / tsc);
+  const nsz = is.v + 11, hdr = new Uint8Array(8); hdr[0] = 0x01; let x = nsz; for (let k = 7; k >= 1; k--) { hdr[k] = x & 255; x = Math.floor(x / 256); }
+  const out = new Uint8Array(u.length - is.len + 8 + 11); let p = 0; const put = a => { out.set(a, p); p += a.length; };
+  put(u.subarray(0, info + 4)); put(hdr); put(u.subarray(iData, iEnd)); put(du); put(u.subarray(iEnd)); return { u: out, sec };
+}
+async function fixRecBlob(blob, wallSec) { try { const u = new Uint8Array(await blob.arrayBuffer()); const r = /mp4/.test(blob.type) ? fixMp4Dur(u, wallSec) : fixWebmDur(u, wallSec); return r ? new Blob([r.u], { type: blob.type }) : blob; } catch (e) { console.error(e); return blob; } }
+function recStop() { return new Promise(res => { const R = REC; REC = null; if (!R) return res(); let fd = 0; const fin = () => { if (fd++) return res(); if (R.ch.length) { const P = { blob: new Blob(R.ch, { type: R.mime.split(';')[0] }), t: R.t, k: recLog.length + 1, p0: R.p0, p1: performance.now(), ext: /mp4/.test(R.mime) ? 'mp4' : 'webm' }; P.fix = fixRecBlob(P.blob, (P.p1 - P.p0) / 1000).then(b2 => { P.blob = b2; }); recParts.push(P); recLog.push(P); } res(); };
   if (R.r.state === 'inactive') return fin(); R.r.onstop = fin; try { R.r.stop(); } catch (e) { fin(); } setTimeout(fin, 4000); }); }
 function recName(p, i, n) { const p2 = k => String(k).padStart(2, '0'); return `${p.nm || 'treino'}-${p.t.getFullYear()}-${p2(p.t.getMonth() + 1)}-${p2(p.t.getDate())}_${p2(p.t.getHours())}h${p2(p.t.getMinutes())}${p.k > 1 ? '-parte' + p.k : (n > 1 ? '-' + (i + 1) : '')}.${p.ext}`; }
 const guiaKey = n => String(n || '').toLowerCase().replace(/\s*\(\d+\)(?=\.\w+$)/, '').replace(/\.\w+$/, '');
@@ -4772,7 +4810,7 @@ function guiaCheck(file) { /* vídeo do guia enviado: confere a análise com os 
   } catch (e) { console.error(e); } }
 async function recSave(opt) { // Android: baixa o arquivo (aparece na galeria em Downloads); iPhone: menu "Salvar vídeo"
   const P = recParts.slice(); if (!P.length) return; const p2 = n => String(n).padStart(2, '0');
-  P.forEach((p, i) => { p.fname = recName(p, i, P.length); }); const files = P.map(p => new File([p.blob], p.fname, { type: p.blob.type }));
+  P.forEach((p, i) => { p.fname = recName(p, i, P.length); }); await Promise.all(P.map(p => p.fix || null)); const files = P.map(p => new File([p.blob], p.fname, { type: p.blob.type }));
   const ios = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
   if (ios && navigator.canShare && navigator.canShare({ files })) { try { await navigator.share({ files }); recParts = []; recBar(); return; } catch (e) { if (e && e.name === 'AbortError') return; } }
   for (const f of files) { const a = document.createElement('a'), u = URL.createObjectURL(f); a.href = u; a.download = f.name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(u), 60000); await sleep(400); }
