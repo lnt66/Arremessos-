@@ -1426,7 +1426,7 @@ $('luz').value = store('arremessos-luz') || 'auto'; $('luz').onchange = e => sto
 const FNORM = 0.4552; // distância focal ÷ largura da imagem, medida no seu vídeo de referência (aro de 0,45 m a 7 m)
 let camAutoD = null;
 try { // versão do app: aparece embaixo do título; quando você volta ao app e há versão nova publicada, ele recarrega sozinho (se não estiver analisando nem ao vivo)
-const APPV = '2026-12-21.4';
+const APPV = '2026-12-21.5';
 setTimeout(() => { const el = document.getElementById('appV'); if (el) el.textContent = 'Versão ' + APPV; }, 0);
 async function appUpd() { try { if (!/github\.io$/.test(location.hostname) || document.hidden) return; if (typeof running !== 'undefined' && running) return; if (typeof live !== 'undefined' && live) return; if (typeof PRE !== 'undefined' && PRE) return; if (typeof markMode !== 'undefined' && markMode) return; if (typeof fast !== 'undefined' && fast) return;
   const t = await (await fetch(location.pathname, { cache: 'no-store' })).text(), m = t.match(/const APPV = '([^']+)'/); if (!m || m[1] === APPV) return;
@@ -1635,7 +1635,7 @@ function guiaHit(t) { /* um arremesso percebido pelo contador do aro */
   try { if (PROG && PROG.started && !PROG.done) progShot(sh); else if (!PROG) liveTalk(sh, []); } catch (e) { console.error(e); }
   const bEnd = !!PROG && (PROG.i !== bi || PROG.done); guiaSave();
   setTimeout(() => { /* cesta ou não: a rede se mexeu logo depois? (testado nos seus vídeos: acerta quase todos) */ if (!live) return; const mx = HZ.ns.filter(q => q[0] >= t - 0.1 && q[0] <= t + 1.8).reduce((m, q) => Math.max(m, q[1]), 0), made = mx >= 0.07;
-    HZ.mk = HZ.mk || []; HZ.mk.push({ t, made, bi }); if (GV().ce) { const pc = (c, n) => Math.round(100 * c / Math.max(1, n));
+    HZ.mk = HZ.mk || []; HZ.mk.push({ t, made, bi }); if (GAME && GAME.on && !PROG) { gameShot(made); return; } if (GV().ce) { const pc = (c, n) => Math.round(100 * c / Math.max(1, n));
       let tx = made ? 'Cesta.' : 'Errou.';
       if (bEnd && bi >= 0) { const B = HZ.mk.filter(x => x.bi === bi), c = B.filter(x => x.made).length; tx += ` No bloco: ${c} de ${B.length}, ${pc(c, B.length)} por cento.`; } /* aproveitamento do bloco que acabou */
       const ev = GV().tot || 10, A2 = HZ.mk.length, C2 = HZ.mk.filter(x => x.made).length; if (A2 % ev === 0) tx += ` Aproveitamento: ${C2} de ${A2}, ${pc(C2, A2)} por cento.`; /* do treino todo, de tempo em tempo */
@@ -4610,7 +4610,7 @@ function gateAsk(why) {
   if (PROG && (PROG.voz || (PROG.p && (PROG.p.pers || PROG.p.coach))) && !PROG.gateSaid) { PROG.gateSaid = 1; say(pronto ? 'Confira o círculo no aro e os traços nas linhas. Se estiver certo, toque em Começar a contar e vá para a quadra.' : 'Primeiro marque o aro e as linhas na tela. Depois toque em Começar a contar e vá para a quadra.', true); }
 }
 function gateGo() { // tudo certo: a contagem começa (ou volta) daqui
-  if (GUIA_ON && live) hzInit();
+  if (GUIA_ON && live) hzInit(); if (GUIA_ON && live && GAME && !GAME.on) setTimeout(gameBegin, 300);
   try { const now = (performance.now() - startT) / 1000; for (let i = A.shots.length - 1; i >= 0; i--) if (!liveSaid.some(t => Math.abs(t - A.shots[i].t) < 1) && !A.shots[i].manual && A.shots[i].t < now) A.remove(i); } catch (e) {}
   $('hudL').innerHTML = '<span style="color:var(--ok)">✓ Aro e linhas confirmados: contando</span>'; if (AV.calib === true && !window.__calDone && live) { calibRun().catch(e => { console.error(e); window.__calDone = 2; }); return; } if ($('spk').checked) say('Aro e linhas confirmados. Pode arremessar.', true); hudUpdate();
 }
@@ -4784,7 +4784,7 @@ for (const [id, k, f] of [['avBip2', 'b2', e => e.checked], ['avBipErr', 'bErr',
 $('avRate').oninput = () => { AV.rate = +$('avRate').value; $('avRateV').textContent = AV.rate.toFixed(2).replace('.', ',') + '×'; avSave(); };
 $('avTestB').onclick = () => { beep(true); setTimeout(() => beep(false), 700); };
 $('avTestV').onclick = () => { pickVoice(); say(liveTalkText({ a: 20, c: 12, med: 4.3, d: 5.2, made: true, seq: 3, mov: 'Step back', min: 18, best: 6.1, mao: 'direita', j: 31, tp: 0.6, goal: 30, c10: 7, zs: [['perto', 5, 6], ['média', 4, 8], ['longe', 3, 6]], mj: 29, mtp: 0.6, rit: 2.4, mseq: 4, prev: 52, inc: 'Mão quente!', dica: null }, true) || 'A voz está desligada para tudo. Marque o que quer ouvir.', true); };
-$('avGo').onclick = () => { const tb = document.querySelector('#tabs [data-t="treino"]'); if (tb) tb.click(); if (!live) liveStart(); }; // a câmera fica na aba Treino
+$('avGo').onclick = () => { GAME = null; const tb = document.querySelector('#tabs [data-t="treino"]'); if (tb) tb.click(); if (!live) liveStart(); }; // a câmera fica na aba Treino
 try { speechSynthesis.addEventListener('voiceschanged', () => { pickVoice(); avForm(); }); } catch (e) {}
 setTimeout(() => { try { avForm(); } catch (e) { console.error(e); } }, 600);
 const fmtM = d => d.toFixed(1).replace('.', ',') + ' metros';
@@ -4829,11 +4829,86 @@ function planoHtml() { const d = new Date().getDay(), [dn, id, tx] = PLANO[d], p
     <small class="note">${PLANO.map(([a, i2]) => { const q = PROGS.find(x => x.id === i2); return `${a.slice(0, 3)}: ${q ? q.name.replace(/ \(.*\)$/, '') : '-'}`; }).join(' · ')}</small></div>`; }
 function resumeHtml() { const r = guiaRes(); if (!r) return ''; const txt = r.k === 'p' ? `${esc(r.p.name)}, bloco ${r.i + 1} de ${r.p.st.length}, ${r.a} arremessos feitos` : `treino livre, ${r.n} arremessos feitos`;
   return `<div class="card" style="padding:10px;margin:6px 0 10px;border:2px solid var(--cyan)"><b>⏯ O treino parou no meio</b><br><small>${txt}</small><div class="btns" style="margin-top:8px"><button class="primary" id="resGo" style="min-height:48px">▶ Continuar de onde parou</button><button id="resNo" style="min-height:48px">Descartar</button></div></div>`; }
+// ---------- JOGOS no ao vivo (usam o cesta/erro aproximado pela rede; corrija dizendo "foi cesta" ou "errei") ----------
+var GAME = null;
+const GREC = () => { try { return JSON.parse(store('arremessos-jogos') || '{}'); } catch (e) { return {}; } };
+const GRECset = f => { const o = GREC(); f(o); store('arremessos-jogos', JSON.stringify(o)); };
+const SPOTS = [['p1', 'Linha de 2, de frente', 1, 'p'], ['m0c', 'Linha de 4, canto esquerdo', 0, 'm'], ['m0', 'Linha de 4, 45 graus à esquerda', 0, 'm'], ['m1', 'Linha de 4, de frente', 1, 'm'], ['m2', 'Linha de 4, 45 graus à direita', 2, 'm'], ['m2c', 'Linha de 4, canto direito', 2, 'm'], ['ll', 'Lance livre', null, 'll'], ['l1', 'Linha de 6, de frente', 1, 'l'], ['l0', 'Linha de 6, 45 graus à esquerda', 0, 'l']];
+const spotOk = s => s[3] !== 'l' || USE6();
+const RIVAIS = ['Curry', 'Klay', 'Ray Allen', 'Dirk', 'Durant', 'Kobe'];
+const GDEF = {
+  pro: { name: 'Vença o profissional', ico: '🏆', desc: 'Você contra um craque imaginário. Sua cesta vale 1 ponto para você; cada erro dá 2 pontos para ele. Quem chegar a 21 primeiro vence. Mude de lugar a cada 3 arremessos, como a voz pedir.' },
+  rel: { name: 'Contra o relógio (2 min)', ico: '⏱️', spot: 1, desc: 'Quantas cestas você faz em 2 minutos do lugar escolhido. O app guarda o seu recorde de cada lugar.' },
+  vid: { name: 'Volta ao mundo com 3 vidas', ico: '❤️', desc: 'As 5 posições da linha de 4 (e depois a de 6, se estiver ligada). Só avança acertando; cada erro gasta uma vida.' },
+  seq: { name: 'Sequência de ouro', ico: '🔥', spot: 1, desc: 'Quantas cestas seguidas você faz do lugar escolhido. A voz conta a sequência e comemora o recorde. Vai até você tocar em Parar.' },
+  cav: { name: 'Cavalo contra o app', ico: '🐴', desc: 'O app sorteia o arremesso e o lugar. Errou, ganha uma letra de C-A-V-A-L-O. Sobreviva a 20 arremessos sem completar a palavra.' } };
+function gameStart(k, spot) { const D = GDEF[k]; if (!D) return; GPAUSE = 0;
+  GAME = { k, name: D.name, R: [], on: false, done: false, spot: SPOTS.find(s => s[0] === spot) || SPOTS[3], riv: RIVAIS[Math.floor(Math.random() * RIVAIS.length)], t0: 0, tm: [] };
+  if (k === 'vid') { const L = SPOTS.filter(s => s[3] === 'm'); GAME.L = USE6() ? [...L, SPOTS[7], SPOTS[8]] : L; }
+  if (k === 'cav') { GAME.seq = genSurpresa(400).filter(b => b.d !== 'll').map(b => (!USE6() && b.s6) ? { ...b, ...b.s6 } : b).slice(0, 30); }
+  const tb = document.querySelector('#tabs [data-t="treino"]'); if (tb) tb.click(); if (!live) liveStart(); }
+const gS = (t, now) => { if (GV().on) say(t, now == null ? true : now); };
+function gameBegin() { const G = GAME; if (!G || G.on) return; G.on = true; const sp = G.spot[1];
+  if (G.k === 'pro') gS(`${G.name}. Você contra ${G.riv}. Até 21. Comece: ${SPOTS.filter(spotOk).filter(s => s[3] !== 'll')[0][1]}.`);
+  else if (G.k === 'rel') { gS(`${sp}. Dois minutos. Valendo, já!`); G.t0 = performance.now(); const at = (s, txt) => G.tm.push(setTimeout(() => { if (GAME === G && !G.done) { if (txt) gS(txt); else gameEnd(false); } }, s * 1000));
+    at(60, 'Um minuto.'); at(90, 'Trinta segundos.'); at(110, 'Dez segundos.'); at(120, null); }
+  else if (G.k === 'vid') gS(`${G.name}. ${G.L.length} posições, 3 vidas. Primeira: ${G.L[0][1]}.`);
+  else if (G.k === 'seq') gS(`${G.name}. ${sp}. Recorde atual: ${GREC().seq || 0} seguidas. Vai!`);
+  else if (G.k === 'cav') gS(`${G.name}. Sobreviva a 20 arremessos. Primeiro: ${G.seq[0].cue || stName(G.seq[0])}`);
+  progHud(); }
+function gameCalc(G) { const R = G.R, me = R.filter(x => x).length, er = R.length - me;
+  if (G.k === 'pro') return { me, op: 2 * er, end: me >= 21 || 2 * er >= 21 };
+  if (G.k === 'rel') return { me, n: R.length };
+  if (G.k === 'vid') { let p = 0, v = 3; for (const x of R) { if (v <= 0 || p >= G.L.length) break; if (x) p++; else v--; } return { p, v, end: v <= 0 || p >= G.L.length }; }
+  if (G.k === 'seq') { let c = 0, b = 0; for (const x of R) { c = x ? c + 1 : 0; b = Math.max(b, c); } return { c, b }; }
+  if (G.k === 'cav') { const l = R.filter(x => !x).length; return { l: Math.min(6, l), n: R.length, end: l >= 6 || R.length >= 20 }; } return {}; }
+const CAV = 'CAVALO', cavTxt = l => CAV.slice(0, l).split('').join('-');
+function gameShot(made) { const G = GAME; if (!G || !G.on || G.done) return; if (G.k === 'rel' && performance.now() - G.t0 > 120500) return;
+  G.R.push(!!made); gameSay(true); }
+function gameSay(isNew) { const G = GAME, S = gameCalc(G), last = G.R[G.R.length - 1], pre = last ? 'Cesta! ' : 'Errou. '; let t = '';
+  if (G.k === 'pro') { t = `${pre}Você ${S.me}, ${G.riv} ${S.op}.`; if (!S.end && G.R.length % 3 === 0) { const sp = SPOTS.filter(spotOk).filter(s => s[3] !== 'll'); t += ` Mude: ${sp[(G.R.length / 3) % sp.length][1]}.`; } }
+  else if (G.k === 'rel') t = last ? `${S.me}.` : '';
+  else if (G.k === 'vid') { if (!S.end) t = last ? `Boa! Próxima: ${G.L[S.p][1]}.` : `Errou. ${S.v === 1 ? 'Última vida' : S.v + ' vidas'}. Continue: ${G.L[S.p][1]}.`; }
+  else if (G.k === 'seq') { const rec = GREC().seq || 0; if (last) t = S.c >= 2 ? `${S.c} seguidas${S.c > rec ? '. Novo recorde!' : '.'}` : '1.';
+    else { let pc = 0; for (const x of G.R.slice(0, -1)) pc = x ? pc + 1 : 0; t = pc >= 2 ? `Acabou a sequência: ${pc}.` : 'Errou.'; } if (S.b > rec) GRECset(o => o.seq = S.b); }
+  else if (G.k === 'cav') { if (!S.end) { const nx = G.seq[G.R.length % G.seq.length]; t = (last ? 'Boa! ' : `Errou: ${cavTxt(S.l)}. `) + `Próximo: ${nx.cue || stName(nx)}`; } }
+  if (!isNew) t = 'Corrigido. ' + t; if (t) gS(t, false); progHud(); if (S.end) setTimeout(() => gameEnd(false), 1200); }
+function gameFix(v) { const G = GAME; if (!G || !G.on || !G.R.length) return false; G.R[G.R.length - 1] = !!v; G.done = false; gameSay(false); return true; }
+function gameEnd(stopped) { const G = GAME; if (!G || G.done) return; G.done = true; G.tm.forEach(clearTimeout); const S = gameCalc(G); let t = '';
+  if (G.k === 'pro') { if (S.me >= 21) { t = `Vitória! Você ${S.me}, ${G.riv} ${S.op}.`; GRECset(o => { o.proW = (o.proW || 0) + 1; }); } else if (S.op >= 21) { t = `${G.riv} venceu: ${S.op} a ${S.me}. Na próxima!`; GRECset(o => { o.proL = (o.proL || 0) + 1; }); } else t = `Parou com você ${S.me}, ${G.riv} ${S.op}.`; }
+  else if (G.k === 'rel' && stopped && performance.now() - G.t0 < 119000) t = `Parou: ${S.me} cestas em ${S.n} arremessos. O recorde só vale com os 2 minutos inteiros.`;
+  else if (G.k === 'rel') { const k = G.spot[0], rec = (GREC().rel || {})[k] || 0; t = `Tempo! ${S.me} cestas em ${S.n} arremessos.` + (S.me > rec ? ` Novo recorde! Antes era ${rec}.` : ` Recorde: ${rec}.`); if (S.me > rec) GRECset(o => { o.rel = o.rel || {}; o.rel[k] = S.me; }); GRECset(o => o.relMax = Math.max(o.relMax || 0, S.me)); }
+  else if (G.k === 'vid') { const tot = G.L.length; if (S.p >= tot) { t = `Volta completa${S.v === 3 ? ' sem perder nenhuma vida' : ' com ' + S.v + (S.v === 1 ? ' vida' : ' vidas')}!`; GRECset(o => { o.vidOk = 1; if (S.v === 3) o.vid3 = 1; }); } else t = `Fim das vidas. Você chegou à posição ${S.p + 1} de ${tot}.`; GRECset(o => o.vidBest = Math.max(o.vidBest || 0, S.p)); }
+  else if (G.k === 'seq') { t = `Fim. Melhor sequência hoje: ${S.b}. Recorde: ${Math.max(S.b, GREC().seq || 0)}.`; }
+  else if (G.k === 'cav') { if (S.l >= 6) t = `CAVALO! Você aguentou ${S.n} arremessos.`; else if (S.n >= 20) { t = `Sobreviveu! 20 arremessos com ${S.l ? cavTxt(S.l) : 'nenhuma letra'}.`; GRECset(o => o.cavOk = 1); } else t = `Parou no arremesso ${S.n}, com ${S.l ? cavTxt(S.l) : 'nenhuma letra'}.`; GRECset(o => o.cavBest = Math.max(o.cavBest || 0, S.n)); }
+  G.endTxt = t; gS(t, true); progHud(); if (!stopped) setTimeout(() => { if (live && GAME === G) gS('Diga continua para jogar de novo, ou toque em Parar.', false); }, 6000); }
+function gameHud(el) { const G = GAME; if (!G) return; el.hidden = false; const S = gameCalc(G);
+  const L = G.k === 'pro' ? `Você <span class="big2">${S.me}</span> × <span class="big2">${S.op}</span> ${esc(G.riv)}` : G.k === 'rel' ? `<span class="big2">${S.me}</span> cestas · ${Math.max(0, 120 - Math.round((performance.now() - (G.t0 || performance.now())) / 1000))} s` : G.k === 'vid' ? `Posição <span class="big2">${Math.min(S.p + 1, G.L.length)}/${G.L.length}</span> · ${'❤️'.repeat(Math.max(0, S.v))}` : G.k === 'seq' ? `<span class="big2">${S.c}</span> ${S.c === 1 ? 'seguida' : 'seguidas'} · melhor ${S.b}` : `<span class="big2">${S.l ? cavTxt(S.l) : '–'}</span> · ${S.n}/20`;
+  el.innerHTML = `${GDEF[G.k].ico} ${esc(G.name)}<br>${L}<small>${G.done ? esc(G.endTxt || '') : G.on ? 'Errou o "cesta/errou"? Diga "foi cesta" ou "errei".' : 'Esperando achar o aro…'}</small>`; }
+// ---------- níveis e medalhas ----------
+function xpAll() { const H = hist || [], J = GREC(); let a = 0, c = 0; for (const h of H) { a += +h.ga || +h.a || 0; if (!h.noStats) c += +h.c || 0; }
+  return a + 2 * c + 50 * (J.proW || 0) + 30 * (J.vidOk || 0) + 20 * Object.keys(J.rel || {}).length; }
+function lvOf(x) { let L = 1; while (x >= 250 * L * (L + 1) / 2) L++; return { L, nx: 250 * L * (L + 1) / 2 - x }; }
+function medals() { const H = (hist || []), J = GREC(), A0 = H.reduce((t, h) => t + (+h.ga || +h.a || 0), 0);
+  let c4 = 0, c6 = 0, cl = 0; for (const h of H) { if (h.noStats) continue; for (const x of h.shots || []) { if (!Array.isArray(x) || !x[0]) continue; const d = +x[1]; if (d >= 3.5 && d < 4.0 || d > 4.45 && d <= 4.7) c4++; else if (d >= 4.0 && d <= 4.45) cl++; else if (d >= 5.5) c6++; } }
+  const days = [...new Set(H.map(h => String(h.date || '').slice(0, 10)).filter(Boolean))].sort(); let best = 0, run = 0, prev = null; for (const d of days) { const t = new Date(d + 'T12:00').getTime(); run = prev && Math.round((t - prev) / 864e5) === 1 ? run + 1 : 1; best = Math.max(best, run); prev = t; }
+  return [['🏀', '1.000 arremessos', A0 >= 1000], ['🏀', '5.000 arremessos', A0 >= 5000], ['🏀', '10.000 arremessos', A0 >= 10000], ['📅', '3 dias seguidos', best >= 3], ['📅', '7 dias seguidos', best >= 7], ['📅', '30 dias seguidos', best >= 30],
+    ['🎯', '100 cestas da linha de 4', c4 >= 100], ['🚀', '50 cestas de 6 m', c6 >= 50], ['🎯', '100 lances livres certos', cl >= 100], ['🏆', 'Venceu o profissional', (J.proW || 0) > 0], ['⏱️', '10 cestas em 2 minutos', (J.relMax || 0) >= 10],
+    ['❤️', 'Volta ao mundo completa', !!J.vidOk], ['💎', 'Volta sem perder vida', !!J.vid3], ['🔥', '10 cestas seguidas', (J.seq || 0) >= 10], ['🐴', 'Escapou do cavalo', !!J.cavOk]]; }
+var LVSNAP = null;
+const lvSnap = () => { try { return { L: lvOf(xpAll()).L, m: medals().filter(m => m[2]).map(m => m[1]) }; } catch (e) { return null; } };
+function lvAnnounce() { try { const a = LVSNAP, b = lvSnap(); LVSNAP = null; if (!a || !b) return; const nm = b.m.filter(x => !a.m.includes(x)); let t = '';
+    if (b.L > a.L) t += `Subiu para o nível ${b.L}! `; if (nm.length) t += `Nova medalha: ${nm.join(', ')}.`; if (t) { gS(t, false); msg('🎉 ' + esc(t)); } } catch (e) {} }
+function gamesHtml() { const J = GREC(), X = xpAll(), lv = lvOf(X), M = medals(), got = M.filter(m => m[2]).length, so2 = (id) => `<select id="${id}" style="min-height:44px;font-size:15px;max-width:100%">${SPOTS.filter(spotOk).map(s => `<option value="${s[0]}">${s[1]}${id === 'gsRel' && (J.rel || {})[s[0]] ? ' (recorde ' + J.rel[s[0]] + ')' : ''}</option>`).join('')}</select>`;
+  return `<div class="card" style="padding:10px;margin:6px 0 10px"><b>⭐ Nível ${lv.L}</b> <small>${X.toLocaleString('pt-BR')} pontos · faltam ${lv.nx.toLocaleString('pt-BR')} para o nível ${lv.L + 1}</small>
+    <details style="margin-top:6px"><summary style="min-height:36px">🏅 Medalhas: ${got} de ${M.length}</summary><div style="display:grid;grid-template-columns:1fr 1fr;gap:4px;margin-top:6px">${M.map(m => `<small style="opacity:${m[2] ? 1 : 0.4}">${m[0]} ${esc(m[1])}${m[2] ? ' ✓' : ''}</small>`).join('')}</div></details></div>
+    <h4 style="margin:14px 0 4px">🎮 Jogos</h4><p class="note" style="margin:0 0 6px">Usam o “cesta ou errou” aproximado. Se ele errar, diga <b>“foi cesta”</b> ou <b>“errei”</b> (ligue os comandos de voz em 🔊 Voz e sons).</p>` +
+    Object.entries(GDEF).map(([k, D]) => `<div class="prog2" style="display:flex;gap:8px;align-items:center;justify-content:space-between;margin:8px 0;flex-wrap:wrap"><div style="flex:1;min-width:200px"><b>${D.ico} ${esc(D.name)}</b>${k === 'pro' && (J.proW || J.proL) ? ` <small>(${J.proW || 0} vitórias, ${J.proL || 0} derrotas)</small>` : k === 'seq' && J.seq ? ` <small>(recorde ${J.seq})</small>` : k === 'vid' && J.vidOk ? ' <small>(já completou)</small>' : ''}<br><small>${esc(D.desc)}</small>${D.spot ? '<br>' + so2(k === 'rel' ? 'gsRel' : 'gsSeq') : ''}</div><button class="primary" data-gk="${k}" style="min-height:48px;flex:none">▶ Jogar</button></div>`).join(''); }
 const grpOf = p => p.grp || (p.pro ? '⭐ Profissionais e dinâmicos, na sua quadra' : p.id ? '🏀 Treinos clássicos' : '');
 try { const c = document.getElementById('mkCe'); c.checked = store('arremessos-mk-ce') !== '0'; c.onchange = e => store('arremessos-mk-ce', e.target.checked ? '1' : '0'); } catch (e) {}
 function renderAvProgs() { try { renderGv(); } catch (e) { console.error(e); } const el = $('avProgs'); if (!el) return; const L = [customProg(), ...PROGS].filter(p => p && !p.coach && !p.pers && !p.game && !p.fin && !(p.st || []).some(x => x.iv));
   const so = (id, v, L2) => `<select id="${id}" style="min-height:44px;font-size:16px">${L2.map(([k, t]) => `<option value="${k}" ${String(v) === String(k) ? 'selected' : ''}>${t}</option>`).join('')}</select>`;
-  el.innerHTML = resumeHtml() + planoHtml() + `<div class="card" style="padding:10px;margin:6px 0 10px"><label style="display:flex;gap:8px;align-items:center;margin:4px 0"><input type="checkbox" id="guia6" ${USE6() ? 'checked' : ''}> <span><b>Usar a linha de 6 m</b> <small>(desligado, todo bloco de 6 m vira 4 m)</small></span></label>
+  el.innerHTML = resumeHtml() + planoHtml() + gamesHtml() + `<div class="card" style="padding:10px;margin:6px 0 10px"><label style="display:flex;gap:8px;align-items:center;margin:4px 0"><input type="checkbox" id="guia6" ${USE6() ? 'checked' : ''}> <span><b>Usar a linha de 6 m</b> <small>(desligado, todo bloco de 6 m vira 4 m)</small></span></label>
     <label style="display:flex;gap:8px;align-items:center;margin:8px 0"><b>Arremessos por treino:</b> ${so('guiaQt', GQ(), [[0, 'o do treino'], [50, '50'], [75, '75'], [100, '100'], [150, '150'], [200, '200'], [300, '300']])}</label>
     <label style="display:flex;gap:8px;align-items:center;margin:8px 0"><b>Descanso entre blocos:</b> ${so('guiaRest', GREST(), [[0, 'sem'], [20, '20 s'], [40, '40 s'], [60, '1 min']])}</label>
     <label style="display:flex;gap:8px;align-items:center;margin:8px 0"><input type="checkbox" id="guiaSt" style="flex:none;width:22px;height:22px" ${GSTATS() ? 'checked' : ''}> <span><b>Salvar as estatísticas direto do ao vivo</b> <small>(cesta ou erro aproximado e a distância que o treino pediu; no fim você confere bloco por bloco)</small></span></label>
@@ -4842,12 +4917,14 @@ function renderAvProgs() { try { renderGv(); } catch (e) { console.error(e); } c
   for (const b of el.querySelectorAll('[data-ag]')) b.onclick = () => { const p = L[+b.dataset.ag]; progStart(p); };
   $('guia6').onchange = e => store('arremessos-guia-6', e.target.checked ? '1' : '0'); 
   $('guiaQt').onchange = e => { store('arremessos-guia-qt', e.target.value); renderAvProgs(); }; $('guiaSens').onchange = e => store('arremessos-guia-sens', e.target.value); $('guiaSt').onchange = e => store('arremessos-guia-stats', e.target.checked ? '1' : '0');
+  for (const b of el.querySelectorAll('[data-gk]')) b.onclick = () => { const k = b.dataset.gk, sel = k === 'rel' ? $('gsRel') : k === 'seq' ? $('gsSeq') : null; gameStart(k, sel && sel.value); };
   if ($('planGo')) $('planGo').onclick = () => { const p = PROGS.find(x => x.id === PLANO[new Date().getDay()][1]); if (p) progStart(p); };
   if ($('resNo')) $('resNo').onclick = () => { store('arremessos-guia-resume', ''); renderAvProgs(); };
   if ($('resGo')) $('resGo').onclick = () => { const r = guiaRes(); if (!r) return; store('arremessos-guia-resume', ''); if (r.k === 'p') progStart(r.p, r); else { GRES = r.n || 0; $('avGo').click(); } }; $('guiaRest').onchange = e => store('arremessos-guia-rest', e.target.value);
   for (const d of el.querySelectorAll('[data-qn]')) d.textContent = GQ() ? ` · ${GQ()} arremessos` : ''; }
 $('guiaCE').checked = GCE(); $('guiaCE').onchange = e => store('arremessos-guia-ce', e.target.checked ? '1' : '0');
 function liveTalk(sh, S) {
+  if (GUIA_ON && !PROG && GAME) return; /* jogo: quem fala é o jogo, depois de saber se foi cesta */
   if (GUIA_ON && !PROG) { const n = GTT.length, V = GV(); const t = V.cada ? `${n}.` : gvTot(n, 0).trim(); if (t && V.on) say(t, false); return; } // guia livre: só a contagem
   const upto = S.filter(x => x.t <= sh.t), c = upto.filter(x => x.made).length, a = upto.length, G = upto.filter(x => x.geo && x.geo.dist != null);
   let seq = 0; for (let i = upto.length - 1; i >= 0 && upto[i].made; i--) seq++; let miss = 0; for (let i = upto.length - 1; i >= 0 && !upto[i].made; i--) miss++;
@@ -4905,7 +4982,7 @@ async function liveStart() {
   try { stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: facing, width: { ideal: 1920 }, height: { ideal: 1080 }, frameRate: { ideal: 30 } }, audio: false }); }
   catch (e) { exitFull(); msg('A câmera não abriu. Abra o app pelo endereço do GitHub no Chrome e permita o uso da câmera.'); return; }
   vid.srcObject = stream; vid.removeAttribute('src'); live = true; GPAUSE = 0; LFPS = 0; LFN = 0; LFT = 0; GSEEN = []; GIT = 0; GTT = []; if (GRES) { GTT = Array.from({ length: GRES }, (_, k) => -1e6 - k); GRES = 0; } Object.assign(LD, { fs: 0, fn: 0, fmin: 99, gc: 0, drop: 0, anc: 0, pms: 0, pn: 0, lfu: 0, lfOff: 0 }); GATE.warned = 0;
-  await vid.play().catch(() => {}); recParts = []; recLog = []; recBar(); recStart(stream); HZ.on = false; HZ.n = 0;
+  await vid.play().catch(() => {}); recParts = []; recLog = []; recBar(); recStart(stream); HZ.on = false; HZ.n = 0; LVSNAP = lvSnap();
   clearInterval(GSAV); GSAV = GUIA_ON ? setInterval(guiaSave, 8000) : null;
   clearInterval(GVMIN); GVMIN = null; if (GUIA_ON && GV().min) { const t0 = performance.now(), mm = GV().min; GVMIN = setInterval(() => { if (!live) return; const m = Math.round((performance.now() - t0) / 60000); if (!(PROG && PROG.gpause) && !GPAUSE && GV().on) say(`${m} minutos de treino. ${GTT.length} arremessos.`, false); }, mm * 60000); }
   clearInterval(recRot); recRot = null; const ios0 = /iPhone|iPad|iPod/.test(navigator.userAgent);
@@ -4974,7 +5051,7 @@ function gGeo(st) { /* lugar do arremesso = o que o treino pediu */ if (!st || !
   let a = st.sd == null || st.d === 'll' ? 0 : st.sd === 1 ? 0 : (/canto/.test(c) ? 80 : /45/.test(c) ? 45 : 55) * (st.sd === 0 ? -1 : 1); const r = a * Math.PI / 180, cx = d * Math.sin(r), cy = d * Math.cos(r); return { dist: d, cx, cy }; }
 function gPack(made, st, t) { const g = gGeo(st), fl = st && st.d === 'll' ? 'llp' : ''; return [made ? 1 : 0, g ? +g.dist.toFixed(2) : null, g ? +g.cx.toFixed(2) : null, g ? +g.cy.toFixed(2) : null, +(+t || 0).toFixed(1), 1, 1, null, null, 1, 0, null, g ? [+g.cx.toFixed(2), +g.cy.toFixed(2), 1] : null, null, ['', fl, -1, -1, 0, 0, null, 0, null, null, null]]; }
 function guiaFinish(P) {
-  try { if (!cur) return; const n = GTT.length, mk = HZ.mk || [], gmin = Math.round((performance.now() - startT) / 60000), name = P ? P.p.name : 'treino livre';
+  try { if (!cur) return; const n = GTT.length, mk = HZ.mk || [], gmin = Math.round((performance.now() - startT) / 60000), name = P ? P.p.name : GAME ? GAME.name : 'treino livre';
     const B = P ? P.p.st.map((st, i) => { const a = (P.res[i] || {}).a || 0, M = mk.filter(x => x.bi === i); return { st, a, c: Math.min(a, M.filter(x => x.made).length), T: M.map(x => x.t) }; }).filter(b => b.a > 0)
       : [{ st: null, a: n, c: Math.min(n, mk.filter(x => x.made).length), T: mk.map(x => x.t) }];
     const id = cur.id, base = { id, date: cur.date, src: `Guia: ${name} · ${n} arremessos · ${gmin} min`, ga: n, gmin, dur: gmin * 60, cam: +$('cam').value || 7, a: n, c: 0, shots: [], noStats: true, guia: 1 };
@@ -4993,6 +5070,7 @@ function guiaFinish(P) {
   } catch (e) { console.error(e); } }
 var GLAST = null;
 function liveStop() {
+  if (GUIA_ON && GAME && GAME.on && !GAME.done) gameEnd(true); if (GUIA_ON) setTimeout(lvAnnounce, 3500);
   if (GUIA_ON) store('arremessos-guia-resume', ''); clearInterval(GSAV); GSAV = null;
   clearInterval(recRot); recRot = null; HZ.on = false; clearInterval(GVMIN); GVMIN = null;
   clearInterval(liveT); liveT = null; if (mk) mkEnd(); calib = null; vcStop();
@@ -6505,7 +6583,10 @@ function persEnd() {
   return `Fim do treino. ${M.length ? `${mc} de ${M.length} no treino principal.` : ''} ${s1} ${s2} ${s3}`;
 }
 // guia (ao vivo): "repete", "próximo", "pausa", "continua", "anula" (desconta o último), "mais um" (conta um que não contou)
-function guiaVoice(t) { if (!live || !GUIA_ON) return false; const P = PROG && PROG.started && !PROG.done && !(PROG.p.pers || PROG.p.coach) ? PROG : null, now = (performance.now() - startT) / 1000;
+function guiaVoice(t) { if (!live || !GUIA_ON) return false;
+  if (GAME && !PROG) { if (/\b(foi cesta|era cesta|entrou)\b/.test(t)) return gameFix(true); if (/\b(errei|foi erro|nao entrou|não entrou)\b/.test(t)) return gameFix(false);
+    if (GAME.done && /\b(continua|de novo|outra vez|joga)\b/.test(t)) { const k = GAME.k, sp = GAME.spot[0]; gameStart(k, sp); GAME.on = false; gameBegin(); return true; } }
+  const P = PROG && PROG.started && !PROG.done && !(PROG.p.pers || PROG.p.coach) ? PROG : null, now = (performance.now() - startT) / 1000;
   if (/\b(repete|repita|de novo)\b/.test(t)) { say(P ? `${stName(P.p.st[P.i])}. ${cueOf(P, P.p.st[P.i])} ${P.res[P.i].a} de ${P.p.st[P.i].n}.` : `${GTT.length} arremessos.`, true); return true; }
   if (/\b(pausa|pausar|para um pouco)\b/.test(t)) { if (P) P.gpause = 1; GPAUSE = 1; say('Pausado. Diga continua para voltar.', true); return true; }
   if (/\b(continua|continuar|volta|voltar)\b/.test(t)) { if (P) P.gpause = 0; GPAUSE = 0; say(P ? 'Continuando. ' + `${P.res[P.i].a} de ${P.p.st[P.i].n}.` : `Continuando. ${GTT.length} arremessos.`, true); return true; }
@@ -7089,7 +7170,7 @@ function progTick() { // contagem regressiva do treino de tempo
   progHud();
 }
 function progHud() {
-  const P = PROG, el = $('hudPg'); if (!P) { el.hidden = true; return; } el.hidden = false;
+  const P = PROG, el = $('hudPg'); if (!P) { if (GAME && live) { gameHud(el); return; } el.hidden = true; return; } el.hidden = false;
   if (!P.started) { el.innerHTML = P.prepT ? `${esc(P.p.name)}<br><span class="big2">${Math.max(1, P.prepS || 0)} s</span><small>Prepare-se: ainda não vale</small>` : `${esc(P.p.name)}<small>Esperando achar o aro…</small>`; return; }
   if (P.p.mode === 'time') { const left = Math.max(0, Math.ceil(P.p.sec - (performance.now() - P.t0) / 1000)); el.innerHTML = `${esc(P.p.name)}<br><span class="big2">${left} s</span> · ${P.c} cestas<small>${P.a} arremessos</small>`; return; }
   const st = P.p.st[P.i], R = P.res[P.i];
