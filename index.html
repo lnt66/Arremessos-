@@ -1426,7 +1426,7 @@ $('luz').value = store('arremessos-luz') || 'auto'; $('luz').onchange = e => sto
 const FNORM = 0.4552; // distância focal ÷ largura da imagem, medida no seu vídeo de referência (aro de 0,45 m a 7 m)
 let camAutoD = null;
 try { // versão do app: aparece embaixo do título; quando você volta ao app e há versão nova publicada, ele recarrega sozinho (se não estiver analisando nem ao vivo)
-const APPV = '2026-12-21.3';
+const APPV = '2026-12-21.4';
 setTimeout(() => { const el = document.getElementById('appV'); if (el) el.textContent = 'Versão ' + APPV; }, 0);
 async function appUpd() { try { if (!/github\.io$/.test(location.hostname) || document.hidden) return; if (typeof running !== 'undefined' && running) return; if (typeof live !== 'undefined' && live) return; if (typeof PRE !== 'undefined' && PRE) return; if (typeof markMode !== 'undefined' && markMode) return; if (typeof fast !== 'undefined' && fast) return;
   const t = await (await fetch(location.pathname, { cache: 'no-store' })).text(), m = t.match(/const APPV = '([^']+)'/); if (!m || m[1] === APPV) return;
@@ -7423,6 +7423,7 @@ async function bodyPass(file, info, cfg, tok, onShot) {
     let box = A.plBox(tA, tB), crop;
     if (box) { const bw = box[2] - box[0], bh = box[3] - box[1], cxm = (box[0] + box[2]) / 2, cym = (box[1] + box[3]) / 2; const hh = Math.max(bh * 1.5, bw * 1.2, 60), ww = Math.max(bw * 1.6, hh * 0.8); crop = [Math.max(0, cxm - ww / 2), Math.max(0, cym - hh / 2), 0, 0]; crop[2] = Math.min(480 - crop[0], ww); crop[3] = Math.min(FH / k480 - crop[1], hh); }
     else crop = [0, 0, 480, ROI ? (proc.height || FH / k480) : FH / k480];
+    const grab = async crop => {
     const cs = rf(crop), cw = cs[2] * k480, ch = cs[3] * k480, sc2 = Math.min(1, 512 / Math.max(cw, ch));
     cc.width = Math.max(16, Math.round(cw * sc2)); cc.height = Math.max(16, Math.round(ch * sc2));
     let i0 = 0; for (let i = 0; i < S.length; i++) if (S[i].key && tm(S[i]) <= tA) i0 = i; else if (S[i].key && tm(S[i]) > tA) break;
@@ -7435,7 +7436,7 @@ async function bodyPass(file, info, cfg, tok, onShot) {
           wkN++; if (!ok2) { try { wk.terminate(); } catch (e) {} wk = null; } } } catch (e) { try { wk && wk.terminate(); } catch (x) {} wk = null; }
     } else
     try {
-      if (tok !== bodyTok) break; if (dec.state === 'closed') mkDec();
+      if (tok !== bodyTok) return null; if (dec.state === 'closed') mkDec();
       let lo = Infinity, hi = 0; for (let i = i0; i <= i1; i++) { lo = Math.min(lo, S[i].off); hi = Math.max(hi, S[i].off + S[i].size); }
       const big = hi - lo <= 24e6 ? await rdB(file, lo, hi - lo) : null; // o trecho inteiro numa leitura só
       for (let i = i0; i <= i1; i++) {
@@ -7445,8 +7446,14 @@ async function bodyPass(file, info, cfg, tok, onShot) {
       }
       await Promise.race([dec.flush(), sleep(8000)]);
     } catch (e) { try { mkDec(); } catch (x) {} } // trecho com problema: decodificador novo e segue para o próximo arremesso
-    const F = C.F; C = null;
-    const m = bodyMetrics(F, s.t); try { s.trk = poseTrk(F); } catch (e) {}
+    const F = C.F; C = null; return F; };
+    let F = await grab(crop); if (!F) break;
+    const okF = Q => Q.filter(f => f.lm).length >= 4;
+    let m0 = okF(F) ? bodyMetrics(F, s.t) : null;
+    if ((!m0 || !m0.f) && tok === bodyTok) { /* não achou você (ou os pés) no recorte: tenta com a imagem inteira */
+      const full = [0, 0, 480, ROI ? (proc.height || FH / k480) : FH / k480], F2 = await grab(full); if (!F2) break;
+      const m2 = okF(F2) ? bodyMetrics(F2, s.t) : null; if (m2 && (m2.f || !m0)) { F = F2; m0 = m2; } }
+    const m = m0; try { s.trk = poseTrk(F); } catch (e) {}
     if (m) { if (s.body && s.body.hf) m.h = s.body.h, m.hf = 1; else { m.hv = m.h; m.h = handRule(m.h, s.geo && s.geo.dist); } s.body = m; ok++; if (m.ar === 0 && !s.made && !s.manual && !s.fixed && !s.rev) s.naoArr = 1; }
     done++; try { onShot && onShot(s, done, L2.length); } catch (e) {}
     await yieldNow();
@@ -7471,8 +7478,11 @@ async function bgBody(file, info, cfg) {
   if (CO_EVAL) setTimeout(coEvalShow, 300); // vídeo mandado pelo Treinador: mostra a avaliação
   if (nb <= 0) { const el = $('bodyNote'); el.hidden = false; el.innerHTML = (nb < 0 ? 'Não consegui carregar o reconhecimento do corpo (precisa de internet). Vou tentar de novo sozinho quando a internet voltar.' : 'Não consegui ver o seu corpo direito neste vídeo (grave com você inteiro na imagem).') + ' O placar está certo. <button id="bodyRetry" style="min-height:36px;margin-left:6px">Tentar de novo</button>'; $('bodyRetry').onclick = () => { if (BODY_ARGS) bgBody(...BODY_ARGS); }; return; }
   note(nb < 0 ? 'Não consegui carregar o reconhecimento do corpo (precisa de internet). O placar está certo; os movimentos ficaram só pela bola.' : nb === 0 ? 'Não consegui ver o seu corpo direito neste vídeo: grave com você inteiro na imagem. O placar está certo.' : `Movimentos prontos (${nb} arremessos, em ${Math.round((performance.now() - t0) / 1000)} s). Lugar de cada arremesso pelos seus pés e pelas linhas marcadas.${nDesc ? ` ${nDesc} lance${nDesc > 1 ? 's' : ''} descartado${nDesc > 1 ? 's' : ''}: o esqueleto viu que não foi arremesso.` : ''}`);
+  try { const L3 = A.shots.filter(x => !x.manual && x.t > 0.5), nf = L3.filter(x => x.body && x.body.f).length; BODY_COV = { nf, n: L3.length, src: POSE_SRC };
+    if (nb > 0) { const el = $('bodyNote'); el.hidden = false; el.innerHTML = `🦴 Esqueleto: achou seus pés em <b>${nf} de ${L3.length}</b> arremessos${nf < L3.length ? ' (nos outros o lugar vem do contorno do corpo, menos preciso)' : ''}. <small>${esc(POSE_SRC || '')}</small>`; setTimeout(() => { if (tok === bodyTok) el.hidden = true; }, 25000); return; } } catch (e) {}
   setTimeout(() => { if (tok === bodyTok) note(''); }, 10000);
 }
+var BODY_COV = null;
 // ---------- teste do reconhecimento do corpo: mostra o esqueleto num momento de arremesso do último vídeo ----------
 $('bPoseT').onclick = async () => {
   $('poseT').hidden = false; const T = t => $('poseTxt').innerHTML = t;
