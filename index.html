@@ -390,7 +390,7 @@ body[data-t="coach"] .coCs{display:flex!important;margin:2px 0 10px;gap:6px}.coC
         <div class="tot2" id="hMore"></div>
         <h3>Aproveitamento por treino</h3>
         <div id="evo"></div>
-        <h3>Por distância</h3>
+        <h3>Por distância exata</h3>
         <div id="zones"></div>
         <h3>Treinos</h3>
         <div id="sessList"></div>
@@ -1427,7 +1427,7 @@ $('luz').value = store('arremessos-luz') || 'auto'; $('luz').onchange = e => sto
 const FNORM = 0.4552; // distância focal ÷ largura da imagem, medida no seu vídeo de referência (aro de 0,45 m a 7 m)
 let camAutoD = null;
 try { // versão do app: aparece embaixo do título; quando você volta ao app e há versão nova publicada, ele recarrega sozinho (se não estiver analisando nem ao vivo)
-const APPV = '2026-12-22.2';
+const APPV = '2026-12-22.3';
 setTimeout(() => { const el = document.getElementById('appV'); if (el) el.textContent = 'Versão ' + APPV; }, 0);
 async function appUpd() { try { if (!/github\.io$/.test(location.hostname) || document.hidden) return; if (typeof running !== 'undefined' && running) return; if (typeof live !== 'undefined' && live) return; if (typeof PRE !== 'undefined' && PRE) return; if (typeof markMode !== 'undefined' && markMode) return; if (typeof fast !== 'undefined' && fast) return;
   const t = await (await fetch(location.pathname, { cache: 'no-store' })).text(), m = t.match(/const APPV = '([^']+)'/); if (!m || m[1] === APPV) return;
@@ -2383,9 +2383,14 @@ function saneShot(x) { // arremesso guardado no histórico (lista compacta)
 function saneHist() { let ch = 0; hist = hist.map(h => { if (!h || !Array.isArray(h.shots)) return h; let d = 0; const S = h.shots.map(x => { const y = saneShot(x); if (y !== x) d++; return y; }); if (!d) return h; ch += d; return { ...h, shots: S }; }); return ch; }
 const unpack = x => ({ made: !!x[0], geo: x[1] == null ? null : Object.assign({ dist: x[1], dx: x[2], dz: x[3] }, x[12] ? { cx: x[12][0], cy: x[12][1], u: x[12][2] ? 1 : 0 } : {}), t: x[4] || 0, fixed: !!x[5], manual: !!x[6], fv: x[7] || null, p: x[8], rev: !!x[9], doubt: !!x[10], body: x[11] || null, arc: x[13] || null, mv: x[14] ? { ty: x[14][0] || null, fl: x[14][1] ? x[14][1].split(',') : [], nd: x[14][2] < 0 ? null : x[14][2], po: x[14][3] < 0 ? null : x[14][3], u: !!x[14][4], pose: x[14][5], mk: x[14][6] || null, uf: x[14][7] ? 1 : 0, xt: x[14][8] != null ? x[14][8] : null, fv: x[14][9] || null, cf: x[14][10] || null } : null });
 const pc = (c, a) => a ? Math.round(100 * c / a) + '%' : '–';
+/* distância exata: de meio em meio metro (2,0 m · 2,5 m · 3,0 m…), e o lance livre separado */
+const exK = (d, ll) => d == null ? null : (ll || (d >= 4.1 && d <= 4.3 && ll !== false)) && Math.abs(d - 4.2) < 0.35 ? 4.2 : Math.round(d * 2) / 2;
+const exL = k => k === 4.2 ? 'Lance livre (4,2 m)' : k.toFixed(1).replace('.', ',') + ' m';
+const isLLs = s => !!(s && s.mv && (s.mv.fl || []).includes('llp')), isLLx = x => { const m = x && x[14]; return !!(m && String(m[1] || '').split(',').includes('llp')); };
 function zonesHTML(list) {
-  const Z = ZN.map(n => ({ n, a: 0, c: 0 }));
-  for (const s of list) { if (!s.geo) continue; const z = Z.find(q => q.n === zone(s.geo.dist)); z.a++; z.c += s.made ? 1 : 0; }
+  const M = {}; for (const s of list) { if (!s.geo || s.geo.dist == null) continue; const k = exK(s.geo.dist, isLLs(s)); (M[k] = M[k] || { k, a: 0, c: 0 }).a++; if (s.made) M[k].c++; }
+  const Z = Object.values(M).sort((a, b) => a.k - b.k).map(z => ({ n: exL(z.k), a: z.a, c: z.c }));
+  if (!Z.length) return '<p class="note">Sem distância medida ainda.</p>';
   return Z.map(z => { const p = z.a ? Math.round(100 * z.c / z.a) : 0; return `<div class="zr"><span>${z.n}</span><div class="bar"><i style="width:${p}%"></i></div><b>${z.a ? p + '% · ' + z.c + '/' + z.a : '–'}</b></div>`; }).join('');
 }
 function streak(list) { let r = 0, b = 0; for (const s of list) { r = s.made ? r + 1 : 0; if (r > b) b = r; } return b; }
@@ -2907,7 +2912,7 @@ function renderRecs(H) {
   const S = H.filter(h => (h.a || 0) > 0).slice().sort((a, b) => a.date < b.date ? -1 : 1);
   if (!S.length) { $('recs').innerHTML = '<p class="note">Aparece depois do primeiro treino.</p>'; return; }
   const P = (c, a) => a ? Math.round(100 * c / a) + '%' : '–', dd = iso => esc(new Date(iso).toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit', year: '2-digit' }));
-  const shots = h => (h.shots || []).map(x => ({ m: !!x[0], d: x[1], dx: x[2], dz: x[3], t: x[4], b: x[11] || null, cx: x[12] ? x[12][0] : null, cy: x[12] ? x[12][1] : null }));
+  const shots = h => (h.shots || []).map(x => ({ m: !!x[0], d: x[1], dx: x[2], dz: x[3], t: x[4], b: x[11] || null, cx: x[12] ? x[12][0] : null, cy: x[12] ? x[12][1] : null, ll: isLLx(x) }));
   const dur = h => h.dur || (() => { const L = shots(h); return L.length > 1 ? L[L.length - 1].t - L[0].t + 20 : 0; })();
   const fmtH = s => { s = Math.round(s); const h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60); return h ? `${h} h ${String(m).padStart(2, '0')} min` : m ? `${m} min` : `${s} s`; };
   const runs = L => { let c = 0, e = 0, bc = 0, be = 0; for (const x of L) { if (x.m) { c++; e = 0; } else { e++; c = 0; } bc = Math.max(bc, c); be = Math.max(be, e); } return [bc, be]; };
@@ -2978,7 +2983,9 @@ function renderRecs(H) {
       else if (nd >= 5 && dir('L') > dir('C') * 1.5) html += '<p class="note">Você erra mais <b>longo</b>: solte com o arco um pouco mais alto e menos força no braço.</p>';
       const am = av(mk), as = av(ms); if (am != null && as != null && am - as > 0.3) html += '<p class="note">Suas cestas têm o arco mais alto que os erros: arco alto funciona para você.</p>';
     } }
-  html += `<h3>Por distância</h3><div class="scroll"><table class="wk rt"><tbody>${grp(zK, ZN)}</tbody></table></div>`;
+  { const g = {}; for (const h of S) for (const x of shots(h)) { if (x.d == null) continue; const k = exK(x.d, x.ll); (g[k] = g[k] || [0, 0]); g[k][0]++; g[k][1] += x.m; }
+    const ks = Object.keys(g).map(Number).sort((a, b) => a - b), md = (() => { const D = S.flatMap(h => shots(h)).filter(x => x.d != null).map(x => x.d); return D.length ? D.reduce((a, b) => a + b, 0) / D.length : null; })();
+    html += `<h3>Por distância exata</h3>${md != null ? `<p class="note" style="margin:0 0 6px">Distância média dos seus arremessos: <b>${md.toFixed(1).replace('.', ',')} m</b></p>` : ''}<div class="scroll"><table class="wk rt"><tbody>${ks.map(k => `<tr><td>${exL(k)}</td><td><b>${P(g[k][1], g[k][0])}</b></td><td><small>${g[k][1]}/${g[k][0]}</small></td></tr>`).join('')}</tbody></table></div>`; }
   html += `<h3>Por lado</h3><div class="scroll"><table class="wk rt"><tbody>${grp(sideK, ['Esquerda', 'Centro', 'Direita'])}</tbody></table></div>`;
   html += `<h3>Por horário</h3><div class="scroll"><table class="wk rt"><tbody>${grp(perK, ['Manhã', 'Tarde', 'Noite'])}</tbody></table></div>`;
   html += `<h3>Por dia da semana</h3><div class="scroll"><table class="wk rt"><tbody>${grp(dowK, ['Segunda', 'Terça', 'Quarta', 'Quinta', 'Sexta', 'Sábado', 'Domingo'])}</tbody></table></div>`;
@@ -3011,8 +3018,10 @@ function renderEvo(H) {
   const keys = Object.keys(weeks).map(Number).sort((a, b) => a - b).slice(-6);
   const cell = (L, f) => { const g2 = L.filter(f), c = g2.filter(x => x[0]).length; return g2.length ? `${Math.round(100 * c / g2.length)}%<br><small>${c}/${g2.length}</small>` : '–'; };
   const sideOf = x => { if (x[1] == null) return null; const c = toCourt(x[12] ? { cx: x[12][0], cy: x[12][1] } : { dx: x[2], dz: x[3] }); return sideIdx(c); };
-  html += `<h3>Por distância, semana a semana</h3><div class="scroll"><table class="wk"><thead><tr><th>Semana</th>${ZN.map(z => `<th>${z}</th>`).join('')}<th>Total</th></tr></thead><tbody>`;
-  for (const k of keys) { const L = weeks[k].flatMap(h => h.shots || []); html += `<tr><td>${esc(new Date(k).toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' }))}</td>${ZN.map(z => `<td>${cell(L, x => x[1] != null && zone(x[1]) === z)}</td>`).join('')}<td>${cell(L, () => true)}</td></tr>`; }
+  const exAll = {}; for (const k of keys) for (const x of weeks[k].flatMap(h => h.shots || [])) { if (x[1] == null) continue; const q = exK(x[1], isLLx(x)); exAll[q] = (exAll[q] || 0) + 1; }
+  const EXC = Object.keys(exAll).map(Number).filter(q => exAll[q] >= 3).sort((a, b) => a - b).slice(0, 12);
+  html += `<h3>Por distância exata, semana a semana</h3><div class="scroll"><table class="wk"><thead><tr><th>Semana</th>${EXC.map(q => `<th>${exL(q)}</th>`).join('')}<th>Total</th></tr></thead><tbody>`;
+  for (const k of keys) { const L = weeks[k].flatMap(h => h.shots || []); html += `<tr><td>${esc(new Date(k).toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' }))}</td>${EXC.map(q => `<td>${cell(L, x => x[1] != null && exK(x[1], isLLx(x)) === q)}</td>`).join('')}<td>${cell(L, () => true)}</td></tr>`; }
   html += `</tbody></table></div><h3>Por lado, semana a semana</h3><div class="scroll"><table class="wk"><thead><tr><th>Semana</th><th>Esquerda</th><th>Centro</th><th>Direita</th></tr></thead><tbody>`;
   for (const k of keys) { const L = weeks[k].flatMap(h => h.shots || []); html += `<tr><td>${esc(new Date(k).toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' }))}</td>${[0, 1, 2].map(sd => `<td>${cell(L, x => sideOf(x) === sd)}</td>`).join('')}</tr>`; }
   html += '</tbody></table></div>';
