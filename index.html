@@ -1427,7 +1427,7 @@ $('luz').value = store('arremessos-luz') || 'auto'; $('luz').onchange = e => sto
 const FNORM = 0.4552; // distância focal ÷ largura da imagem, medida no seu vídeo de referência (aro de 0,45 m a 7 m)
 let camAutoD = null;
 try { // versão do app: aparece embaixo do título; quando você volta ao app e há versão nova publicada, ele recarrega sozinho (se não estiver analisando nem ao vivo)
-const APPV = '2026-12-22.4';
+const APPV = '2026-12-22.5';
 setTimeout(() => { const el = document.getElementById('appV'); if (el) el.textContent = 'Versão ' + APPV; }, 0);
 async function appUpd() { try { if (!/github\.io$/.test(location.hostname) || document.hidden) return; if (typeof running !== 'undefined' && running) return; if (typeof live !== 'undefined' && live) return; if (typeof PRE !== 'undefined' && PRE) return; if (typeof markMode !== 'undefined' && markMode) return; if (typeof fast !== 'undefined' && fast) return;
   const t = await (await fetch(location.pathname, { cache: 'no-store' })).text(), m = t.match(/const APPV = '([^']+)'/); if (!m || m[1] === APPV) return;
@@ -1612,12 +1612,13 @@ function hzStep(src, vw, vh, t) {
   const comps = M => { const L = new Uint8Array(N), out = [], st = []; for (let k0 = 0; k0 < N; k0++) { if (!M[k0] || L[k0]) continue; let a = 0, sy = 0, xa = 1e9, xb = -1, ya = 1e9, yb = -1; L[k0] = 1; st.push(k0);
       while (st.length) { const k = st.pop(), x = k % cw, y = (k - x) / cw; a++; sy += y; if (x < xa) xa = x; if (x > xb) xb = x; if (y < ya) ya = y; if (y > yb) yb = y;
         for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) { const X = x + dx, Y = y + dy; if (X < 0 || Y < 0 || X >= cw || Y >= ch) continue; const q = Y * cw + X; if (M[q] && !L[q]) { L[q] = 1; st.push(q); } } }
-      out.push({ a, cy: sy / a, bw: xb - xa + 1, bh: yb - ya + 1 }); } return out; };
+      out.push({ a, cy: sy / a, cx: (xa + xb) / 2, bw: xb - xa + 1, bh: yb - ya + 1 }); } return out; };
   /* dilatação 5x5: bloco grande = corpo de alguém */
   const dh = new Uint8Array(N), dd = new Uint8Array(N); for (let y = 0; y < ch; y++) for (let x = 0; x < cw; x++) { let v = 0; for (let k = -2; k <= 2 && !v; k++) { const X = x + k; if (X >= 0 && X < cw) v = m[y * cw + X]; } dh[y * cw + x] = v; }
   for (let y = 0; y < ch; y++) for (let x = 0; x < cw; x++) { let v = 0; for (let k = -2; k <= 2 && !v; k++) { const Y = y + k; if (Y >= 0 && Y < ch) v = dh[Y * cw + x]; } dd[y * cw + x] = v; }
   if (comps(dd).some(c => c.a > 12 * barea)) HZ.big = t;
-  const ok = comps(o).some(c => c.a >= AMIN * barea && c.a <= 3 * barea && Math.max(c.bw, c.bh) <= 2.6 * ball && c.cy < rimy);
+  const CB = comps(o).filter(c => c.a >= AMIN * barea && c.a <= 3 * barea && Math.max(c.bw, c.bh) <= 2.6 * ball), ok = CB.some(c => c.cy < rimy);
+  /* esquerda/direita: bola perto da altura do aro, em cm a partir do centro do aro */ for (const c of CB) if (c.cy > rimy - 1.8 * ball && c.cy < rimy + 0.6 * ball) { (HZ.lx = HZ.lx || []).push([t, ((x0 + c.cx * S) - h.cx * vw) / wp * 45]); if (HZ.lx.length > 300) HZ.lx.splice(0, 100); }
   if (ok && t - HZ.big > 0.6) HZ.hits.push(t);
   if (HZ.hits.length >= NEED && t - HZ.last > RFR) { HZ.last = t; HZ.hits = []; HZ.n++; if (HZ.up) HZ.ev.push(t); else guiaHit(t); }
 }
@@ -1644,7 +1645,9 @@ function guiaHit(t) { /* um arremesso percebido pelo contador do aro */
   try { if (fin2) { if (GV().on) say('Vamos ver…', false); } else if (PROG && PROG.started && !PROG.done) progShot(sh); else if (!PROG) liveTalk(sh, []); } catch (e) { console.error(e); }
   const bEnd = !!PROG && (PROG.i !== bi || PROG.done); guiaSave();
   setTimeout(() => { /* cesta ou não: a rede se mexeu logo depois? (testado nos seus vídeos: acerta quase todos) */ if (!live) return; const mx = HZ.ns.filter(q => q[0] >= t - 0.1 && q[0] <= t + 1.8).reduce((m, q) => Math.max(m, q[1]), 0), made = mx >= 0.07;
-    HZ.mk = HZ.mk || []; HZ.mk.push({ t, made, bi }); if (GAME && GAME.on && !PROG) { gameShot(made); return; } if (fin2 && PROG && !PROG.done) { finMade(made); return; } if (GV().ce) { const pc = (c, n) => Math.round(100 * c / Math.max(1, n));
+    const LX = (HZ.lx || []).filter(q => q[0] >= t - 0.4 && q[0] <= t + 1.2).map(q => q[1]).sort((a, b) => a - b), lr = LX.length >= 2 ? Math.round(LX[LX.length >> 1]) : null;
+    HZ.mk = HZ.mk || []; HZ.mk.push({ t, made, bi, lr });
+    if (GV().lr && lr != null && !(GAME && GAME.on) && Math.abs(lr) < 60) say(Math.abs(lr) <= 4 ? 'Centro.' : `${lr < 0 ? 'Esquerda' : 'Direita'} ${Math.abs(lr)}.`, false); if (GAME && GAME.on && !PROG) { gameShot(made); return; } if (fin2 && PROG && !PROG.done) { finMade(made); return; } if (GV().ce) { const pc = (c, n) => Math.round(100 * c / Math.max(1, n));
       let tx = made ? 'Cesta.' : 'Errou.';
       if (bEnd && bi >= 0) { const B = HZ.mk.filter(x => x.bi === bi), c = B.filter(x => x.made).length; tx += ` No bloco: ${c} de ${B.length}, ${pc(c, B.length)} por cento.`; } /* aproveitamento do bloco que acabou */
       const ev = GV().tot || 10, A2 = HZ.mk.length, C2 = HZ.mk.filter(x => x.made).length; if (A2 % ev === 0) tx += ` Aproveitamento: ${C2} de ${A2}, ${pc(C2, A2)} por cento.`; /* do treino todo, de tempo em tempo */
@@ -4922,7 +4925,7 @@ const INC_BOM = ['Isso aí!', 'Mão quente!', 'Está pegando fogo!', 'Continua a
 let talkMem = { recD: null, recS: null, lastInc: 0, lastDica: 0 };
 function renderGv() { const el = $('gvBox'); if (!el) return; const so = (id, v, L2) => `<select id="${id}" style="min-height:44px;font-size:16px">${L2.map(([k, t]) => `<option value="${k}" ${String(v) === String(k) ? 'selected' : ''}>${t}</option>`).join('')}</select>`;
   el.innerHTML = `<b style="display:block;margin:8px 0 2px">O que ela fala</b>
-    ${[['cada', 'A contagem a cada arremesso ("3 de 10")'], ['avi', 'Avisos do bloco ("metade", "faltam dois")'], ['tec', 'Dicas de técnico ("cotovelo embaixo da bola", "força das pernas"…)'], ['how', 'Como fazer cada movimento, na primeira vez'], ['fim', 'O total no fim do treino'], ['ce', '“Cesta” ou “errou” depois de cada arremesso, com o aproveitamento do bloco e do treino (aproximado; o certo vem do vídeo)']].map(([k, t]) => `<label style="display:flex;gap:8px;align-items:center;margin:6px 0"><input type="checkbox" style="flex:none;width:22px;height:22px" data-gv="${k}" ${GV()[k] ? 'checked' : ''}> <span>${t}</span></label>`).join('')}
+    ${[['cada', 'A contagem a cada arremesso ("3 de 10")'], ['avi', 'Avisos do bloco ("metade", "faltam dois")'], ['tec', 'Dicas de técnico ("cotovelo embaixo da bola", "força das pernas"…)'], ['how', 'Como fazer cada movimento, na primeira vez'], ['fim', 'O total no fim do treino'], ['ce', '“Cesta” ou “errou” depois de cada arremesso, com o aproveitamento do bloco e do treino (aproximado; o certo vem do vídeo)'], ['lr', 'Esquerda ou direita no aro depois de cada arremesso, em centímetros (“Centro”, “Direita 8”), como os sistemas profissionais (aproximado; o mapa do aro do vídeo é mais preciso)']].map(([k, t]) => `<label style="display:flex;gap:8px;align-items:center;margin:6px 0"><input type="checkbox" style="flex:none;width:22px;height:22px" data-gv="${k}" ${GV()[k] ? 'checked' : ''}> <span>${t}</span></label>`).join('')}
     <label style="display:flex;gap:8px;align-items:center;margin:8px 0"><span>Total do treino a cada</span> ${so('gvTot', GV().tot, [[0, 'nunca'], [5, '5 arremessos'], [10, '10 arremessos'], [20, '20 arremessos'], [25, '25 arremessos'], [50, '50 arremessos']])}</label>
     <label style="display:flex;gap:8px;align-items:center;margin:8px 0"><span>Tempo de treino a cada</span> ${so('gvMin', GV().min, [[0, 'nunca'], [5, '5 min'], [10, '10 min'], [15, '15 min']])}</label>
     <p class="note" style="margin:4px 0">A próxima posição e o que fazer nela são sempre falados (com a voz ligada).</p>`;
