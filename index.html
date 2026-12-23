@@ -1427,7 +1427,7 @@ $('luz').value = store('arremessos-luz') || 'auto'; $('luz').onchange = e => sto
 const FNORM = 0.4552; // distância focal ÷ largura da imagem, medida no seu vídeo de referência (aro de 0,45 m a 7 m)
 let camAutoD = null;
 try { // versão do app: aparece embaixo do título; quando você volta ao app e há versão nova publicada, ele recarrega sozinho (se não estiver analisando nem ao vivo)
-const APPV = '2026-12-22.11';
+const APPV = '2026-12-22.12';
 setTimeout(() => { const el = document.getElementById('appV'); if (el) el.textContent = 'Versão ' + APPV; }, 0);
 async function appUpd() { try { if (!/github\.io$/.test(location.hostname) || document.hidden) return; if (typeof running !== 'undefined' && running) return; if (typeof live !== 'undefined' && live) return; if (typeof PRE !== 'undefined' && PRE) return; if (typeof markMode !== 'undefined' && markMode) return; if (typeof fast !== 'undefined' && fast) return;
   const t = await (await fetch(location.pathname, { cache: 'no-store' })).text(), m = t.match(/const APPV = '([^']+)'/); if (!m || m[1] === APPV) return;
@@ -5155,7 +5155,7 @@ async function liveStart() {
 }
 // ---------- GUIA: salvar no Histórico (sempre) e, se pedir, já nas estatísticas, com conferência rápida por bloco ----------
 const GSTATS = () => store('arremessos-guia-stats') === '1';
-function gGeo(st) { /* lugar do arremesso = o que o treino pediu */ if (!st || !st.d) return null; const d = { p: 2, m: 4, l: 6, ll: 4.2, b: 0.8 }[st.d] || 4, c = (st.cue || '').toLowerCase();
+function gGeo(st) { /* lugar do arremesso = o que o treino pediu */ if (!st || !st.d) return null; const d = st.dm || { p: 2, m: 4, l: 6, ll: 4.2, b: 0.8 }[st.d] || 4, c = (st.cue || '').toLowerCase();
   let a = st.sd == null || st.d === 'll' ? 0 : st.sd === 1 ? 0 : (/canto/.test(c) ? 80 : /45/.test(c) ? 45 : 55) * (st.sd === 0 ? -1 : 1); const r = a * Math.PI / 180, cx = d * Math.sin(r), cy = d * Math.cos(r); return { dist: d, cx, cy }; }
 function gPack(made, st, t) { const g = gGeo(st), fl = st && st.d === 'll' ? 'llp' : ''; return [made ? 1 : 0, g ? +g.dist.toFixed(2) : null, g ? +g.cx.toFixed(2) : null, g ? +g.cy.toFixed(2) : null, +(+t || 0).toFixed(1), 1, 1, null, null, 1, 0, null, g ? [+g.cx.toFixed(2), +g.cy.toFixed(2), 1] : null, null, ['', fl, -1, -1, 0, 0, null, 0, null, null, null]]; }
 function guiaFinish(P) {
@@ -5879,6 +5879,7 @@ const PROGS = [
     { ...ST(1, 'l', 10), cue: 'Linha de 6, de frente.', s6: { d: 'm', cue: 'Linha de 4, de frente, um passo atrás.' } }, { ...ST(0, 'l', 10), cue: 'Linha de 6, pela esquerda.', s6: { d: 'm', cue: 'Linha de 4, pela esquerda, um passo atrás.' } },
     { sd: null, d: 'll', n: 15, cue: 'Lances livres: 15, como no jogo.' }] },
   // ---- dinâmicos: mudam de lugar e de movimento o tempo todo, como num treino de profissional ----
+  { id: 'din_media', pro: 1, avgUp: 1, name: '📏 Subir a média de distância', desc: 'O app pega a sua média de distância dos últimos 30 dias, põe uma meta um pouco acima e monta blocos de 10 que vão afastando (2, 3, 4, 5 e 6 m). A cada bloco a voz diz a média do treino, quanto falta para a meta e de que distância precisam ser os próximos. Use a quantidade escolhida acima (padrão 100).', mode: 'count', st: [{ sd: 1, d: 'm', n: 10 }] },
   { id: 'din_surpresa', pro: 1, gen: 1, name: 'Treino surpresa (dinâmico)', desc: 'Cada vez é diferente: o app sorteia blocos de 5 arremessos com lugar e movimento variados (parado, auto-passe, um drible, recuando, longe, lance livre). Use a quantidade escolhida acima (padrão 100).', mode: 'count', st: [ST(1, 'p', 5)] },
   { id: 'din_curry', pro: 1, name: 'Dinâmico estilo Curry (150)', desc: 'Ritmo alto e muita variação: forma com uma mão, auto-passe dos dois lados, um drible para a direita e para a esquerda, recuando, linha de 6 depois de correr, e 2 lances livres entre os blocos. 150 arremessos.', mode: 'count', st: [
     { ...ST(1, 'p', 10), cue: 'Uma mão só, a 2 metros de frente. Ritmo, sem pressa.' },
@@ -6522,7 +6523,7 @@ async function clipExport(L) { // monta um vídeo com os melhores lances e salva
 window.__iv = { run: () => ivClipsRun() };
 let PROG = null;
 var PG_LAST = ''; const pgSay = (t, now) => { if (!t) return; PG_LAST = t; if (GUIA_ON && live) { if (GV().on) say(t, now); return; } if ($('pgVoice').checked || (PROG && (PROG.voz || (PROG.p && (PROG.p.pers || PROG.p.coach))))) say(t, now); }; // no treinador a voz é obrigatória: treinando, não dá para ler a tela
-const stName = st => (st.sd == null ? '' : SIDE_UI[st.sd] + ', ') + (st.d ? DIST[st.d][2] : 'qualquer lugar');
+const stName = st => (st.sd == null ? '' : SIDE_UI[st.sd] + ', ') + (st.dm && st.d !== 'll' && st.d !== 'b' ? `a ${st.dm} metros` : st.d ? DIST[st.d][2] : 'qualquer lugar');
 // "Meu treino" de 100 arremessos (montado com você em 08/12): só avança acertando; a ênfase é a linha de 4 m
 const MEU100 = { mode: 'make', st: [
   { sd: 1, d: 'p', mk: 6, n: 12, cue: 'Forma: movimento limpo, sem pressa. 6 cestas.' },
@@ -6571,6 +6572,31 @@ function genSurpresa(total) { /* blocos de 5 sorteados; direita só até 4 m; 6 
   while (n < total - 5) { let b; do { b = pick(POOL)(); } while ((b.cue || b.d + b.sd) === last); last = b.cue || b.d + b.sd; out.push(b); n += 5;
     if (out.length % 4 === 0 && n < total - 7) { out.push({ sd: null, d: 'll', n: 2, cue: 'Dois lances livres, como uma falta no jogo.' }); n += 2; } }
   out.push({ sd: null, d: 'll', n: Math.max(2, total - n), cue: 'Lances livres finais. Mesma rotina.' }); return out; }
+function avgBase() { /* média de distância dos últimos 30 dias (todos os arremessos medidos) */
+  const D = histS().filter(h => Date.now() - new Date(h.date) < 30 * 864e5).flatMap(h => (h.shots || []).map(x => Array.isArray(x) ? x[1] : null)).filter(d => d != null && d > 0 && d <= 8);
+  return D.length >= 10 ? D.reduce((a, b) => a + b, 0) / D.length : null; }
+const fm1 = v => v.toFixed(1).replace('.', ',');
+function genAvgUp(total) { /* blocos de 10 que vão afastando até a média do treino passar da meta */
+  const top = USE6() ? 6 : 5, b0 = avgBase(), base = b0 == null ? 3.5 : b0, goal = Math.min(top - 0.4, Math.ceil((base + 0.3) * 10) / 10);
+  const K = Math.max(3, Math.round(total / 10)), lo = Math.max(2, Math.min(top - 1, Math.round(base) - 1));
+  let D = Array.from({ length: K }, (_, i) => Math.round(lo + (top - lo) * Math.min(1, i / Math.max(1, (K - 1) * 0.7))));
+  const mean = () => D.reduce((a, b) => a + b, 0) / K;
+  for (let k = 0; k < 99 && mean() < goal + 0.15; k++) { const i = D.findIndex(d => d < top); if (i < 0) break; D[i]++; }
+  for (let k = 0; k < 99 && mean() > goal + 0.4; k++) { let i = -1; for (let j = K - 1; j >= 0; j--) if (D[j] > lo) { i = j; break; } if (i < 0) break; D[i]--; }
+  D.sort((a, b) => a - b);
+  const W = { 2: 'linha de 2', 3: 'entre a linha de 2 e a de 4', 4: 'linha de 4', 5: USE6() ? 'entre a linha de 4 e a de 6' : 'um passo grande atrás da linha de 4', 6: 'linha de 6' };
+  let r = 0; const st = D.map((d, i) => { const sides = d >= 5 ? [0, 1] : [0, 1, 2], sd = sides[r++ % sides.length], lado = ['45 graus à esquerda', 'de frente', '45 graus à direita'][sd];
+    return { sd, d: d <= 3 ? 'p' : d <= 5 ? 'm' : 'l', dm: d, n: i === K - 1 ? Math.max(5, total - 10 * (K - 1)) : 10, cue: `${lado}, a ${d} metros: ${W[d]}. Pés prontos.` }; });
+  const intro = b0 == null ? `Ainda não tenho a sua média dos últimos 30 dias. Meta de hoje: ${fm1(goal)} metros.` : `Sua média dos últimos 30 dias é ${fm1(base)} metros. Meta de hoje: ${fm1(goal)}. Vamos afastando aos poucos.`;
+  st[0] = { ...st[0], cue: intro + ' ' + st[0].cue }; return { st, goal, base: b0 }; }
+function avgSay(P) { /* depois de cada bloco: média do treino, quanto falta e de onde precisam ser os próximos */
+  if (!P || !P.p.avgUp || !P.p.goal) return ''; const S = P.p.st; let n = 0, sm = 0, tn = 0, ts = 0;
+  S.forEach((x, j) => { const d = x.dm || 4.2; if (j < P.i) { const a = P.res[j].a; n += a; sm += a * d; } else if (!x.fin2) { tn += x.n; ts += x.n * d; } });
+  if (!n) return ''; const m = sm / n, g = P.p.goal, N = n + tn, need = tn ? (g * N - sm) / tn : null;
+  let t = ` Média do treino: ${fm1(m)} metros.`;
+  if (m >= g) t += ' Meta batida!'; else t += ` Faltam ${Math.round((g - m) * 100)} centímetros para a meta.`;
+  if (need != null && tn) t += need <= 2 ? ' Já garantida se seguir o plano.' : ` Os próximos precisam ter média de ${fm1(need)} metros${ts / tn >= need ? ', o plano chega lá.' : '. Vá meio passo mais longe.'}`;
+  return t; }
 function scaleProg(p, Q) { /* muda a quantidade total de arremessos mantendo a proporção de cada bloco */
   const tot = p.st.reduce((t, x) => t + x.n, 0); if (!Q || !tot || Q === tot) return p; const f = Q / tot;
   const st = p.st.map(x => ({ ...x, n: Math.max(2, Math.round(x.n * f)) })); let d = Q - st.reduce((t, x) => t + x.n, 0);
@@ -6596,7 +6622,7 @@ function restAfter(P) { /* descanso entre blocos: pausa a contagem e avisa quand
 const USE6 = () => store('arremessos-guia-6') !== '0';
 function progStart(p, rs) {
   if (!p) return;
-  if (p.fixed) {} else if (p.gen) { let st = genSurpresa(p.gq || GQ() || 100); if (p.phys) { const EX = ['Antes de cada arremesso, sprint driblando até a linha de 6 e volta.', 'Antes de cada arremesso, 3 saltos com a bola acima da cabeça.', 'Antes de cada arremesso, deslize de lado driblando, ida e volta na linha de 2.', 'Antes do bloco: 10 agachamentos com a bola no peito.', 'Antes de cada arremesso, 5 dribles entre as pernas.']; st = st.map((b, i) => ({ ...b, cue: EX[(i + Math.floor(Math.random() * 5)) % 5] + ' Depois: ' + (b.cue || stName(b)) })); } p = { ...p, st }; } else if (GQ() && p.mode === 'count' && !p.coach && !p.pers && !p.game && !p.fin && !p.metas && !p.quick) p = scaleProg(p, GQ());
+  if (p.fixed) {} else if (p.avgUp) { const G = genAvgUp(GQ() || 100); p = { ...p, st: G.st, goal: G.goal }; } else if (p.gen) { let st = genSurpresa(p.gq || GQ() || 100); if (p.phys) { const EX = ['Antes de cada arremesso, sprint driblando até a linha de 6 e volta.', 'Antes de cada arremesso, 3 saltos com a bola acima da cabeça.', 'Antes de cada arremesso, deslize de lado driblando, ida e volta na linha de 2.', 'Antes do bloco: 10 agachamentos com a bola no peito.', 'Antes de cada arremesso, 5 dribles entre as pernas.']; st = st.map((b, i) => ({ ...b, cue: EX[(i + Math.floor(Math.random() * 5)) % 5] + ' Depois: ' + (b.cue || stName(b)) })); } p = { ...p, st }; } else if (GQ() && p.mode === 'count' && !p.coach && !p.pers && !p.game && !p.fin && !p.metas && !p.quick) p = scaleProg(p, GQ());
   if (!p.fixed && p.st && !p.coach && !p.pers && p.st.some(x => x.s6 || x.d === 'l')) { const u6 = USE6(); /* sem a linha de 6: todo bloco de 6 m de qualquer treino do ao vivo vira 4 m */
     const to4 = c => String(c || '').replace(/da linha de 6 metros|da linha de 6/gi, 'de um passo atrás da linha de 4').replace(/até a linha de 6 metros|até a de 6 metros|até a linha de 6|até a de 6/gi, 'até um passo atrás da linha de 4').replace(/na linha de 6|linha de 6/gi, 'linha de 4, um passo atrás,').replace(/a de 6\b/gi, 'a de 4').replace(/6 metros/gi, '4 metros');
     p = { ...p, st: p.st.map(x => { if (u6) { if (!x.s6) return x; const y = { ...x }; delete y.s6; return y; } if (x.s6) { const y = { ...x, ...x.s6 }; delete y.s6; return y; } return x.d === 'l' ? { ...x, d: 'm', cue: to4(x.cue) } : x; }) }; }
@@ -7432,7 +7458,7 @@ function progShot(sh) {
   if (!next) { pgSay(P.p.mode === 'make' ? (sh.made ? `Cesta! ${R.c} de ${st.mk || 1}.` : 'Errou. De novo.') : GUIA_ON ? `${GV().cada ? `${R.a} de ${st.n}.` : ''}${tecSay(P, st, R)}${gvTot(P.a, P.p.st.reduce((t, x) => t + x.n, 0))}`.trim() : `${ivN ? ivN + '! ' : ''}${sh.made ? 'Cesta' : 'Errou'}. ${R.c} de ${R.a}.`, false); progHud(); return; }
   if (P.i + 1 < P.p.st.length) {
     P.i++; const ns = P.p.st[P.i];
-    pgSay(`${P.p.mode === 'make' ? (R.c >= (st.mk || 1) ? (st.mk > 1 ? `Cesta! Posição feita em ${R.a} arremessos.` : 'Cesta!') : 'Passou.') : (GUIA_ON && !GCE() ? `${GV().cada ? R.a + ' de ' + st.n + '. ' : ''}${GV().tec ? ['Bom bloco.', 'Boa.', 'Feito.', 'Isso.'][P.i % 4] + ' ' : ''}Posição concluída.${gvTot(P.a, P.p.st.reduce((t, x) => t + x.n, 0))}${restAfter(P)}` : `Posição concluída: ${R.c} de ${R.a}.${metaStep(P, st, R)}`)} Próxima: ${stName(ns)}.${ns.cue ? ' ' + cueOf(P, ns) + movHow(P, ns) : ''}`, false);
+    pgSay(`${P.p.mode === 'make' ? (R.c >= (st.mk || 1) ? (st.mk > 1 ? `Cesta! Posição feita em ${R.a} arremessos.` : 'Cesta!') : 'Passou.') : (GUIA_ON && !GCE() ? `${GV().cada ? R.a + ' de ' + st.n + '. ' : ''}${GV().tec ? ['Bom bloco.', 'Boa.', 'Feito.', 'Isso.'][P.i % 4] + ' ' : ''}Posição concluída.${avgSay(P)}${gvTot(P.a, P.p.st.reduce((t, x) => t + x.n, 0))}${restAfter(P)}` : `Posição concluída: ${R.c} de ${R.a}.${metaStep(P, st, R)}${avgSay(P)}`)} Próxima: ${stName(ns)}.${ns.cue ? ' ' + cueOf(P, ns) + movHow(P, ns) : ''}`, false);
     progHud(); return;
   }
   if (P.p.mode === 'count') P.lastMeta = GUIA_ON && !GCE() ? '' : `Último bloco: ${R.c} de ${R.a}.${metaStep(P, st, R)} `;
