@@ -1426,7 +1426,7 @@ $('luz').value = store('arremessos-luz') || 'auto'; $('luz').onchange = e => sto
 const FNORM = 0.4552; // distância focal ÷ largura da imagem, medida no seu vídeo de referência (aro de 0,45 m a 7 m)
 let camAutoD = null;
 try { // versão do app: aparece embaixo do título; quando você volta ao app e há versão nova publicada, ele recarrega sozinho (se não estiver analisando nem ao vivo)
-const APPV = '2026-12-21.13';
+const APPV = '2026-12-22.1';
 setTimeout(() => { const el = document.getElementById('appV'); if (el) el.textContent = 'Versão ' + APPV; }, 0);
 async function appUpd() { try { if (!/github\.io$/.test(location.hostname) || document.hidden) return; if (typeof running !== 'undefined' && running) return; if (typeof live !== 'undefined' && live) return; if (typeof PRE !== 'undefined' && PRE) return; if (typeof markMode !== 'undefined' && markMode) return; if (typeof fast !== 'undefined' && fast) return;
   const t = await (await fetch(location.pathname, { cache: 'no-store' })).text(), m = t.match(/const APPV = '([^']+)'/); if (!m || m[1] === APPV) return;
@@ -1637,7 +1637,7 @@ function finMade(made) { /* passo final: só termina com cesta */ const P = PROG
   if (made) { R.c++; P.c++; if (GV().on) say('Cesta! Terminou fazendo cesta. Treino encerrado.', true); setTimeout(() => progEnd(false), 1500); } else if (GV().on) say(`Não entrou. Mais um para terminar.${R.a >= 3 ? ' Calma, respire, mesma rotina.' : ''}`, true); try { progHud(); } catch (e) {} }
 function guiaHit(t) { /* um arremesso percebido pelo contador do aro */
   if (!live || !GUIA_ON) return; if (GPAUSE || (PROG && PROG.gpause)) return; if (GTT.some(u => Math.abs(u - t) < 2.2)) return;
-  liveSaid.push(t); GTT.push(t); GTB.push(PROG && PROG.started ? PROG.i : -1); if (PROG && !GPLAN) try { GPLAN = PROG.p.st.map(gGeo); } catch (e) {} try { const f = $('flash'); f.textContent = PROG ? '✓' : String(GTT.length); f.style.color = 'var(--cyan)'; f.classList.add('show'); setTimeout(() => f.classList.remove('show'), 600); } catch (e) {} if ($('bip').checked) beep(false);
+  liveSaid.push(t); GTT.push(t); GTB.push(PROG && PROG.started ? PROG.i : -1); if (PROG && !GPLAN) try { GPLAN = PROG.p.st.map(gGeo); GPMV = PROG.p.st.map(planMv); } catch (e) {} try { const f = $('flash'); f.textContent = PROG ? '✓' : String(GTT.length); f.style.color = 'var(--cyan)'; f.classList.add('show'); setTimeout(() => f.classList.remove('show'), 600); } catch (e) {} if ($('bip').checked) beep(false);
   const sh = { t, made: false, manual: false, geo: null, mv: { fl: [] }, hz: 1 };
   const bi = PROG ? PROG.i : -1, bn = PROG && PROG.p.st[PROG.i] ? PROG.p.st[PROG.i].n : 0, nAll = GTT.length, fin2 = !!(PROG && PROG.started && !PROG.done && PROG.p.st[PROG.i] && PROG.p.st[PROG.i].fin2);
   try { if (fin2) { if (GV().on) say('Vamos ver…', false); } else if (PROG && PROG.started && !PROG.done) progShot(sh); else if (!PROG) liveTalk(sh, []); } catch (e) { console.error(e); }
@@ -4092,6 +4092,22 @@ function mvFeat(p, b, dist, s) { // números que descrevem o movimento (iguais p
 }
 const MVDB_W = [3, 3, 2, 1, 1, 2, 2, 2, 1, 1, 1, 2, 1, 1.5, 1.5, 1.5, 1.5, 1, 1, 2, 1.5, 1.5, 1.5, 1.5, 1, 1.5, 1]; // o que mais pesa: passos para trás/lado, giro e dribles
 const mvdbLoad = () => { try { return JSON.parse(store('arremessos-mvdb') || '[]'); } catch (e) { return []; } };
+function planMv(st) { /* o movimento que o treino guiado pediu, no vocabulário do esqueleto */
+  if (!st) return null; const c0 = (st.cue || '').toLowerCase(), c = c0.includes('depois:') ? c0.split('depois:').pop() : c0;
+  if (st.d === 'll' || /lance livre|lances livres/.test(c)) return { ty: 'parado', fl: ['llp'] };
+  if (/euro step/.test(c)) return { ty: 'bandeja', fl: ['euro'] }; if (/giro/.test(c) && (st.d === 'b' || /bandeja/.test(c))) return { ty: 'bandeja', fl: ['spin'] }; if (/hesita/.test(c) && (st.d === 'b' || /bandeja/.test(c))) return { ty: 'bandeja', fl: ['hes'] };
+  if (st.d === 'b' || /bandeja/.test(c)) return { ty: 'bandeja', fl: /m[aã]o esquerda|com a esquerda/.test(c) ? ['lesq', 'fraca'] : /m[aã]o direita|com a direita|pela direita/.test(c) ? ['ldir'] : [] };
+  if (/floater/.test(c)) return { ty: 'floater', fl: [] }; if (/gancho/.test(c)) return { ty: 'gancho', fl: [] }; if (/step back/.test(c)) return { ty: 'stepback', fl: ['pull'] };
+  if (/crossover/.test(c)) return { ty: 'pullup', fl: ['pull', 'cross'] }; if (/entre as pernas/.test(c)) return { ty: 'pullup', fl: ['pull', 'btl'] }; if (/por tr[aá]s das costas/.test(c)) return { ty: 'pullup', fl: ['pull', 'btb'] };
+  if (/fintas? de arremesso/.test(c)) return { ty: 'pullup', fl: ['pull', 'pf', 'pgo'] }; if (/jab step/.test(c)) return { ty: 'jumper', fl: ['sem', 'jab'] };
+  if (/um drible|pull-up/.test(c)) return { ty: 'pullup', fl: ['pull'] }; if (/auto-passe/.test(c)) return { ty: 'catchshoot', fl: ['sem'] }; if (/giro|fadeaway/.test(c)) return { ty: 'fadeaway', fl: ['spin'] };
+  if (/uma m[aã]o s[oó]/.test(c)) return { ty: 'parado', fl: ['oneh'] }; if (/forma|segure a pose/.test(c)) return { ty: 'parado', fl: ['sem'] };
+  if (/parado|p[eé]s prontos|jumper|linha de [246]|a [246] metros|recuando/.test(c)) return { ty: 'jumper', fl: ['sem'] }; return null; }
+function planMvApply() { /* vídeo de treino guiado: o movimento vem do plano, e o esqueleto aprende com ele para os treinos livres */
+  let n = 0; for (const s of A.shots) { if (!s.planMv || !s.mv || (s.mv.u && !s.mv.pl)) continue; const pm = s.planMv;
+    s.mv.ty = pm.ty; s.mv.fl = [...new Set([...(s.mv.fl || []).filter(f => f === 'quina'), ...pm.fl])]; /* só o que o plano pediu (o detector às vezes inventa finta ou drible) */ s.mv.pl = 1; s.mv.cf = 'plano';
+    if (s.mv.fv && !s.mvLearned) { mvdbAdd({ fv: s.mv.fv, ty: pm.ty, fl: pm.fl }); s.mvLearned = 1; n++; } }
+  if (n) { try { render(); saveCur(); } catch (e) {} } return n; }
 function mvdbAdd(mv) { if (!mv || !mv.fv || !mv.ty) return; const D = mvdbLoad(); D.push({ f: mv.fv, ty: mv.ty, fl: (mv.fl || []).filter(f => f !== 'pull' && f !== 'sem'), at: Date.now() }); while (D.length > 600) D.shift(); store('arremessos-mvdb', JSON.stringify(D)); }
 const mvDist = (a, b) => { let d = 0; for (let i = 0; i < Math.min(a.length, b.length); i++) d += MVDB_W[i] * (a[i] - b[i]) ** 2; return Math.sqrt(d); };
 function mvLearn(mv) { // compara com os seus exemplos e decide (com o grau de certeza)
@@ -4153,6 +4169,7 @@ function classifyAll() {
     try { s.mv = classifyShot(s, K, from); if (keep) { s.mv.ty = keep; s.mv.u = 1; } if (keepF) { s.mv.fl = keepF; s.mv.uf = 1; } if (llp && !(s.mv.fl || []).includes('llp')) s.mv.fl = (s.mv.fl || []).concat('llp'); } catch (e) { console.error(e); }
     from = ((s.f && s.f.tc) || s.ta || s.t + 1) + 0.8;
   }
+  try { planMvApply(); } catch (e) {} /* treino guiado: o movimento do plano vale */
 }
 // banco de jogadas: combinações conhecidas (drible → passada → arremesso) com o nome usado no basquete
 const PLAYS = [
@@ -4232,7 +4249,7 @@ function renderFloor() {
 renderFloor();
 $('bFloorReset').onclick = () => { FLOOR = { obs: [], fit: null }; store('arremessos-chao', JSON.stringify(FLOOR)); A.regeo(); render(); saveCur(); renderFloor(); };
 // ---------- ao vivo com a câmera ----------
-let lastShotEv = -99, liveT = null, liveSaid = [], wakeL = null, liveEnding = false; let GSEEN = [], GIT = 0, GTT = [], GTB = [], GPLAN = null; /* guia: momentos contados (s do ao vivo) */
+let lastShotEv = -99, liveT = null, liveSaid = [], wakeL = null, liveEnding = false; let GSEEN = [], GIT = 0, GTT = [], GTB = [], GPLAN = null, GPMV = null; /* guia: momentos contados (s do ao vivo) */
 async function goFull() {
   const st = $('stage');
   try { if (st.requestFullscreen) await st.requestFullscreen({ navigationUI: 'hide' }); else st.classList.add('livefs'); } catch (e) { st.classList.add('livefs'); }
@@ -4797,13 +4814,14 @@ function recName(p, i, n) { const p2 = k => String(k).padStart(2, '0'); return `
 const guiaKey = n => String(n || '').toLowerCase().replace(/\s*\(\d+\)(?=\.\w+$)/, '').replace(/\.\w+$/, '');
 function guiaTimes() { /* guarda, para cada vídeo do guia, os momentos em que o ao vivo contou um arremesso */
   try { const M = JSON.parse(store('arremessos-guia-tt') || '{}'), base = startT / 1000;
-    recLog.forEach(p => { if (p.p0 == null || !p.fname) return; const a = p.p0 / 1000, b = (p.p1 || performance.now()) / 1000; const I = GTT.map((t, k) => [+(base + t - a).toFixed(1), GTB[k] == null ? -1 : GTB[k]]).filter(v => v[0] >= 0 && v[0] <= b - a + 1); M[guiaKey(p.fname)] = { L: I.map(v => v[0]), B: I.map(v => v[1]), G: GPLAN, d: Date.now(), sid: GLAST || (cur && cur.id) }; });
+    recLog.forEach(p => { if (p.p0 == null || !p.fname) return; const a = p.p0 / 1000, b = (p.p1 || performance.now()) / 1000; const I = GTT.map((t, k) => [+(base + t - a).toFixed(1), GTB[k] == null ? -1 : GTB[k]]).filter(v => v[0] >= 0 && v[0] <= b - a + 1); M[guiaKey(p.fname)] = { L: I.map(v => v[0]), B: I.map(v => v[1]), G: GPLAN, V: GPMV, d: Date.now(), sid: GLAST || (cur && cur.id) }; });
     const K = Object.keys(M).sort((x, y) => M[y].d - M[x].d); K.slice(30).forEach(k => delete M[k]); store('arremessos-guia-tt', JSON.stringify(M)); } catch (e) { console.error(e); } }
 function guiaCheck(file) { /* vídeo do guia enviado: confere a análise com os momentos que o ao vivo contou */
   try { const M = JSON.parse(store('arremessos-guia-tt') || '{}'), G = M[guiaKey(file && file.name)]; if (!G || !G.L || !G.L.length || !A || !A.shots) return;
     if (G.sid) { const hs = hist.find(h => h.id === G.sid && h.lv && !h.noStats); if (hs) { hist = hist.map(h => h.id === G.sid ? { ...h, noStats: true, src: h.src + ' (trocado pelo vídeo)' } : h); localHist = hist.slice(); lsSave(); try { renderHist(); } catch (e) {} } }
     if (G.G && G.B) { let np = 0; for (const s of A.shots) { if (s.manual) continue; let bk = -1, bd = 9; G.L.forEach((t, k) => { const dd = Math.abs(s.t - (t - 0.9)); if (dd < bd) { bd = dd; bk = k; } });
-        if (bk >= 0 && bd < 2.0) { const bi = G.B[bk], pg = bi >= 0 ? G.G[bi] : null; if (pg) { s.plan = { ...pg, dx: pg.cx, dz: pg.cy, src: 'plano' }; np++; } } }
+        if (bk >= 0 && bd < 2.0) { const bi = G.B[bk], pg = bi >= 0 ? G.G[bi] : null; if (pg) { s.plan = { ...pg, dx: pg.cx, dz: pg.cy, src: 'plano' }; np++; } if (bi >= 0 && G.V && G.V[bi]) s.planMv = G.V[bi]; } }
+      try { planMvApply(); } catch (e) {}
       if (np) { try { applyGeo(); render(); saveCur(); } catch (e) {} setTimeout(() => msg(`📐 Treino guiado: ${np} arremessos ficaram com o lugar exato que o treino pediu. O app também usa este vídeo para aprender a medir a distância da sua câmera nos treinos livres.`), 4500); } }
     const S = A.shots.map(s => s.t), L = G.L, miss = L.filter(t => !S.some(u => Math.abs(u - t) < 2.5)), n = S.length;
     if (!miss.length) { setTimeout(() => msg(`✓ Conferido com o ao vivo: ele contou ${L.length}, a análise achou ${n} arremessos. Nenhum ficou de fora.`), 1500); return; }
@@ -5046,7 +5064,7 @@ async function liveStart() {
   stopAll(); msg('');
   try { stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: facing, width: { ideal: 1920 }, height: { ideal: 1080 }, frameRate: { ideal: 30 } }, audio: false }); }
   catch (e) { exitFull(); msg('A câmera não abriu. Abra o app pelo endereço do GitHub no Chrome e permita o uso da câmera.'); return; }
-  vid.srcObject = stream; vid.removeAttribute('src'); live = true; GPAUSE = 0; LFPS = 0; LFN = 0; LFT = 0; GSEEN = []; GIT = 0; GTT = []; GTB = []; GPLAN = null; if (GRES) { GTT = Array.from({ length: GRES }, (_, k) => -1e6 - k); GTB = GTT.map(() => -1); GRES = 0; } Object.assign(LD, { fs: 0, fn: 0, fmin: 99, gc: 0, drop: 0, anc: 0, pms: 0, pn: 0, lfu: 0, lfOff: 0 }); GATE.warned = 0;
+  vid.srcObject = stream; vid.removeAttribute('src'); live = true; GPAUSE = 0; LFPS = 0; LFN = 0; LFT = 0; GSEEN = []; GIT = 0; GTT = []; GTB = []; GPLAN = null; GPMV = null; if (GRES) { GTT = Array.from({ length: GRES }, (_, k) => -1e6 - k); GTB = GTT.map(() => -1); GRES = 0; } Object.assign(LD, { fs: 0, fn: 0, fmin: 99, gc: 0, drop: 0, anc: 0, pms: 0, pn: 0, lfu: 0, lfOff: 0 }); GATE.warned = 0;
   await vid.play().catch(() => {}); recParts = []; recLog = []; recBar(); recStart(stream); HZ.on = false; HZ.n = 0; LVSNAP = lvSnap();
   clearInterval(GSAV); GSAV = GUIA_ON ? setInterval(guiaSave, 8000) : null;
   clearInterval(GVMIN); GVMIN = null; if (GUIA_ON && GV().min) { const t0 = performance.now(), mm = GV().min; GVMIN = setInterval(() => { if (!live) return; const m = Math.round((performance.now() - t0) / 60000); if (!(PROG && PROG.gpause) && !GPAUSE && GV().on) say(`${m} minutos de treino. ${GTT.length} arremessos.`, false); }, mm * 60000); }
@@ -6824,7 +6842,7 @@ function guiaVoice(t) { if (!live || !GUIA_ON) return false;
   if (/\b(pausa|pausar|para um pouco)\b/.test(t)) { if (P) P.gpause = 1; GPAUSE = 1; say('Pausado. Diga continua para voltar.', true); return true; }
   if (/\b(continua|continuar|volta|voltar)\b/.test(t)) { if (P) P.gpause = 0; GPAUSE = 0; say(P ? 'Continuando. ' + `${P.res[P.i].a} de ${P.p.st[P.i].n}.` : `Continuando. ${GTT.length} arremessos.`, true); return true; }
   if (/\b(anula|anular|nao foi|não foi|cancela)\b/.test(t)) { GTT.pop(); GTB.pop(); if (P) { const R = P.res[P.i]; if (R.a > 0) { R.a--; P.a--; } say(`Anulado. ${R.a} de ${P.p.st[P.i].n}.`, true); progHud(); } else say(`Anulado. ${GTT.length} arremessos.`, true); return true; }
-  if (/\b(mais um|conta|contou não|nao contou|não contou|faltou)\b/.test(t)) { liveSaid.push(now); GTT.push(now); GTB.push(P ? P.i : -1); if (P && !GPLAN) try { GPLAN = P.p.st.map(gGeo); } catch (e) {} if (P) progShot({ t: now, made: false, manual: true, geo: null, mv: { fl: [] } }); else say(`${GTT.length}.`, true); return true; }
+  if (/\b(mais um|conta|contou não|nao contou|não contou|faltou)\b/.test(t)) { liveSaid.push(now); GTT.push(now); GTB.push(P ? P.i : -1); if (P && !GPLAN) try { GPLAN = P.p.st.map(gGeo); GPMV = P.p.st.map(planMv); } catch (e) {} if (P) progShot({ t: now, made: false, manual: true, geo: null, mv: { fl: [] } }); else say(`${GTT.length}.`, true); return true; }
   if (P && /\b(proximo|próximo|pula|pular)\b/.test(t)) { if (P.i + 1 < P.p.st.length) { P.i++; const ns = P.p.st[P.i]; pgSay(`Próxima: ${stName(ns)}. ${cueOf(P, ns)}${movHow(P, ns)} ${ns.n} arremessos.`, true); progHud(); } else progEnd(false); return true; }
   return false; }
 var GPAUSE = 0;
@@ -7807,6 +7825,7 @@ async function bgBody(file, info, cfg) {
   let nDesc = 0; for (let i = A.shots.length - 1; i >= 0; i--) { const x = A.shots[i]; if (x.naoArr && !x.made && !x.rev && !x.fixed && !x.manual) { A.remove(i); nDesc++; } else if (x.naoArr) delete x.naoArr; } // o esqueleto viu que não foi arremesso (bola quicando, passe): sai da contagem e do mapa
   if (nb < 0 && !BODY_RETRY) { BODY_RETRY = 1; const go = () => { window.removeEventListener('online', go); BODY_RETRY = 0; if (BODY_ARGS) bgBody(...BODY_ARGS); }; window.addEventListener('online', go); } // sem internet: tenta de novo sozinho quando a internet voltar
   for (const fn of [setFeet, learnFloor, applyGeo, classifyAll, renderFloor, render, saveCur]) { try { fn(); } catch (e) { console.error(e); } }
+  try { const nm = planMvApply(); if (nm) setTimeout(() => msg(`🦴 O esqueleto aprendeu ${nm} movimentos com este treino guiado (cada jogada com o nome certo). Nos próximos vídeos de treino livre ele reconhece melhor os seus movimentos.`), 11000); } catch (e) { console.error(e); }
   try { const L = calLearn(); if (L) { applyGeo(); render(); setTimeout(() => msg(`📐 Calibração da distância aprendida com este treino guiado (${L.n} arremessos): o erro médio cai de ${L.e0.toFixed(1).replace('.', ',')} m para ${L.e1.toFixed(1).replace('.', ',')} m. Já vale para os próximos vídeos de treino livre.`), 7000); } } catch (e) { console.error(e); }
   keepAwake(false); setTimeout(() => ivClipsRun(), 2500);
   if (CO_EVAL) setTimeout(coEvalShow, 300); // vídeo mandado pelo Treinador: mostra a avaliação
