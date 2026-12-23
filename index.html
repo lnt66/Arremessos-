@@ -221,7 +221,7 @@ body[data-t="coach"] .coCs{display:flex!important;margin:2px 0 10px;gap:6px}.coC
       <div class="fix" id="fixBar" hidden>
         <div class="fixtop"><button id="fxPrev" aria-label="Arremesso anterior">◀</button><div id="fxTxt"></div><button id="fxNext" aria-label="Próximo arremesso">▶</button></div>
         <div class="fixbtns"><button class="big ok" id="fxC">✓ Cesta</button><button class="big no" id="fxE">✗ Erro</button></div>
-        <div class="note" id="fxArc" style="margin:6px 2px 0"></div><div class="note" id="fxMv" style="margin:6px 2px 0"></div>
+        <div id="fxDist" style="margin:8px 2px 0"></div><div class="note" id="fxArc" style="margin:6px 2px 0"></div><div class="note" id="fxMv" style="margin:6px 2px 0"></div>
         <div class="body" id="fxBody" hidden><svg id="fxFig" viewBox="0 0 60 90" width="60" height="90" aria-hidden="true"></svg><div><div id="fxBTxt"></div><div class="hb"><span>Mão:</span><button id="fxHD">Direita</button><button id="fxHE">Esquerda</button></div></div></div>
         <div class="fixbtns sm"><button id="fxAgain">▶ Ver o arremesso</button><button id="fxZoom"></button><button id="fxDel">Não foi arremesso</button><button id="fxAdd">+ Faltou um aqui</button></div>
       </div>
@@ -1428,7 +1428,7 @@ $('luz').value = store('arremessos-luz') || 'auto'; $('luz').onchange = e => sto
 const FNORM = 0.4552; // distância focal ÷ largura da imagem, medida no seu vídeo de referência (aro de 0,45 m a 7 m)
 let camAutoD = null;
 try { // versão do app: aparece embaixo do título; quando você volta ao app e há versão nova publicada, ele recarrega sozinho (se não estiver analisando nem ao vivo)
-const APPV = '2026-12-23.2';
+const APPV = '2026-12-23.3';
 setTimeout(() => { const el = document.getElementById('appV'); if (el) el.textContent = 'Versão ' + APPV; }, 0);
 async function appUpd() { try { if (!/github\.io$/.test(location.hostname) || document.hidden) return; if (typeof running !== 'undefined' && running) return; if (typeof live !== 'undefined' && live) return; if (typeof PRE !== 'undefined' && PRE) return; if (typeof markMode !== 'undefined' && markMode) return; if (typeof fast !== 'undefined' && fast) return;
   const t = await (await fetch(location.pathname, { cache: 'no-store' })).text(), m = t.match(/const APPV = '([^']+)'/); if (!m || m[1] === APPV) return;
@@ -1995,16 +1995,22 @@ function showFix() {
     $('fxC').classList.toggle('sel', s.made); $('fxE').classList.toggle('sel', !s.made);
     $('fxPrev').disabled = sel <= 0; $('fxNext').disabled = sel >= S.length - 1;
     $('fxDel').textContent = delArm2 === sel ? 'Toque de novo p/ apagar' : 'Não foi arremesso';
-    $('fxMv').innerHTML = $('fxArc').innerHTML = ''; $('fxBody').hidden = true; return;
+    $('fxMv').innerHTML = $('fxArc').innerHTML = ''; try { fxDistDraw(s); } catch (e) {} $('fxBody').hidden = true; return;
   }
   $('fxTxt').innerHTML = `Arremesso <b>${s.n}</b> de ${S.length} · ${fmtT(s.t)}<br><small style="color:var(--mute)">${s.manual ? 'incluído por você' : s.fixed ? 'corrigido por você' : s.rev ? 'conferido' : 'o app achou ' + (s.made ? 'cesta' : 'erro')}</small>`;
   $('fxC').classList.toggle('sel', s.made); $('fxE').classList.toggle('sel', !s.made);
   $('fxPrev').disabled = sel <= 0; $('fxNext').disabled = sel >= S.length - 1;
   $('fxDel').textContent = delArm2 === sel ? 'Toque de novo p/ apagar' : 'Não foi arremesso';
+  try { fxDistDraw(s); } catch (e) {}
   showMv(s);
   showBody(s); try { showHL(); } catch (e) {}
   $('fxArc').innerHTML = s.arc ? `Arco <b>${s.arc.a > 0 ? '+' : ''}${String(s.arc.a.toFixed(1)).replace('.', ',')} m</b> acima do aro${!s.made && s.arc.d ? ` · errou <b>${{ C: 'curto', L: 'longo', A: 'no aro' }[s.arc.d]}</b>` : ''}` : '';
 }
+function fxDistDraw(s) { const el = $('fxDist'); if (!el) return; if (!s) { el.innerHTML = ''; return; }
+  const qd = qkDist(s), sd = qkSide(s), b = (q, v, on, t) => `<button data-q="${q}" data-v="${v}" style="min-height:44px;padding:0 11px;border-radius:10px;${on ? 'background:#f26b1d;color:#111;font-weight:700;border-color:#f26b1d' : ''}">${t}</button>`;
+  el.innerHTML = `<div style="display:flex;gap:5px;flex-wrap:wrap;align-items:center"><small style="color:var(--mute);margin-right:2px">Distância${s.geo && s.geo.dist != null && !s.geo.u ? ` (app: ${fmtM(s.geo.dist)})` : ''}:</small>${QK_D.map(([v, t]) => b('d', v, String(qd) === String(v), t)).join('')}</div>`
+    + `<div style="display:flex;gap:5px;flex-wrap:wrap;align-items:center;margin-top:5px"><small style="color:var(--mute);margin-right:2px">Lado:</small>${[['0', 'Esquerda'], ['1', 'Frente'], ['2', 'Direita']].map(([v, t]) => b('s', v, s.geo && s.geo.u && qd !== 'll' && qd !== 'b' && String(sd) === v, t)).join('')}</div>`;
+  for (const x of el.querySelectorAll('[data-q]')) x.onclick = () => { if (analyzing()) { msg('Espere a análise terminar para marcar a distância.'); return; } qkSet(s, x.dataset.q, x.dataset.v); saveCur(); try { court(); } catch (e) {} fxDistDraw(s); }; }
 function showMv(s) {
   const el = $('fxMv'); if (!s || s.manual) { el.innerHTML = ''; return; }
   const mv = s.mv || { ty: null, fl: [] }, rest = mvTxt({ ...mv, ty: null });
@@ -2211,7 +2217,7 @@ function zoomVid(on) {
   vid.style.transformOrigin = '0 0'; vid.style.transition = 'transform .35s ease';
   vid.style.transform = `translate(${(r.width / 2 - px * Z).toFixed(1)}px,${(r.height * 0.5 - py * Z).toFixed(1)}px) scale(${Z.toFixed(2)})`;
 }
-function stopClip() { $('chip').style.opacity = ''; if (clip) { if (clip.raf) cancelAnimationFrame(clip.raf); vid.removeEventListener('seeked', clip.go); } clip = null; vid.playbackRate = 1; }
+function stopClip() { $('chip').style.opacity = ''; if (clip) { clearInterval(clip.wd); if (clip.raf) cancelAnimationFrame(clip.raf); vid.removeEventListener('seeked', clip.go); } clip = null; vid.playbackRate = 1; }
 function showVid() { reviewing = true; clearTimeout(revTimer); demoC.hidden = true; vid.hidden = false; $('diag').hidden = true; octx.clearRect(0, 0, ov.width, ov.height); }
 function playClip(s) { // do lançamento até logo depois do aro; perto do aro fica em câmera lenta e aproxima
   stopClip(); showVid(); zoomVid(false); vid.muted = true;
@@ -2224,7 +2230,11 @@ function playClip(s) { // do lançamento até logo depois do aro; perto do aro f
   };
   my.go = () => { if (clip !== my) return; my.t0 = performance.now(); vid.play().then(() => { if (clip === my) my.raf = requestAnimationFrame(tick); }).catch(() => status('Toque em ▶ Ver o arremesso para assistir', 'warn')); };
   vid.addEventListener('seeked', my.go, { once: true }); $('chip').style.opacity = '0'; // o aviso não tampa a bola chegando
-  vid.currentTime = Math.max(0, s.t - 1.0);
+  const tgt = Math.max(0, s.t - 1.0); if (Math.abs(vid.currentTime - tgt) < 0.05) setTimeout(my.go, 0); else vid.currentTime = tgt;
+  /* celular: às vezes o vídeo não avisa que terminou de pular, ou para no meio. Vigia e destrava */
+  let lastT = -1, still = 0; my.wd = setInterval(() => { if (clip !== my) { clearInterval(my.wd); return; } const t = vid.currentTime;
+    if (!my.t0) { if (++still >= 3) { still = 0; my.go(); } return; }
+    if (Math.abs(t - lastT) < 0.01 && !vid.paused) { if (++still >= 3) { still = 0; const c = vid.currentTime; vid.currentTime = c + 0.05; vid.play().catch(() => {}); } } else if (vid.paused && t < my.end - 0.1 && performance.now() - my.t0 < 2500) { vid.play().catch(() => {}); } else still = 0; lastT = t; }, 500);
 }
 function previewShot(i) { // mostra parado o momento em que a bola chega ao aro
   const s = A.shots[i]; if (!s) return; stopClip(); showVid(); sel = i; render();
