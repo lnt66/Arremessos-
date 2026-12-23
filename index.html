@@ -1427,7 +1427,7 @@ $('luz').value = store('arremessos-luz') || 'auto'; $('luz').onchange = e => sto
 const FNORM = 0.4552; // distância focal ÷ largura da imagem, medida no seu vídeo de referência (aro de 0,45 m a 7 m)
 let camAutoD = null;
 try { // versão do app: aparece embaixo do título; quando você volta ao app e há versão nova publicada, ele recarrega sozinho (se não estiver analisando nem ao vivo)
-const APPV = '2026-12-22.3';
+const APPV = '2026-12-22.4';
 setTimeout(() => { const el = document.getElementById('appV'); if (el) el.textContent = 'Versão ' + APPV; }, 0);
 async function appUpd() { try { if (!/github\.io$/.test(location.hostname) || document.hidden) return; if (typeof running !== 'undefined' && running) return; if (typeof live !== 'undefined' && live) return; if (typeof PRE !== 'undefined' && PRE) return; if (typeof markMode !== 'undefined' && markMode) return; if (typeof fast !== 'undefined' && fast) return;
   const t = await (await fetch(location.pathname, { cache: 'no-store' })).text(), m = t.match(/const APPV = '([^']+)'/); if (!m || m[1] === APPV) return;
@@ -2387,6 +2387,19 @@ const pc = (c, a) => a ? Math.round(100 * c / a) + '%' : '–';
 const exK = (d, ll) => d == null ? null : (ll || (d >= 4.1 && d <= 4.3 && ll !== false)) && Math.abs(d - 4.2) < 0.35 ? 4.2 : Math.round(d * 2) / 2;
 const exL = k => k === 4.2 ? 'Lance livre (4,2 m)' : k.toFixed(1).replace('.', ',') + ' m';
 const isLLs = s => !!(s && s.mv && (s.mv.fl || []).includes('llp')), isLLx = x => { const m = x && x[14]; return !!(m && String(m[1] || '').split(',').includes('llp')); };
+/* mapa do aro (como o Noah): cada arremesso vira um ponto — esquerda/direita no aro × altura do arco. Agrupado no meio = arremesso consistente */
+function rimMapHTML(L) { L = L.filter(x => x.lr != null && x.a != null); if (L.length < 5) return '';
+  const sd = v => { const m = v.reduce((a, b) => a + b, 0) / v.length; return Math.sqrt(v.reduce((t, x) => t + (x - m) ** 2, 0) / v.length); }, mean = v => v.reduce((a, b) => a + b, 0) / v.length;
+  const lrs = L.map(x => x.lr), arcs = L.map(x => x.a * 100), mlr = mean(lrs), slr = sd(lrs), sar = sd(arcs), mk = L.filter(x => x.m);
+  const W = 300, H = 170, X = v => W / 2 + Math.max(-40, Math.min(40, v)) / 40 * (W / 2 - 14), Y = cm => H - 14 - Math.max(0, Math.min(120, cm)) / 120 * (H - 28);
+  const dots = L.slice(-150).map(x => `<circle cx="${X(x.lr).toFixed(1)}" cy="${Y(x.a * 100).toFixed(1)}" r="4" fill="${x.m ? '#3ddc84' : '#ff5a5a'}" fill-opacity=".75"/>`).join('');
+  const side = v => Math.abs(v) < 2 ? 'no centro' : `${Math.abs(Math.round(v))} cm para a ${v > 0 ? 'direita' : 'esquerda'}`;
+  const nota = slr <= 6 ? 'ótima' : slr <= 10 ? 'boa' : slr <= 15 ? 'regular' : 'para melhorar';
+  return `<h3>Mapa do aro: esquerda/direita e arco</h3><svg viewBox="0 0 ${W} ${H}" style="width:100%;max-width:420px;background:#0e1117;border-radius:10px" role="img" aria-label="Mapa do aro">
+    <line x1="${W / 2}" y1="6" x2="${W / 2}" y2="${H - 10}" stroke="#ff8a00" stroke-dasharray="4 4"/><line x1="${X(-22.5)}" y1="${H - 12}" x2="${X(22.5)}" y2="${H - 12}" stroke="#ff8a00" stroke-width="3"/>
+    <text x="6" y="14" fill="#889" font-size="10">arco alto</text><text x="6" y="${H - 18}" fill="#889" font-size="10">arco baixo</text><text x="${W - 6}" y="${H - 18}" fill="#889" font-size="10" text-anchor="end">direita →</text><text x="${W / 2 - 6}" y="${H - 18}" fill="#889" font-size="10" text-anchor="end">← esquerda</text>${dots}</svg>
+    <div class="scroll"><table class="wk rt"><tbody><tr><td>Onde a bola chega, em média</td><td><b>${side(mlr)}</b></td><td></td></tr><tr><td>Variação esquerda/direita</td><td><b>±${Math.round(slr)} cm</b></td><td><small>${nota}</small></td></tr><tr><td>Variação do arco</td><td><b>±${Math.round(sar)} cm</b></td><td></td></tr>${mk.length >= 3 ? `<tr><td>Nas cestas</td><td><b>${side(mean(mk.map(x => x.lr)))}</b></td><td><small>±${Math.round(sd(mk.map(x => x.lr)))} cm</small></td></tr>` : ''}</tbody></table></div>
+    <p class="note">Os sistemas profissionais de arremesso mostram que o que mais separa os grandes arremessadores é acertar sempre o mesmo ponto de esquerda/direita, e logo depois repetir o mesmo arco. Quanto mais juntos os pontos, melhor.${Math.abs(mlr) >= 5 ? ` Você costuma ir ${mlr > 0 ? 'para a direita' : 'para a esquerda'}: alinhe o cotovelo e o pé do arremesso com o aro.` : ''}</p>`; }
 function zonesHTML(list) {
   const M = {}; for (const s of list) { if (!s.geo || s.geo.dist == null) continue; const k = exK(s.geo.dist, isLLs(s)); (M[k] = M[k] || { k, a: 0, c: 0 }).a++; if (s.made) M[k].c++; }
   const Z = Object.values(M).sort((a, b) => a.k - b.k).map(z => ({ n: exL(z.k), a: z.a, c: z.c }));
@@ -2445,7 +2458,7 @@ function renderHistNow() {
   const last = H.slice(0, 15).reverse();
   $('evo').innerHTML = last.length ? '<div class="evo">' + last.map(h => { const p = h.a ? Math.round(100 * h.c / h.a) : 0; return `<div title="${+h.c || 0}/${+h.a || 0}"><span>${p}%</span><i style="height:${p}%"></i></div>`; }).join('') + '</div><div class="evol">' + last.map(h => `<span>${esc(new Date(h.date).toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' }))}</span>`).join('') + '</div>'
     : '<p class="note">Aparece depois do primeiro treino.</p>';
-  $('zones').innerHTML = zonesHTML(shots);
+  $('zones').innerHTML = zonesHTML(shots) + (() => { try { return rimMapHTML(shots.map(x => ({ m: x.made, lr: x.arc ? x.arc.lr : null, a: x.arc ? x.arc.a : null }))); } catch (e) { return ''; } })();
   $('sessList').innerHTML = HL.length ? HL.map(h => { const p = pc(h.c, h.a), id = esc(h.id), open = openDet === h.id;
     return `<div class="sess"><div class="d">${h.coach ? '🎙 ' : ''}${esc(fmtD(h.date))}${h.coach ? ' · aula do treinador' + (coachInc() ? '' : ' (fora das estatísticas)') : ''}${cur && (h.ids || [h.id]).includes(cur.id) ? ' · atual' : ''}${(h.ids || [h.id]).every(i => (hist.find(x => x.id === i) || {}).noStats) ? ' · <b style="color:#ffd23f">fora das estatísticas</b>' : ''}<small>${esc(h.src || '')} · ${+h.c || 0} de ${+h.a || 0}${h.fix ? ' · ' + (+h.fix) + ' corrigido' + (h.fix > 1 ? 's' : '') : ''}${(() => { const LL = lsLoadAll().filter(x => x.d === ymd(h.date)); return LL.length ? ' · <b style="color:#ff8a98">🩹 ' + LL.map(x => esc(lsNome(x)) + ' ' + x.i + '/10').join(', ') + '</b>' : ''; })()}${h.part && h.vt ? ' · <b style="color:#ffc531">parou em ' + fmtT(h.vt) + ' (mande o vídeo de novo para continuar)</b>' : ''}</small></div><div class="p">${p}</div><button data-o="${id}">${open ? 'Fechar' : 'Detalhes'}</button><button data-ns="${esc((h.ids || [h.id]).join(','))}">${(h.ids || [h.id]).every(i => (hist.find(x => x.id === i) || {}).noStats) ? '📊 Voltar às estatísticas' : '📊 Tirar das estatísticas'}</button><button data-ls="${ymd(h.date)}">🩹 Lesão</button><button data-v="${id}">Mapa</button><button data-x="${id}">${delArm === h.id ? 'Confirmar apagar' : h.vids > 1 ? 'Apagar os ' + h.vids + ' vídeos' : 'Apagar treino'}</button>${open ? `<label class="row" style="flex:1 1 100%">Dia do treino <input type="date" data-dt="${esc(h.id)}" value="${ymd(h.date)}" style="font:16px Barlow,sans-serif;background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:8px;min-height:40px;padding:0 8px"></label>` : ''}${open && h.vids > 1 ? `<div class="vids" style="flex:1 1 100%"><h3 style="margin:8px 0 4px">Vídeos deste treino</h3>${h.ids.map(k => { const v = hist.find(x => x.id === k); if (!v) return ''; return `<div class="lr lr2"><span>${esc(new Date(v.date).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }))} · ${esc(v.src || 'vídeo')} · ${+v.c || 0} de ${+v.a || 0} <input type="date" data-dt="${esc(k)}" value="${ymd(v.date)}" title="mudar o dia só deste vídeo" style="font:14px Barlow,sans-serif;background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:8px;min-height:34px;padding:0 6px"></span><button data-x="${esc(k)}" class="danger" style="min-height:36px">${delArm === k ? 'Confirmar apagar' : 'Apagar este vídeo'}</button></div>`; }).join('')}</div>` : ''}${open ? sessDetail(h) : ''}</div>`; }).join('')
     : '<p class="note">Nenhum treino ' + (per ? 'neste período.' : 'salvo ainda.') + '</p>';
@@ -2982,6 +2995,7 @@ function renderRecs(H) {
       if (nd >= 5 && dir('C') > dir('L') * 1.5) html += '<p class="note">Você erra mais <b>curto</b>: use mais as pernas e solte um pouco mais alto.</p>';
       else if (nd >= 5 && dir('L') > dir('C') * 1.5) html += '<p class="note">Você erra mais <b>longo</b>: solte com o arco um pouco mais alto e menos força no braço.</p>';
       const am = av(mk), as = av(ms); if (am != null && as != null && am - as > 0.3) html += '<p class="note">Suas cestas têm o arco mais alto que os erros: arco alto funciona para você.</p>';
+      html += rimMapHTML(Aall.map(x => ({ m: x.m, lr: x.a.lr, a: x.a.a })));
     } }
   { const g = {}; for (const h of S) for (const x of shots(h)) { if (x.d == null) continue; const k = exK(x.d, x.ll); (g[k] = g[k] || [0, 0]); g[k][0]++; g[k][1] += x.m; }
     const ks = Object.keys(g).map(Number).sort((a, b) => a - b), md = (() => { const D = S.flatMap(h => shots(h)).filter(x => x.d != null).map(x => x.d); return D.length ? D.reduce((a, b) => a + b, 0) / D.length : null; })();
@@ -3333,7 +3347,9 @@ function shotArc(s) { // altura do arco acima do aro, ângulo de saída e para o
   const L = P.filter(p => p.t >= s.t).slice(0, 5); let g = null; if (L.length >= 3) { const p0 = L[0], p1 = L[L.length - 1]; g = Math.round(Math.atan2(p0.y - p1.y, Math.abs(p1.x - p0.x) + 1e-6) * 180 / Math.PI); }
   let d = null;
   if (!s.made) { const sg = Math.sign(P[0].x - h.cx) || 1, q = P.find(p => p.t > ap.t && p.y >= h.y - h.w * 0.2 && Math.abs(p.x - h.cx) < h.w * 3); if (q) { const off = (q.x - h.cx) * sg / h.w; d = off > 0.35 ? 'C' : off < -0.35 ? 'L' : 'A'; } }
-  return { a: +a.toFixed(2), g, d };
+  /* esquerda/direita no aro (como o Noah): onde a bola chega na altura do aro, descendo, em relação ao centro; 45 cm = largura do aro */
+  let lr = null; { const q2 = P.find(p => p.t > ap.t && p.y >= h.y - h.w * 0.12 && Math.abs(p.x - h.cx) < h.w * 1.6); if (q2) lr = Math.round((q2.x - h.cx) / h.w * 45); }
+  return { a: +a.toFixed(2), g, d, lr };
 }
 function setArcs() { for (const s of A.shots) { if (!s.arc) s.arc = shotArc(s); } }
 function setFeet() { const ph = proc.height || 270; for (const s of A.shots) { if (s.foot || s.manual) continue; const F = A.plPts(s.t - 0.7, s.t - 0.15).filter(g => g.pl && g.pl[3] > g.pl[1]), mdn = v => v.slice().sort((x, y) => x - y)[v.length >> 1];
