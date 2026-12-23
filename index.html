@@ -289,6 +289,7 @@ body[data-t="coach"] .coCs{display:flex!important;margin:2px 0 10px;gap:6px}.coC
         <h3>📋 Treinos guiados</h3>
         <div id="avProgs"></div>
         <details style="margin-top:10px"><summary><b>⚙️ Câmera, bola e marcação</b></summary>
+        <label class="row"><input type="checkbox" id="bodyHq"> Esqueleto com precisão máxima nos vídeos enviados <small>(modelo maior: erra menos punho, joelho e pé, mas a análise demora mais)</small></label>
         <label class="row"><input type="checkbox" id="mkCe"> Ao marcar as linhas, pedir a ponta da linha do meio a 6 m <small>(desmarque se ela não aparece nos seus vídeos)</small></label>
         <h3>🏀 Cor da bola</h3>
         <div class="chips" id="bolaCor"><button data-c="o">🟠 Laranja</button><button data-c="y">🟡 Amarelada / gasta</button><button data-c="w">⚪ Branca</button></div>
@@ -1426,7 +1427,7 @@ $('luz').value = store('arremessos-luz') || 'auto'; $('luz').onchange = e => sto
 const FNORM = 0.4552; // distância focal ÷ largura da imagem, medida no seu vídeo de referência (aro de 0,45 m a 7 m)
 let camAutoD = null;
 try { // versão do app: aparece embaixo do título; quando você volta ao app e há versão nova publicada, ele recarrega sozinho (se não estiver analisando nem ao vivo)
-const APPV = '2026-12-22.1';
+const APPV = '2026-12-22.2';
 setTimeout(() => { const el = document.getElementById('appV'); if (el) el.textContent = 'Versão ' + APPV; }, 0);
 async function appUpd() { try { if (!/github\.io$/.test(location.hostname) || document.hidden) return; if (typeof running !== 'undefined' && running) return; if (typeof live !== 'undefined' && live) return; if (typeof PRE !== 'undefined' && PRE) return; if (typeof markMode !== 'undefined' && markMode) return; if (typeof fast !== 'undefined' && fast) return;
   const t = await (await fetch(location.pathname, { cache: 'no-store' })).text(), m = t.match(/const APPV = '([^']+)'/); if (!m || m[1] === APPV) return;
@@ -4988,6 +4989,7 @@ function gamesHtml() { const J = GREC(), X = xpAll(), lv = lvOf(X), M = medals()
     <h4 style="margin:14px 0 4px">🎮 Jogos</h4><p class="note" style="margin:0 0 6px">Usam o “cesta ou errou” aproximado. Se ele errar, diga <b>“foi cesta”</b> ou <b>“errei”</b> (ligue os comandos de voz em 🔊 Voz e sons).</p>` +
     Object.entries(GDEF).map(([k, D]) => `<div class="prog2" style="display:flex;gap:8px;align-items:center;justify-content:space-between;margin:8px 0;flex-wrap:wrap"><div style="flex:1;min-width:200px"><b>${D.ico} ${esc(D.name)}</b>${k === 'pro' && (J.proW || J.proL) ? ` <small>(${J.proW || 0} vitórias, ${J.proL || 0} derrotas)</small>` : k === 'seq' && J.seq ? ` <small>(recorde ${J.seq})</small>` : k === 'vid' && J.vidOk ? ' <small>(já completou)</small>' : ''}<br><small>${esc(D.desc)}</small>${D.spot ? '<br>' + so2(k === 'rel' ? 'gsRel' : 'gsSeq') : ''}</div><button class="primary" data-gk="${k}" style="min-height:48px;flex:none">▶ Jogar</button></div>`).join(''); }
 const grpOf = p => p.grp || (p.pro ? '⭐ Profissionais e dinâmicos, na sua quadra' : p.id ? '🏀 Treinos clássicos' : '');
+try { const q = document.getElementById('bodyHq'); q.checked = store('arremessos-body-hq') === '1'; q.onchange = e => store('arremessos-body-hq', e.target.checked ? '1' : '0'); } catch (e) {}
 try { const c = document.getElementById('mkCe'); c.checked = store('arremessos-mk-ce') !== '0'; c.onchange = e => store('arremessos-mk-ce', e.target.checked ? '1' : '0'); } catch (e) {}
 function renderAvProgs() { try { renderGv(); } catch (e) { console.error(e); } const el = $('avProgs'); if (!el) return; const L = [customProg(), ...PROGS].filter(p => p && !p.coach && !p.pers && !p.game && !p.fin && !(p.st || []).some(x => x.iv));
   const so = (id, v, L2) => `<select id="${id}" style="min-height:44px;font-size:16px">${L2.map(([k, t]) => `<option value="${k}" ${String(v) === String(k) ? 'selected' : ''}>${t}</option>`).join('')}</select>`;
@@ -7513,7 +7515,7 @@ const MP_MODELS = ['https://storage.googleapis.com/mediapipe-models/pose_landmar
   'https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/1/pose_landmarker_lite.task'];
 let POSE = null, poseTs = 0, POSE_LOG = [], POSE_SRC = '';
 // modelo PESADO (o mais preciso do MediaPipe) só para a análise depois do treino: aí não tem pressa, a precisão vale mais
-let POSE_HQ = null;
+let POSE_HQ = null; var BODY_DENSE = 1;
 async function loadPoseHQ() {
   if (POSE_HQ) return POSE_HQ; if (window.__fakePose) return POSE_HQ = window.__fakePose;
   for (const [lib, wasm] of MP_LIBS) { let mp, fs; try { mp = await import(lib); fs = await mp.FilesetResolver.forVisionTasks(wasm); } catch (e) { continue; }
@@ -7735,14 +7737,17 @@ const bodyWorker = cfg => new Promise(res => { try { if (!BODY_WK_URL) BODY_WK_U
   w.onmessage = e => { if (e.data.ready || e.data.err) { clearTimeout(to); w.onmessage = null; if (e.data.err) { w.terminate(); res(null); } else res(w); } }; w.onerror = () => { clearTimeout(to); res(null); }; w.postMessage({ cfg }); } catch (e) { res(null); } });
 async function bodyPass(file, info, cfg, tok, onShot) {
   const L2 = A.shots.filter(s => !s.manual && s.t > 0.5); if (!L2.length) return 0;
-  const P = await Promise.race([loadPose(), sleep(150000).then(() => null)]); if (!P) return -1;
+  const P = await Promise.race([(store('arremessos-body-hq') === '1' ? loadPoseHQ().catch(() => null).then(x => x || loadPose()) : loadPose()), sleep(150000).then(() => null)]); if (!P) return -1;
   if (tok !== bodyTok) return 0;
   const S = info.samples, ts = info.ts, cts0 = Math.min(...S.slice(0, 64).map(x => x.cts)), tm = x => (x.cts - cts0) / ts;
   const dw0 = info.rot % 180 ? info.h : info.w, dh0 = info.rot % 180 ? info.w : info.h, kf = Math.min(1, 1280 / dw0), FW = Math.round(dw0 * kf), FH = Math.round(dh0 * kf);
   const fc = document.createElement('canvas'); fc.width = FW; fc.height = FH; const fx = fc.getContext('2d', { willReadFrequently: false });
   const cc = document.createElement('canvas'), cx2 = cc.getContext('2d');
   const k480 = FW / 480;
-  const plan = s => { const T = []; for (let t = s.t - 1.6; t < s.t - 0.5; t += 0.18) T.push(t); for (let t = s.t - 0.5; t <= s.t + 0.8501; t += 0.066) T.push(t); return T; };
+  /* quadros: denso (todos os quadros, ~30 por segundo) no segundo e meio antes da soltura, onde acontecem drible, troca de mão, passada e salto; se o celular ficar lento, volta ao modo leve */
+  let slow = BODY_DENSE === 0; const msF = []; const plan = s => { const T = [];
+    if (slow) { for (let t = s.t - 1.6; t < s.t - 0.5; t += 0.18) T.push(t); for (let t = s.t - 0.5; t <= s.t + 0.8501; t += 0.066) T.push(t); return T; }
+    for (let t = s.t - 2.0; t < s.t - 1.2; t += 0.1) T.push(t); for (let t = s.t - 1.2; t < s.t + 0.4; t += 0.033) T.push(t); for (let t = s.t + 0.4; t <= s.t + 0.8501; t += 0.066) T.push(t); return T; };
   let C = null; // trecho atual: { want, wi, F, crop, cw, ch }
   const onFrame = fr => { try {
     if (!C) return; const vt = fr.timestamp / 1e6 - cts0 / ts;
@@ -7754,7 +7759,7 @@ async function bodyPass(file, info, cfg, tok, onShot) {
     cx2.drawImage(fc, C.cs[0] * k480, C.cs[1] * k480, C.cw, C.ch, 0, 0, cc.width, cc.height);
     if (GAIN) { const im = cx2.getImageData(0, 0, cc.width, cc.height); boost(im.data); cx2.putImageData(im, 0, 0); }
     poseTs += 40;
-    const res = P.detectForVideo(cc, poseTs), lm = res && res.landmarks && res.landmarks[0];
+    const t0p = performance.now(), res = P.detectForVideo(cc, poseTs), lm = res && res.landmarks && res.landmarks[0]; msF.push(performance.now() - t0p); if (!slow && msF.length === 60) { const md = msF.slice().sort((a, b) => a - b)[30]; if (md > 130) { slow = true; POSE_LOG.push('celular lento (' + Math.round(md) + ' ms por quadro): modo leve'); } }
     C.F.push({ t: vt, lm: lm ? lm.map(q => ({ x: crop[0] + q.x * crop[2], y: crop[1] + q.y * crop[3], v: q.visibility == null ? 1 : q.visibility })) : null, w: wOf(res) });
   } finally { fr.close(); } };
   let dec = null; const mkDec = () => { try { if (dec) dec.close(); } catch (e) {} dec = BODY_DEC = new VideoDecoder({ output: onFrame, error: () => {} }); dec.configure(cfg); };
