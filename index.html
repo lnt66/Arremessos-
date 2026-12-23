@@ -1427,7 +1427,7 @@ $('luz').value = store('arremessos-luz') || 'auto'; $('luz').onchange = e => sto
 const FNORM = 0.4552; // distância focal ÷ largura da imagem, medida no seu vídeo de referência (aro de 0,45 m a 7 m)
 let camAutoD = null;
 try { // versão do app: aparece embaixo do título; quando você volta ao app e há versão nova publicada, ele recarrega sozinho (se não estiver analisando nem ao vivo)
-const APPV = '2026-12-22.9';
+const APPV = '2026-12-22.10';
 setTimeout(() => { const el = document.getElementById('appV'); if (el) el.textContent = 'Versão ' + APPV; }, 0);
 async function appUpd() { try { if (!/github\.io$/.test(location.hostname) || document.hidden) return; if (typeof running !== 'undefined' && running) return; if (typeof live !== 'undefined' && live) return; if (typeof PRE !== 'undefined' && PRE) return; if (typeof markMode !== 'undefined' && markMode) return; if (typeof fast !== 'undefined' && fast) return;
   const t = await (await fetch(location.pathname, { cache: 'no-store' })).text(), m = t.match(/const APPV = '([^']+)'/); if (!m || m[1] === APPV) return;
@@ -2365,7 +2365,7 @@ let per = 0, openDet = null, mapMode = 'cur', mapView = store('arremessos-mapa-v
 // ---------- valores fisicamente impossíveis são anulados (não entram em recordes, médias, conquistas nem mapa) ----------
 // recorde de salto sem medida maluca: ignora o que passa muito do seu normal (e tudo acima de 60 cm)
 function jCut(v) { const a = v.filter(x => x != null && isFinite(x) && x > 0).sort((x, y) => x - y); if (a.length < 8) return 60; const q1 = a[Math.floor(a.length * 0.25)], q3 = a[Math.floor(a.length * 0.75)]; return Math.min(60, q3 + 2 * Math.max(4, q3 - q1)); }
-function plaus() { const H = MYH(); return { rMin: 1.2, rMax: Math.min(3.6, H * 1.33 + 0.95), jMax: 60, dMax: 8 }; } /* na sua quadra não existe arremesso acima de 8 m */ // salto num arremesso acima de 60 cm não é real (erro de medida) // soltura: no máximo o alcance em pé + o maior salto possível
+function plaus() { const H = MYH(); return { rMin: 1.2, rMax: Math.min(3.6, H * 1.33 + 0.95), jMax: 60, dMax: 7 }; } /* na sua quadra não existe arremesso acima de 7 m */ // salto num arremesso acima de 60 cm não é real (erro de medida) // soltura: no máximo o alcance em pé + o maior salto possível
 function saneBody(b) {
   if (!b || typeof b !== 'object') return b; const L = plaus(), H = MYH(); let o = b; const set = (k, v) => { if (o === b) o = { ...b }; o[k] = v; };
   const bad = (v, lo, hi) => v != null && !(isFinite(v) && v >= lo && v <= hi);
@@ -2380,14 +2380,14 @@ function saneShot(x) { // arremesso guardado no histórico (lista compacta)
   if (x[11]) { const b = saneBody(x[11]); if (b !== x[11]) { cp(); o[11] = b; } }
   return o;
 }
-/* pedido seu (22/12/2026): os arremessos já guardados acima de 7 m perdem a distância (medida errada). Vale só para os treinos até esta data; os novos seguem o limite de 8 m */
+/* pedido seu (22/12/2026): os arremessos já guardados acima de 7 m perdem a distância (medida errada). Vale para todo o histórico: 7 m é o máximo da quadra */
 const RESET7 = '2026-12-23T03:00:00Z';
-function reset7() { let n = 0; hist = hist.map(h => { if (!h || !Array.isArray(h.shots) || !(String(h.date || '') < RESET7)) return h; let d = 0; const S = h.shots.map(x => { if (Array.isArray(x) && x[1] != null && x[1] > 7) { const y = x.slice(); y[1] = y[2] = y[3] = null; if (y.length > 12) y[12] = null; d++; return y; } return x; }); if (!d) return h; n += d; return { ...h, shots: S }; }); return n; }
+function reset7() { let n = 0; hist = hist.map(h => { if (!h || !Array.isArray(h.shots)) return h; let d = 0; const S = h.shots.map(x => { if (Array.isArray(x) && x[1] != null && x[1] > 7) { const y = x.slice(); y[1] = y[2] = y[3] = null; if (y.length > 12) y[12] = null; d++; return y; } return x; }); if (!d) return h; n += d; return { ...h, shots: S }; }); return n; }
 function saneHist() { let ch = 0; hist = hist.map(h => { if (!h || !Array.isArray(h.shots)) return h; let d = 0; const S = h.shots.map(x => { const y = saneShot(x); if (y !== x) d++; return y; }); if (!d) return h; ch += d; return { ...h, shots: S }; }); return ch; }
 const unpack = x => ({ made: !!x[0], geo: x[1] == null ? null : Object.assign({ dist: x[1], dx: x[2], dz: x[3] }, x[12] ? { cx: x[12][0], cy: x[12][1], u: x[12][2] ? 1 : 0 } : {}), t: x[4] || 0, fixed: !!x[5], manual: !!x[6], fv: x[7] || null, p: x[8], rev: !!x[9], doubt: !!x[10], body: x[11] || null, arc: x[13] || null, mv: x[14] ? { ty: x[14][0] || null, fl: x[14][1] ? x[14][1].split(',') : [], nd: x[14][2] < 0 ? null : x[14][2], po: x[14][3] < 0 ? null : x[14][3], u: !!x[14][4], pose: x[14][5], mk: x[14][6] || null, uf: x[14][7] ? 1 : 0, xt: x[14][8] != null ? x[14][8] : null, fv: x[14][9] || null, cf: x[14][10] || null } : null });
 const pc = (c, a) => a ? Math.round(100 * c / a) + '%' : '–';
 /* distância por metro (1 m, 2 m, 3 m…), e o lance livre separado */
-const exK = (d, ll) => d == null || d > 8 ? null : (ll || (d >= 4.1 && d <= 4.3 && ll !== false)) && Math.abs(d - 4.2) < 0.35 ? 4.2 : Math.round(d);
+const exK = (d, ll) => d == null || d > 7 ? null : (ll || (d >= 4.1 && d <= 4.3 && ll !== false)) && Math.abs(d - 4.2) < 0.35 ? 4.2 : Math.round(d);
 const exL = k => k === 4.2 ? 'Lance livre (4,2 m)' : k === 0 ? 'Debaixo da cesta' : k + ' m';
 const isLLs = s => !!(s && s.mv && (s.mv.fl || []).includes('llp')), isLLx = x => { const m = x && x[14]; return !!(m && String(m[1] || '').split(',').includes('llp')); };
 function zonesHTML(list) {
@@ -2444,7 +2444,7 @@ function renderHistNow() {
   const shots = H.flatMap(h => (h.shots || []).map(unpack));
   const bestS = H.filter(h => h.a >= 5).reduce((b, h) => !b || h.c / h.a > b.c / b.a ? h : b, null);
   const days = H.length;
-  const DD = shots.filter(x => x.geo && x.geo.dist != null && x.geo.dist <= 8).map(x => x.geo.dist), mdd = DD.length ? DD.reduce((a, b) => a + b, 0) / DD.length : null;
+  const DD = shots.filter(x => x.geo && x.geo.dist != null && x.geo.dist <= 7).map(x => x.geo.dist), mdd = DD.length ? DD.reduce((a, b) => a + b, 0) / DD.length : null;
   $('hMore').innerHTML = H.length ? `${mdd != null ? `<div><b>${mdd.toFixed(1).replace('.', ',')} m</b>distância média</div>` : ''}<div><b>${Math.round(ta / H.length)}</b>arremessos por treino</div><div><b>${bestS ? pc(bestS.c, bestS.a) : '–'}</b>melhor treino${bestS ? ' (' + esc(new Date(bestS.date).toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' })) + ')' : ''}</div><div><b>${days}</b>${days === 1 ? 'dia treinado' : 'dias treinados'}</div>` : '';
   const last = H.slice(0, 15).reverse();
   $('evo').innerHTML = last.length ? '<div class="evo">' + last.map(h => { const p = h.a ? Math.round(100 * h.c / h.a) : 0; return `<div title="${+h.c || 0}/${+h.a || 0}"><span>${p}%</span><i style="height:${p}%"></i></div>`; }).join('') + '</div><div class="evol">' + last.map(h => `<span>${esc(new Date(h.date).toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' }))}</span>`).join('') + '</div>'
@@ -2916,7 +2916,7 @@ function renderRecs(H) {
   const S = H.filter(h => (h.a || 0) > 0).slice().sort((a, b) => a.date < b.date ? -1 : 1);
   if (!S.length) { $('recs').innerHTML = '<p class="note">Aparece depois do primeiro treino.</p>'; return; }
   const P = (c, a) => a ? Math.round(100 * c / a) + '%' : '–', dd = iso => esc(new Date(iso).toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit', year: '2-digit' }));
-  const shots = h => (h.shots || []).map(x => ({ m: !!x[0], d: x[1], dx: x[2], dz: x[3], t: x[4], b: x[11] || null, cx: x[12] ? x[12][0] : null, cy: x[12] ? x[12][1] : null, ll: isLLx(x) }));
+  const shots = h => (h.shots || []).map(x => ({ m: !!x[0], d: x[1] != null && x[1] > 7 ? null : x[1], dx: x[2], dz: x[3], t: x[4], b: x[11] || null, cx: x[12] ? x[12][0] : null, cy: x[12] ? x[12][1] : null, ll: isLLx(x) }));
   const dur = h => h.dur || (() => { const L = shots(h); return L.length > 1 ? L[L.length - 1].t - L[0].t + 20 : 0; })();
   const fmtH = s => { s = Math.round(s); const h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60); return h ? `${h} h ${String(m).padStart(2, '0')} min` : m ? `${m} min` : `${s} s`; };
   const runs = L => { let c = 0, e = 0, bc = 0, be = 0; for (const x of L) { if (x.m) { c++; e = 0; } else { e++; c = 0; } bc = Math.max(bc, c); be = Math.max(be, e); } return [bc, be]; };
@@ -2988,7 +2988,7 @@ function renderRecs(H) {
       const am = av(mk), as = av(ms); if (am != null && as != null && am - as > 0.3) html += '<p class="note">Suas cestas têm o arco mais alto que os erros: arco alto funciona para você.</p>';
     } }
   { const g = {}; for (const h of S) for (const x of shots(h)) { if (x.d == null) continue; const k = exK(x.d, x.ll); if (k == null) continue; (g[k] = g[k] || [0, 0]); g[k][0]++; g[k][1] += x.m; }
-    const ks = Object.keys(g).map(Number).sort((a, b) => a - b), md = (() => { const D = S.flatMap(h => shots(h)).filter(x => x.d != null && x.d <= 8).map(x => x.d); return D.length ? D.reduce((a, b) => a + b, 0) / D.length : null; })();
+    const ks = Object.keys(g).map(Number).sort((a, b) => a - b), md = (() => { const D = S.flatMap(h => shots(h)).filter(x => x.d != null && x.d <= 7).map(x => x.d); return D.length ? D.reduce((a, b) => a + b, 0) / D.length : null; })();
     html += `<h3>Por distância</h3>${md != null ? `<p class="note" style="margin:0 0 6px">Distância média dos seus arremessos: <b>${md.toFixed(1).replace('.', ',')} m</b></p>` : ''}<div class="scroll"><table class="wk rt"><tbody>${ks.map(k => `<tr><td>${exL(k)}</td><td><b>${P(g[k][1], g[k][0])}</b></td><td><small>${g[k][1]}/${g[k][0]}</small></td></tr>`).join('')}</tbody></table></div>`; }
   html += `<h3>Por lado</h3><div class="scroll"><table class="wk rt"><tbody>${grp(sideK, ['Esquerda', 'Centro', 'Direita'])}</tbody></table></div>`;
   html += `<h3>Por horário</h3><div class="scroll"><table class="wk rt"><tbody>${grp(perK, ['Manhã', 'Tarde', 'Noite'])}</tbody></table></div>`;
@@ -3898,7 +3898,7 @@ function calLearn() { try { const P = A.shots.filter(s => s.plan && s.gm0 && s.g
     const w0 = Math.min(o.n, 150), w1 = P2.length; o.a = (o.a * w0 + f.a * w1) / (w0 + w1); o.b = (o.b * w0 + f.b * w1) / (w0 + w1); o.n = w0 + w1; o.e0 = +err0.toFixed(2); o.e1 = +err1.toFixed(2); o.date = new Date().toISOString(); store('arremessos-dcalib', JSON.stringify(o));
     return { n: P2.length, e0: err0, e1: err1 }; } catch (e) { console.error(e); return null; } }
 function applyGeo() { const dm = plaus().dMax; for (const s of A.shots) { if (s.geo && s.geo.u) continue; const g0 = shotGeo(s); s.gm0 = g0; const g = lineSnap(calApply(g0)); s.gm = g;
-  if (s.plan) { s.geo = { ...s.plan, chk: 0 }; } else if (g && g.dist <= dm && s.mv && (s.mv.fl || []).includes('llp') && Math.abs(g.dist - 4.2) < 0.9) s.geo = { ...g, cx: 0, cy: 4.2, dx: 0, dz: 4.2, dist: 4.2, ll: 1 }; /* lance livre: na marca */ else if (g && g.dist <= dm) s.geo = g.dist > 7 ? { ...g, chk: 1 } : g; /* entre 7 e 8 m: provável erro de leitura, fica para conferir */ else if (s.geo && !(s.geo.dist <= dm)) s.geo = null;
+  if (s.plan) { s.geo = { ...s.plan, chk: 0 }; } else if (g && g.dist <= dm && s.mv && (s.mv.fl || []).includes('llp') && Math.abs(g.dist - 4.2) < 0.9) s.geo = { ...g, cx: 0, cy: 4.2, dx: 0, dz: 4.2, dist: 4.2, ll: 1 }; /* lance livre: na marca */ else if (g && g.dist <= dm) s.geo = g; else if (s.geo && !(s.geo.dist <= dm)) s.geo = null;
   if (s.body && !s.body.hf && s.body.hv) { const nh = handRule(s.body.hv, s.geo && s.geo.dist); if (nh !== s.body.h) s.body = Object.assign({}, s.body, { h: nh }); } } } // a mão segue a distância final // distância impossível para a quadra: anulada
 // lugar do arremesso: pelos pés; se a cabeça (nariz ou topo do corpo) discordar muito, vale a cabeça, que não some no reflexo nem sai da imagem
 async function footView(i) { /* mostra o quadro e o ponto que o app usou para medir o lugar */
@@ -5039,7 +5039,7 @@ function liveTalk(sh, S) {
   let run = 0, mseq = 0; for (const x of upto) { run = x.made ? run + 1 : 0; if (run > mseq) mseq = run; }
   const best = upto.filter(x => x.made && x.geo && x.geo.dist != null).reduce((m, x) => Math.max(m, x.geo.dist), -1), avgN = L => L.length ? L.reduce((t, v) => t + v, 0) / L.length : null;
   // recordes de todos os treinos (sem contar o de agora)
-  if (talkMem.recD == null) { let d = 0, sq = 0; for (const h of histS()) { if (cur && h.id === cur.id) continue; let r = 0; for (const x of (h.shots || [])) { if (x[0] && x[1] != null && x[1] <= 11) d = Math.max(d, x[1]); r = x[0] ? r + 1 : 0; sq = Math.max(sq, r); } } talkMem.recD = d; talkMem.recS = sq; }
+  if (talkMem.recD == null) { let d = 0, sq = 0; for (const h of histS()) { if (cur && h.id === cur.id) continue; let r = 0; for (const x of (h.shots || [])) { if (x[0] && x[1] != null && x[1] <= 7) d = Math.max(d, x[1]); r = x[0] ? r + 1 : 0; sq = Math.max(sq, r); } } talkMem.recD = d; talkMem.recS = sq; }
   let recD = null, recS = null; const d0 = sh.geo && sh.geo.dist; if (sh.made && d0 != null && talkMem.recD > 0 && d0 > talkMem.recD + 0.2) { recD = d0; talkMem.recD = d0; } if (sh.made && talkMem.recS >= 3 && seq > talkMem.recS) { recS = seq; talkMem.recS = seq; }
   const zs = [['perto', 0, 2], ['média', 2, 4.5], ['longe', 4.5, 99]].map(([n, lo, hi]) => { const Z = G.filter(x => x.geo.dist >= lo && x.geo.dist < hi); return [n, Z.filter(x => x.made).length, Z.length]; });
   const J = upto.map(x => x.body && x.body.j).filter(v => v != null), TP = upto.map(x => x.body && x.body.tp).filter(v => v != null), min = (performance.now() - startT) / 60000;
@@ -5392,7 +5392,7 @@ function achStats() {
   const days = [...new Set(H.map(h => { const t = new Date(h.date); t.setHours(0, 0, 0, 0); return t.getTime(); }))].sort((a, b) => a - b);
   let ds = days.length ? 1 : 0, dsb = ds; for (let i = 1; i < days.length; i++) { ds = Math.round((days[i] - days[i - 1]) / 864e5) === 1 ? ds + 1 : 1; dsb = Math.max(dsb, ds); } st.dayStreak = dsb; st.days = days.length;
   const wk = {}; for (const t of days) { const k = weekStart(t).getTime(); wk[k] = (wk[k] || 0) + 1; } st.weekDays = Math.max(0, ...Object.values(wk));
-  st.far = S.filter(x => x.made && x.geo && x.geo.dist >= 5).length; st.longest = Math.max(0, ...S.filter(x => x.made && x.geo).map(x => x.geo.dist));
+  st.far = S.filter(x => x.made && x.geo && x.geo.dist >= 5).length; st.longest = Math.max(0, ...S.filter(x => x.made && x.geo && x.geo.dist != null && x.geo.dist <= 7).map(x => x.geo.dist));
   st.layups = S.filter(x => x.made && x.geo && x.geo.dist < 1.6).length;
   st.maxSess = Math.max(0, ...H.map(h => h.a || 0)); st.maxMin = Math.max(0, ...H.map(h => (h.dur || 0) / 60));
   st.morning = H.some(h => new Date(h.date).getHours() < 8); st.night = H.some(h => new Date(h.date).getHours() >= 20);
@@ -5464,7 +5464,7 @@ const ACH_FAM = [ // [id, categoria, ícone, nome, descrição com {n}, valor, d
   ['esq', 'zon', '⬅️', 'Lado esquerdo', '{n} cestas pela esquerda', s => s.sL, [10, 25, 50, 100, 250, 500, 1000, 2500]],
   ['cen', 'zon', '⬆️', 'De frente', '{n} cestas de frente para a cesta', s => s.sC, [10, 25, 50, 100, 250, 500, 1000, 2500]],
   ['dir', 'zon', '➡️', 'Lado direito', '{n} cestas pela direita', s => s.sR, [10, 25, 50, 100, 250, 500, 1000, 2500]],
-  ['lng', 'zon', '🚀', 'Cesta longa', 'cesta de {n} m', s => Math.floor(s.longest * 100) / 100, [3, 3.5, 4, 4.5, 5, 5.5, 6, 6.5, 6.75, 7, 7.24]],
+  ['lng', 'zon', '🚀', 'Cesta longa', 'cesta de {n} m', s => Math.floor(s.longest * 100) / 100, [3, 3.5, 4, 4.5, 5, 5.5, 6, 6.5, 7]],
   ['band', 'zon', '🏃', 'Infiltrador', '{n} bandejas certas', s => s.layups, [5, 10, 25, 50, 100, 250, 500, 1000]],
   ['ftl', 'zon', '🎳', 'Na linha', '{n} lances livres certos (pés na linha, parado)', s => s.ftl, [5, 10, 25, 50, 100, 250, 500, 1000]],
   ...Object.entries({ parado: '🧍', jumper: '🦘', stepback: '↩️', fadeaway: '🌬️', oneleg: '🦩', turnaround: '🔄', sidestep: '↔️', floater: '🎈', gancho: '🪝', bandeja: '🏃' }).map(([k, ic]) => ['ty' + k, 'mov', ic, MVT[k], '{n} cestas: ' + MVT[k].toLowerCase(), s => s['ty_' + k] || 0, [5, 25, 100, 250]]),
