@@ -1434,7 +1434,7 @@ $('luz').value = store('arremessos-luz') || 'auto'; $('luz').onchange = e => sto
 const FNORM = 0.4552; // distância focal ÷ largura da imagem, medida no seu vídeo de referência (aro de 0,45 m a 7 m)
 let camAutoD = null;
 try { // versão do app: aparece embaixo do título; quando você volta ao app e há versão nova publicada, ele recarrega sozinho (se não estiver analisando nem ao vivo)
-const APPV = '2026-12-23.4';
+const APPV = '2026-12-23.5';
 setTimeout(() => { const el = document.getElementById('appV'); if (el) el.textContent = 'Versão ' + APPV; }, 0);
 async function appUpd() { try { if (!/github\.io$/.test(location.hostname) || document.hidden) return; if (typeof running !== 'undefined' && running) return; if (typeof live !== 'undefined' && live) return; if (typeof PRE !== 'undefined' && PRE) return; if (typeof markMode !== 'undefined' && markMode) return; if (typeof fast !== 'undefined' && fast) return;
   const t = await (await fetch(location.pathname, { cache: 'no-store' })).text(), m = t.match(/const APPV = '([^']+)'/); if (!m || m[1] === APPV) return;
@@ -4550,7 +4550,7 @@ async function calibRun() {
 const VC = { r: null, on: false, del: [] };
 const vcN = t => String(t || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
 function vcStart() {
-  VC.del = []; if (!AV.cmd) return; const SR = window.SpeechRecognition || window.webkitSpeechRecognition; if (!SR) { msg('Este navegador não tem reconhecimento de voz (use o Chrome).'); return; }
+  VC.del = []; if (!AV.cmd && !arguments[0]) return; if (VC.on) return; const SR = window.SpeechRecognition || window.webkitSpeechRecognition; if (!SR) { msg('Este navegador não tem reconhecimento de voz (use o Chrome).'); return; }
   const r = new SR(); r.lang = 'pt-BR'; r.continuous = true; r.interimResults = false; VC.on = true; VC.r = r;
   r.onresult = e => { for (let i = e.resultIndex; i < e.results.length; i++) if (e.results[i].isFinal) { try { vcCmd(e.results[i][0].transcript); } catch (x) { console.error(x); } } };
   r.onend = () => { if (VC.on && live) setTimeout(() => { try { r.start(); } catch (e) {} }, 250); };
@@ -5118,12 +5118,13 @@ function renderAvProgs() { try { renderGv(); } catch (e) { console.error(e); } c
     + `<details style="${DS}"><summary style="${SM}">⚙️ Opções do treino</summary><div style="padding:6px 0 10px"><label style="display:flex;gap:8px;align-items:center;margin:4px 0"><input type="checkbox" id="guia6" ${USE6() ? 'checked' : ''}> <span><b>Usar a linha de 6 m</b> <small>(desligado, todo bloco de 6 m vira 4 m)</small></span></label>
     <label style="display:flex;gap:8px;align-items:center;margin:8px 0"><b>Arremessos por treino:</b> ${so('guiaQt', GQ(), [[0, 'o do treino'], [50, '50'], [75, '75'], [100, '100'], [150, '150'], [200, '200'], [300, '300']])}</label>
     <label style="display:flex;gap:8px;align-items:center;margin:8px 0"><b>Descanso entre blocos:</b> ${so('guiaRest', GREST(), [[0, 'sem'], [20, '20 s'], [40, '40 s'], [60, '1 min']])}</label>
-    <label style="display:flex;gap:8px;align-items:center;margin:8px 0"><input type="checkbox" id="guiaSt" style="flex:none;width:22px;height:22px" ${GSTATS() ? 'checked' : ''}> <span><b>Salvar as estatísticas direto do ao vivo</b> <small>(cesta ou erro aproximado e a distância que o treino pediu; no fim você confere bloco por bloco)</small></span></label>
+    <label style="display:flex;gap:8px;align-items:center;margin:8px 0"><input type="checkbox" id="guiaSt" style="flex:none;width:22px;height:22px" ${GSTATS() ? 'checked' : ''}> <span><b>Salvar as estatísticas direto do ao vivo</b> <small>(cesta ou erro de cada arremesso, a distância e o tipo que o treino pediu — ou que você falou no treino livre)</small></span></label>
+    <label style="display:flex;gap:8px;align-items:center;margin:8px 0"><input type="checkbox" id="guiaConf" style="flex:none;width:22px;height:22px" ${store('arremessos-guia-conf') === '1' ? 'checked' : ''}> <span><b>Conferir as cestas antes de salvar</b> <small>(desligado: salva sozinho e deixa um botão para ajustar)</small></span></label>
     <label style="display:flex;gap:8px;align-items:center;margin:8px 0;flex-wrap:wrap"><b>Contagem:</b> ${so('guiaSens', GSENS(), [[1, 'mais sensível (conta a menos? use esta)'], [0, 'normal'], [-1, 'mais rígida (conta a mais? use esta)']])}</label>
 </div></details>`;
   for (const b of el.querySelectorAll('[data-ag]')) b.onclick = () => { const p = L[+b.dataset.ag]; try { USO[p.id] = (USO[p.id] || 0) + 1; store('arremessos-prog-uso', JSON.stringify(USO)); } catch (e) {} progStart(p); };
   $('guia6').onchange = e => store('arremessos-guia-6', e.target.checked ? '1' : '0'); 
-  $('guiaQt').onchange = e => { store('arremessos-guia-qt', e.target.value); renderAvProgs(); }; $('guiaSens').onchange = e => store('arremessos-guia-sens', e.target.value); $('guiaSt').onchange = e => store('arremessos-guia-stats', e.target.checked ? '1' : '0');
+  $('guiaQt').onchange = e => { store('arremessos-guia-qt', e.target.value); renderAvProgs(); }; $('guiaSens').onchange = e => store('arremessos-guia-sens', e.target.value); $('guiaSt').onchange = e => store('arremessos-guia-stats', e.target.checked ? '1' : '0'); $('guiaConf').onchange = e => store('arremessos-guia-conf', e.target.checked ? '1' : '0');
   for (const b of el.querySelectorAll('[data-gk]')) b.onclick = () => { const k = b.dataset.gk, sel = k === 'rel' ? $('gsRel') : k === 'seq' ? $('gsSeq') : null; gameStart(k, sel && sel.value); };
   if ($('planGo')) $('planGo').onclick = () => { const p = PROGS.find(x => x.id === PLANO[new Date().getDay()][1]); if (p) progStart(p); };
   if ($('resNo')) $('resNo').onclick = () => { store('arremessos-guia-resume', ''); renderAvProgs(); };
@@ -5266,14 +5267,14 @@ async function liveStart() {
   }, 1000);
 }
 // ---------- GUIA: salvar no Histórico (sempre) e, se pedir, já nas estatísticas, com conferência rápida por bloco ----------
-const GSTATS = () => store('arremessos-guia-stats') === '1';
+const GSTATS = () => store('arremessos-guia-stats') !== '0';
 function gGeo(st) { /* lugar do arremesso = o que o treino pediu */ if (!st || !st.d) return null; const d = st.dm || { p: 2, m: 4, l: 6, ll: 4.2, b: 0.8 }[st.d] || 4, c = (st.cue || '').toLowerCase();
   let a = st.sd == null || st.d === 'll' ? 0 : st.sd === 1 ? 0 : (/canto/.test(c) ? 80 : /45/.test(c) ? 45 : 55) * (st.sd === 0 ? -1 : 1); const r = a * Math.PI / 180, cx = d * Math.sin(r), cy = d * Math.cos(r); return { dist: d, cx, cy }; }
-function gPack(made, st, t) { const g = gGeo(st), fl = st && st.d === 'll' ? 'llp' : ''; return [made ? 1 : 0, g ? +g.dist.toFixed(2) : null, g ? +g.cx.toFixed(2) : null, g ? +g.cy.toFixed(2) : null, +(+t || 0).toFixed(1), 1, 1, null, null, 1, 0, null, g ? [+g.cx.toFixed(2), +g.cy.toFixed(2), 1] : null, null, ['', fl, -1, -1, 0, 0, null, 0, null, null, null]]; }
+function gPack(made, st, t) { const g = gGeo(st), pm = st ? (st.ty ? { ty: st.ty, fl: st.d === 'll' ? ['llp'] : [] } : planMv(st)) : null, fl = st && st.d === 'll' ? 'llp' : (pm && pm.fl ? pm.fl.join(',') : ''); return [made ? 1 : 0, g ? +g.dist.toFixed(2) : null, g ? +g.cx.toFixed(2) : null, g ? +g.cy.toFixed(2) : null, +(+t || 0).toFixed(1), 1, 1, null, null, 1, 0, null, g ? [+g.cx.toFixed(2), +g.cy.toFixed(2), 1] : null, null, [pm && pm.ty || '', fl, -1, -1, 0, 0, null, 0, null, null, null]]; }
 function guiaFinish(P) {
   try { if (!cur) return; const n = GTT.length, mk = HZ.mk || [], gmin = Math.round((performance.now() - startT) / 60000), name = P ? P.p.name : GAME ? GAME.name : 'treino livre';
-    const B = P ? P.p.st.map((st, i) => { const a = (P.res[i] || {}).a || 0, M = mk.filter(x => x.bi === i); return { st, a, c: Math.min(a, M.filter(x => x.made).length), T: M.map(x => x.t) }; }).filter(b => b.a > 0)
-      : [{ st: null, a: n, c: Math.min(n, mk.filter(x => x.made).length), T: mk.map(x => x.t) }];
+    const B = P ? P.p.st.map((st, i) => { const a = (P.res[i] || {}).a || 0, M = mk.filter(x => x.bi === i); return { st, a, c: Math.min(a, M.filter(x => x.made).length), T: M.map(x => x.t), K: M.map(x => !!x.made) }; }).filter(b => b.a > 0)
+      : [{ st: null, a: n, c: Math.min(n, mk.filter(x => x.made).length), T: mk.map(x => x.t), K: mk.map(x => !!x.made) }];
     const id = cur.id, base = { id, date: cur.date, src: `Guia: ${name} · ${n} arremessos · ${gmin} min`, ga: n, gmin, dur: gmin * 60, cam: +$('cam').value || 7, a: n, c: 0, shots: [], noStats: true, guia: 1 };
     const put = o => { const i = hist.findIndex(h => h.id === o.id); if (i >= 0) hist[i] = o; else hist.push(o); localHist = hist.slice(); lsSave(); try { renderHist(); render(); } catch (e) {} };
     put(base); GLAST = id; if (!GSTATS() || !n) return;
@@ -5284,8 +5285,12 @@ function guiaFinish(P) {
       for (const x of box.querySelectorAll('[data-gm]')) x.onclick = () => { const b = B[+x.dataset.gm]; if (b.c > 0) b.c--; draw(); };
       for (const x of box.querySelectorAll('[data-gp]')) x.onclick = () => { const b = B[+x.dataset.gp]; if (b.c < b.a) b.c++; draw(); };
       box.querySelector('#gNo').onclick = () => box.remove();
-      box.querySelector('#gSv').onclick = () => { const shots = []; for (const b of B) for (let k = 0; k < b.a; k++) shots.push(gPack(k < b.c, b.st, b.T[k] != null ? b.T[k] : 0));
-        put({ ...base, src: `Ao vivo: ${name} · ${gmin} min`, noStats: undefined, a: A2, c: C2, shots, lv: 1 }); box.remove(); msg(`✓ Salvo nas estatísticas: ${C2} de ${A2} (${A2 ? Math.round(100 * C2 / A2) : 0}%). Se enviar o vídeo deste treino, a análise do vídeo fica no lugar deste.`); }; };
+      box.querySelector('#gSv').onclick = () => { saveB(); box.remove(); }; };
+    const saveB = () => { const A2 = B.reduce((t, b) => t + b.a, 0), C2 = B.reduce((t, b) => t + b.c, 0), shots = [];
+      for (const b of B) { const K = Array.from({ length: b.a }, (_, k) => b.K && b.K[k] != null ? b.K[k] : false); let dif = b.c - K.filter(Boolean).length; for (let k = K.length - 1; k >= 0 && dif !== 0; k--) { if (dif > 0 && !K[k]) { K[k] = true; dif--; } else if (dif < 0 && K[k]) { K[k] = false; dif++; } }
+        for (let k = 0; k < b.a; k++) shots.push(gPack(K[k], b.st, b.T[k] != null ? b.T[k] : 0)); }
+      put({ ...base, src: `Ao vivo: ${name} · ${gmin} min`, noStats: undefined, a: A2, c: C2, shots, lv: 1 }); return [C2, A2]; };
+    if (store('arremessos-guia-conf') !== '1') { const [c2, a2] = saveB(); setTimeout(() => { msg(`✓ Salvo nas estatísticas: ${c2} de ${a2} (${a2 ? Math.round(100 * c2 / a2) : 0}%), com lugar e tipo de cada arremesso. <button id="gAdj" style="min-height:40px;margin-left:6px">Ajustar cestas</button>`, true); const ab = $('gAdj'); if (ab) ab.onclick = () => { draw(); document.body.appendChild(box); }; }, 2500); return; }
     draw(); setTimeout(() => document.body.appendChild(box), 2500);
   } catch (e) { console.error(e); } }
 var GLAST = null;
@@ -6049,6 +6054,7 @@ const PROGS = [
     { ...ST(1, 'l', 10), cue: 'Linha de 6, de frente.', s6: { d: 'm', cue: 'Linha de 4, de frente, um passo atrás.' } }, { ...ST(0, 'l', 10), cue: 'Linha de 6, pela esquerda.', s6: { d: 'm', cue: 'Linha de 4, pela esquerda, um passo atrás.' } },
     { sd: null, d: 'll', n: 15, cue: 'Lances livres: 15, como no jogo.' }] },
   // ---- dinâmicos: mudam de lugar e de movimento o tempo todo, como num treino de profissional ----
+  { id: 'livre_voz', free: 1, name: '🗣️ Livre: você fala o lugar', desc: 'Arremesse do jeito que quiser. Antes de mudar de lugar, fale alto: "quatro esquerda", "seis frente", "dois direita", "lance livre", "bandeja", "três metros"… e, se quiser, o tipo: "jumper", "step back", "pull-up", "parado". Todo arremesso depois disso fica com esse lugar e esse tipo. Corrija falando "errei", "foi cesta" ou "anula". Precisa do microfone ligado.', mode: 'count', st: [{ sd: 1, d: 'm', dm: 4, n: 99999, cue: 'Começando na linha de 4, de frente.' }] },
   { id: 'din_media', pro: 1, avgUp: 1, name: '📏 Subir a média de distância', desc: 'O app pega a sua média de distância dos últimos 30 dias, põe uma meta um pouco acima e monta blocos de 10 que vão afastando (2, 3, 4, 5 e 6 m). A cada bloco a voz diz a média do treino, quanto falta para a meta e de que distância precisam ser os próximos. Use a quantidade escolhida acima (padrão 100).', mode: 'count', st: [{ sd: 1, d: 'm', n: 10 }] },
   { id: 'din_surpresa', pro: 1, gen: 1, name: 'Treino surpresa (dinâmico)', desc: 'Cada vez é diferente: o app sorteia blocos de 5 arremessos com lugar e movimento variados (parado, auto-passe, um drible, recuando, longe, lance livre). Use a quantidade escolhida acima (padrão 100).', mode: 'count', st: [ST(1, 'p', 5)] },
   { id: 'din_curry', pro: 1, name: 'Dinâmico estilo Curry (150)', desc: 'Ritmo alto e muita variação: forma com uma mão, auto-passe dos dois lados, um drible para a direita e para a esquerda, recuando, linha de 6 depois de correr, e 2 lances livres entre os blocos. 150 arremessos.', mode: 'count', st: [
@@ -6792,11 +6798,12 @@ function restAfter(P) { /* descanso entre blocos: pausa a contagem e avisa quand
 const USE6 = () => store('arremessos-guia-6') !== '0';
 function progStart(p, rs) {
   if (!p) return;
-  if (p.fixed) {} else if (p.avgUp) { const G = genAvgUp(GQ() || 100); p = { ...p, st: G.st, goal: G.goal }; } else if (p.gen) { let st = genSurpresa(p.gq || GQ() || 100); if (p.phys) { const EX = ['Antes de cada arremesso, sprint driblando até a linha de 6 e volta.', 'Antes de cada arremesso, 3 saltos com a bola acima da cabeça.', 'Antes de cada arremesso, deslize de lado driblando, ida e volta na linha de 2.', 'Antes do bloco: 10 agachamentos com a bola no peito.', 'Antes de cada arremesso, 5 dribles entre as pernas.']; st = st.map((b, i) => ({ ...b, cue: EX[(i + Math.floor(Math.random() * 5)) % 5] + ' Depois: ' + (b.cue || stName(b)) })); } p = { ...p, st }; } else if (GQ() && p.mode === 'count' && !p.coach && !p.pers && !p.game && !p.fin && !p.metas && !p.quick) p = scaleProg(p, GQ());
+  if (p.fixed) {} else if (p.avgUp) { const G = genAvgUp(GQ() || 100); p = { ...p, st: G.st, goal: G.goal }; } else if (p.gen) { let st = genSurpresa(p.gq || GQ() || 100); if (p.phys) { const EX = ['Antes de cada arremesso, sprint driblando até a linha de 6 e volta.', 'Antes de cada arremesso, 3 saltos com a bola acima da cabeça.', 'Antes de cada arremesso, deslize de lado driblando, ida e volta na linha de 2.', 'Antes do bloco: 10 agachamentos com a bola no peito.', 'Antes de cada arremesso, 5 dribles entre as pernas.']; st = st.map((b, i) => ({ ...b, cue: EX[(i + Math.floor(Math.random() * 5)) % 5] + ' Depois: ' + (b.cue || stName(b)) })); } p = { ...p, st }; } else if (GQ() && p.mode === 'count' && !p.free && !p.coach && !p.pers && !p.game && !p.fin && !p.metas && !p.quick) p = scaleProg(p, GQ());
+  if (p.free) { p = { ...p, st: p.st.map(x => ({ ...x })) }; setTimeout(() => vcStart(true), 1500); }
   if (!p.fixed && p.st && !p.coach && !p.pers && p.st.some(x => x.s6 || x.d === 'l')) { const u6 = USE6(); /* sem a linha de 6: todo bloco de 6 m de qualquer treino do ao vivo vira 4 m */
     const to4 = c => String(c || '').replace(/da linha de 6 metros|da linha de 6/gi, 'de um passo atrás da linha de 4').replace(/até a linha de 6 metros|até a de 6 metros|até a linha de 6|até a de 6/gi, 'até um passo atrás da linha de 4').replace(/na linha de 6|linha de 6/gi, 'linha de 4, um passo atrás,').replace(/a de 6\b/gi, 'a de 4').replace(/6 metros/gi, '4 metros');
     p = { ...p, st: p.st.map(x => { if (u6) { if (!x.s6) return x; const y = { ...x }; delete y.s6; return y; } if (x.s6) { const y = { ...x, ...x.s6 }; delete y.s6; return y; } return x.d === 'l' ? { ...x, d: 'm', cue: to4(x.cue) } : x; }) }; }
-  if (p.mode === 'count' && !p.coach && !p.pers && !p.game && !p.fin && p.st && !p.st.some(x => x.fin2)) p = { ...p, st: [...p.st, { sd: null, d: 'll', n: 1, fin2: 1, cue: 'Para terminar: acerte um lance livre. O treino só acaba quando entrar.' }] }; /* todo treino termina com uma cesta */
+  if (p.mode === 'count' && !p.free && !p.coach && !p.pers && !p.game && !p.fin && p.st && !p.st.some(x => x.fin2)) p = { ...p, st: [...p.st, { sd: null, d: 'll', n: 1, fin2: 1, cue: 'Para terminar: acerte um lance livre. O treino só acaba quando entrar.' }] }; /* todo treino termina com uma cesta */
   PROG = { p, i: 0, a: 0, c: 0, out: 0, res: p.st.map(() => ({ a: 0, c: 0, out: 0 })), started: false, t0: 0, done: false, voz: CO_VOZ ? 1 : 0 }; CO_VOZ = 0; if (rs) PROG.rs = rs;
   document.body.dataset.t = 'treino'; for (const x of $('tabs').children) x.classList.toggle('on', x.dataset.t === 'treino');
   liveStart();
@@ -6814,7 +6821,7 @@ function progBegin() { // chamado quando o aro está pronto
   if (PROG.rs) { const r = PROG.rs; PROG.rs = null; PROG.i = Math.min(r.i, PROG.p.st.length - 1); PROG.res = r.res; PROG.a = r.a || 0; PROG.c = r.c || 0; const s2 = PROG.p.st[PROG.i], R2 = PROG.res[PROG.i] || { a: 0 };
     pgSay(`Continuando ${PROG.p.name}. ${stName(s2)}. ${s2.cue ? cueOf(PROG, s2) + ' ' : ''}${R2.a} de ${s2.n}.`, true); progHud(); return; }
   const st = PROG.p.st[0];
-  if (PROG.p.fin) pgSay(`${HG().intro} ${st.cue}`, true); else if (PROG.p.game) pgSay(`Jogo do ${PN}. Faça ${PROG.p.goal} pontos. Cesta vale 2, de 6 metros vale 3. Primeira jogada: ${st.gname}.`, true); else pgSay(PROG.p.mode === 'time' ? `${PROG.p.name}. Valendo! Você tem ${PROG.p.sec} segundos.` : `${PROG.p.name}. ${st.d === 'b' ? '' : 'Primeira posição: ' + stName(st) + '. '}${st.cue ? cueOf(PROG, st) + movHow(PROG, st) + ' ' : ''}${PROG.p.mode === 'make' ? 'Acerte para avançar.' : st.n + ' arremessos.'}`, true);
+  if (PROG.p.free) pgSay('Treino livre. Quando mudar de lugar, fale alto: por exemplo, quatro esquerda, seis frente, lance livre, ou bandeja. Pode falar o tipo também: jumper, step back. Começando de frente, a 4 metros.', true); else if (PROG.p.fin) pgSay(`${HG().intro} ${st.cue}`, true); else if (PROG.p.game) pgSay(`Jogo do ${PN}. Faça ${PROG.p.goal} pontos. Cesta vale 2, de 6 metros vale 3. Primeira jogada: ${st.gname}.`, true); else pgSay(PROG.p.mode === 'time' ? `${PROG.p.name}. Valendo! Você tem ${PROG.p.sec} segundos.` : `${PROG.p.name}. ${st.d === 'b' ? '' : 'Primeira posição: ' + stName(st) + '. '}${st.cue ? cueOf(PROG, st) + movHow(PROG, st) + ' ' : ''}${PROG.p.mode === 'make' ? 'Acerte para avançar.' : st.n + ' arremessos.'}`, true);
   progHud();
 }
 // ---------- "no lugar?" ANTES de arremessar: parado no ponto, ele diz "pode"; fora, diz para onde ir ----------
@@ -7059,6 +7066,8 @@ function guiaVoice(t) { if (!live || !GUIA_ON) return false;
   if (GAME && !PROG) { if (/\b(foi cesta|era cesta|entrou)\b/.test(t)) return gameFix(true); if (/\b(errei|foi erro|nao entrou|não entrou)\b/.test(t)) return gameFix(false);
     if (GAME.done && /\b(continua|de novo|outra vez|joga)\b/.test(t)) { const k = GAME.k, sp = GAME.spot[0]; gameStart(k, sp); GAME.on = false; gameBegin(); return true; } }
   const P = PROG && PROG.started && !PROG.done && !(PROG.p.pers || PROG.p.coach) ? PROG : null, now = (performance.now() - startT) / 1000;
+  if (P && P.p.free) { const L = freeParse(t); if (L) { freeSet(P, L); return true; } }
+  if (/\b(errei|foi erro|era erro|nao entrou|não entrou|errou)\b/.test(t) || /\b(foi cesta|era cesta|entrou|acertei|cesta)\b/.test(t)) { const mk = HZ.mk || [], last = mk[mk.length - 1]; if (last) { const made = !/\b(errei|foi erro|era erro|nao entrou|não entrou|errou)\b/.test(t); if (last.made !== made) { last.made = made; last.vc = 1; if (P && P.res[last.bi]) { P.res[last.bi].c += made ? 1 : -1; P.c += made ? 1 : -1; } } say(made ? 'Corrigido: cesta.' : 'Corrigido: erro.', true); guiaSave(); return true; } }
   if (/\b(repete|repita|de novo)\b/.test(t)) { say(P ? `${stName(P.p.st[P.i])}. ${cueOf(P, P.p.st[P.i])} ${P.res[P.i].a} de ${P.p.st[P.i].n}.` : `${GTT.length} arremessos.`, true); return true; }
   if (/\b(pausa|pausar|para um pouco)\b/.test(t)) { if (P) P.gpause = 1; GPAUSE = 1; say('Pausado. Diga continua para voltar.', true); return true; }
   if (/\b(continua|continuar|volta|voltar)\b/.test(t)) { if (P) P.gpause = 0; GPAUSE = 0; say(P ? 'Continuando. ' + `${P.res[P.i].a} de ${P.p.st[P.i].n}.` : `Continuando. ${GTT.length} arremessos.`, true); return true; }
@@ -7067,6 +7076,21 @@ function guiaVoice(t) { if (!live || !GUIA_ON) return false;
   if (P && /\b(proximo|próximo|pula|pular)\b/.test(t)) { if (P.i + 1 < P.p.st.length) { P.i++; const ns = P.p.st[P.i]; pgSay(`Próxima: ${stName(ns)}. ${cueOf(P, ns)}${movHow(P, ns)} ${ns.n} arremessos.`, true); progHud(); } else progEnd(false); return true; }
   return false; }
 var GPAUSE = 0;
+/* treino livre falado: "quatro esquerda", "seis frente", "lance livre", "bandeja", "três metros", "jumper", "step back" */
+const NUMW = { um: 1, uma: 1, dois: 2, duas: 2, tres: 3, quatro: 4, cinco: 5, seis: 6, sete: 7 };
+function freeParse(t0) { const t = vcN(t0); let d = null, sd = null, ty = null, ll = false, b = false;
+  if (/lance livre|lances livres|livre/.test(t)) ll = true; else if (/bandeja/.test(t)) b = true;
+  const m = t.match(/\b([1-7])\b|\b(um|uma|dois|duas|tres|quatro|cinco|seis|sete)\b/); if (m && !ll) d = m[1] ? +m[1] : NUMW[m[2]];
+  if (/esquerd/.test(t)) sd = 0; else if (/direit/.test(t)) sd = 2; else if (/frente|meio|centro/.test(t)) sd = 1;
+  for (const [k, re] of [['stepback', /step ?back|passo atras/], ['pullup', /pull ?up|um drible/], ['fadeaway', /fade/], ['catchshoot', /recebe|catch/], ['floater', /floater|flutuante/], ['gancho', /gancho/], ['jumper', /jumper|jump/], ['parado', /parado/]]) if (re.test(t)) { ty = k; break; }
+  if (d == null && sd == null && ty == null && !ll && !b) return null; return { d, sd, ty, ll, b }; }
+function freeSet(P, L) { const cur0 = P.p.st[P.i] || {}; let dm = cur0.dm, sd = cur0.sd, d = cur0.d, ty = cur0.ty || null;
+  if (L.ll) { d = 'll'; dm = 4.2; sd = null; } else if (L.b) { d = 'b'; dm = 0.6; sd = L.sd != null ? L.sd : 1; } else { if (L.d != null) { dm = L.d; d = L.d <= 3 ? 'p' : L.d <= 5 ? 'm' : 'l'; if (cur0.d === 'll' || cur0.d === 'b') sd = 1; } if (L.sd != null) sd = L.sd; }
+  if (L.ty) ty = L.ty; else if (L.ll) ty = 'parado'; else if (L.b) ty = 'bandeja';
+  const lado = sd == null ? '' : ['45 graus à esquerda', 'de frente', '45 graus à direita'][sd], cue = d === 'll' ? 'Lance livre.' : d === 'b' ? `Bandeja${sd === 0 ? ' pela esquerda' : sd === 2 ? ' pela direita' : ''}.` : `${lado}, a ${dm} metros.`;
+  P.p.st.push({ sd, d, dm, n: 99999, cue: cue + (ty ? ' ' + MVT[ty].split(' (')[0] + '.' : ''), ty }); P.res.push({ a: 0, c: 0, out: 0 }); P.i = P.p.st.length - 1;
+  try { GPLAN = P.p.st.map(gGeo); GPMV = P.p.st.map(x => x.ty ? { ty: x.ty, fl: x.d === 'll' ? ['llp'] : [] } : planMv(x)); } catch (e) {}
+  say('Anotado: ' + (d === 'll' ? 'lance livre' : d === 'b' ? 'bandeja' : `${dm} metros${sd == null ? '' : ', ' + ['esquerda', 'frente', 'direita'][sd]}`) + (ty && d !== 'll' && d !== 'b' ? ', ' + MVT[ty].split(' (')[0] : '') + '.', true); progHud(); guiaSave(); }
 // voz: "repete", "pausa", "continua", "mais fácil", "mais difícil", "próximo\"
 function persVoice(t) { const P = PROG; if (!P || !P.p.pers || !P.started) return false; const Q = P.p.P, st = P.p.st[P.i];
   if (/\b(repete|repita|de novo)\b/.test(t)) { pgSay(Q.said || st.cue, true); return true; }
@@ -7615,6 +7639,7 @@ function progShot(sh) {
       if (!ok && $('pgPos').checked) { R.out++; P.out++; const miss = m.ck.find(([, f]) => { try { return !f(sh); } catch (e) { return true; } }); pgSay('Não contou: faltou ' + (miss ? miss[0].replace(/ \(.*\)$/, '').toLowerCase() : 'a jogada') + '.', false); progHud(); return; }
       if (ok) ivN = m.n.split(' (')[0]; } }
   R.a++; R.c += sh.made ? 1 : 0; P.a++; P.c += sh.made ? 1 : 0;
+  if (P.p.free) { const v = GV(); pgSay(v.cada ? `${P.a}.` : '', false); progHud(); return; }
   if (P.p.fin) { if (!sh.made) { pgSay(`Errou. De novo: ${st.gname}.`, false); progHud(); return; }
     P.pts = (P.pts || 0) + (st.pts || 2);
     if (P.i + 1 >= P.p.st.length) { const rec = ai01Rec(), best = !rec || P.a < rec.a; store(pkey('2001'), JSON.stringify(best ? { a: P.a, date: new Date().toISOString() } : rec));
