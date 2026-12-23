@@ -1427,7 +1427,7 @@ $('luz').value = store('arremessos-luz') || 'auto'; $('luz').onchange = e => sto
 const FNORM = 0.4552; // distância focal ÷ largura da imagem, medida no seu vídeo de referência (aro de 0,45 m a 7 m)
 let camAutoD = null;
 try { // versão do app: aparece embaixo do título; quando você volta ao app e há versão nova publicada, ele recarrega sozinho (se não estiver analisando nem ao vivo)
-const APPV = '2026-12-22.7';
+const APPV = '2026-12-22.8';
 setTimeout(() => { const el = document.getElementById('appV'); if (el) el.textContent = 'Versão ' + APPV; }, 0);
 async function appUpd() { try { if (!/github\.io$/.test(location.hostname) || document.hidden) return; if (typeof running !== 'undefined' && running) return; if (typeof live !== 'undefined' && live) return; if (typeof PRE !== 'undefined' && PRE) return; if (typeof markMode !== 'undefined' && markMode) return; if (typeof fast !== 'undefined' && fast) return;
   const t = await (await fetch(location.pathname, { cache: 'no-store' })).text(), m = t.match(/const APPV = '([^']+)'/); if (!m || m[1] === APPV) return;
@@ -2326,7 +2326,7 @@ async function histInit() { // junta o que estiver guardado (IndexedDB, versão 
   if (!a.ok) { IDB.ok = false; fixHandsOnce(); return; }
   const fromDb = a.v || [], old = Array.isArray(b.v) ? b.v : [], ls = lsLoad(), byId = {};
   for (const h of fromDb.concat(old, ls, hist)) if (h && h.id) byId[h.id] = h;
-  hist = Object.values(byId).sort((x, y) => x.date < y.date ? -1 : 1); saneHist(); localHist = hist.slice();
+  hist = Object.values(byId).sort((x, y) => x.date < y.date ? -1 : 1); saneHist(); if (reset7()) { try { setTimeout(lsSave, 500); } catch (e) {} } localHist = hist.slice();
   IDB.saved = new Map(fromDb.map(h => [h.id, byId[h.id] === h ? h : null]));
   await idbFlush();
   if (IDB.ok && IDB.saved.size === hist.length) { if (old.length) await idbReq('kv', 'readwrite', st => st.delete('historico')); try { localStorage.removeItem(LS); } catch (e) {} }
@@ -2380,6 +2380,9 @@ function saneShot(x) { // arremesso guardado no histórico (lista compacta)
   if (x[11]) { const b = saneBody(x[11]); if (b !== x[11]) { cp(); o[11] = b; } }
   return o;
 }
+/* pedido seu (22/12/2026): os arremessos já guardados acima de 7 m perdem a distância (medida errada). Vale só para os treinos até esta data; os novos seguem o limite de 8 m */
+const RESET7 = '2026-12-23T03:00:00Z';
+function reset7() { let n = 0; hist = hist.map(h => { if (!h || !Array.isArray(h.shots) || !(String(h.date || '') < RESET7)) return h; let d = 0; const S = h.shots.map(x => { if (Array.isArray(x) && x[1] != null && x[1] > 7) { const y = x.slice(); y[1] = y[2] = y[3] = null; if (y.length > 12) y[12] = null; d++; return y; } return x; }); if (!d) return h; n += d; return { ...h, shots: S }; }); return n; }
 function saneHist() { let ch = 0; hist = hist.map(h => { if (!h || !Array.isArray(h.shots)) return h; let d = 0; const S = h.shots.map(x => { const y = saneShot(x); if (y !== x) d++; return y; }); if (!d) return h; ch += d; return { ...h, shots: S }; }); return ch; }
 const unpack = x => ({ made: !!x[0], geo: x[1] == null ? null : Object.assign({ dist: x[1], dx: x[2], dz: x[3] }, x[12] ? { cx: x[12][0], cy: x[12][1], u: x[12][2] ? 1 : 0 } : {}), t: x[4] || 0, fixed: !!x[5], manual: !!x[6], fv: x[7] || null, p: x[8], rev: !!x[9], doubt: !!x[10], body: x[11] || null, arc: x[13] || null, mv: x[14] ? { ty: x[14][0] || null, fl: x[14][1] ? x[14][1].split(',') : [], nd: x[14][2] < 0 ? null : x[14][2], po: x[14][3] < 0 ? null : x[14][3], u: !!x[14][4], pose: x[14][5], mk: x[14][6] || null, uf: x[14][7] ? 1 : 0, xt: x[14][8] != null ? x[14][8] : null, fv: x[14][9] || null, cf: x[14][10] || null } : null });
 const pc = (c, a) => a ? Math.round(100 * c / a) + '%' : '–';
@@ -3150,7 +3153,7 @@ $('bForget').onclick = () => {
   $('bForget').dataset.arm = ''; $('bForget').textContent = 'Esquecer a quadra (mudei a câmera)';
   profile = JSON.parse(JSON.stringify(MY_COURT)); saveProfile(); A.relearn(); msg('Voltei para a quadra de referência. Se a câmera mudou de lugar, use "Marcar o aro" depois do próximo vídeo.');
 };
-hist = lsLoad(); if (saneHist()) { try { lsSave(); } catch (e) {} } renderHist(); histInit(); try { renderMarks(); } catch (e) {}
+hist = lsLoad(); if (saneHist() + reset7()) { try { lsSave(); } catch (e) {} } renderHist(); histInit(); try { renderMarks(); } catch (e) {}
 (async () => {
   if (!window.claude || !claude.use) { $('hNote').textContent = 'Histórico guardado neste aparelho.'; return; }
   try {
