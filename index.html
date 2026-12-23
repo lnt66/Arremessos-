@@ -403,7 +403,7 @@ body[data-t="coach"] .coCs{display:flex!important;margin:2px 0 10px;gap:6px}.coC
         <div class="btns"><button class="danger" id="bWipe">Apagar todo o histórico</button></div>
       </div>
       <div class="card" data-tab="perfil">
-        <div id="pfCard"><p class="note">Seu perfil aparece depois do primeiro treino.</p></div>
+        <div id="pfCard"><p class="note">Seu perfil aparece depois do primeiro treino.</p></div><button id="pfFull" style="width:100%;margin-top:8px;min-height:48px;font-size:16px">🃏 Card do jogador completo</button>
       </div>
       <div class="card" data-tab="perfil">
         <h2>Seu formato de jogador</h2>
@@ -1427,7 +1427,7 @@ $('luz').value = store('arremessos-luz') || 'auto'; $('luz').onchange = e => sto
 const FNORM = 0.4552; // distância focal ÷ largura da imagem, medida no seu vídeo de referência (aro de 0,45 m a 7 m)
 let camAutoD = null;
 try { // versão do app: aparece embaixo do título; quando você volta ao app e há versão nova publicada, ele recarrega sozinho (se não estiver analisando nem ao vivo)
-const APPV = '2026-12-22.13';
+const APPV = '2026-12-22.14';
 setTimeout(() => { const el = document.getElementById('appV'); if (el) el.textContent = 'Versão ' + APPV; }, 0);
 async function appUpd() { try { if (!/github\.io$/.test(location.hostname) || document.hidden) return; if (typeof running !== 'undefined' && running) return; if (typeof live !== 'undefined' && live) return; if (typeof PRE !== 'undefined' && PRE) return; if (typeof markMode !== 'undefined' && markMode) return; if (typeof fast !== 'undefined' && fast) return;
   const t = await (await fetch(location.pathname, { cache: 'no-store' })).text(), m = t.match(/const APPV = '([^']+)'/); if (!m || m[1] === APPV) return;
@@ -5284,6 +5284,62 @@ function radarSvg(now, past) {
 }
 function radarVals(A2, g) { const m = L => { const v = L.map(n => A2[n]).filter(x => x != null); return v.length ? Math.round(mean(v)) : null; }; return [m(['Colado na cesta', 'Curta (1–3 m)', 'Bandeja']), m(['Média (3–5 m)', 'Lance livre']), m(['Longa (5 m+)']), g.Mecânica, g.Físico, g.Mental]; }
 let PF_LAST = null;
+var PF_CARD = null;
+function cardStats() { /* números reais do histórico (já sem medidas irreais) */
+  const H = histS(), S = H.flatMap(h => (h.shots || []).map(x => ({ ...unpack(x), ll: isLLx(x) })));
+  const zone = (f) => { const Z = S.filter(f); return Z.length >= 5 ? [Math.round(100 * Z.filter(x => x.made).length / Z.length), Z.length] : null; };
+  const dd = x => x.geo && x.geo.dist != null && x.geo.dist <= 8 ? x.geo.dist : null;
+  const Z = { 'Bandeja': zone(x => dd(x) != null && dd(x) < 1.2), '2 m': zone(x => dd(x) != null && dd(x) >= 1.2 && dd(x) < 3), '4 m': zone(x => dd(x) != null && dd(x) >= 3 && dd(x) < 5 && !x.ll), 'Lance livre': zone(x => x.ll), '6 m': zone(x => dd(x) != null && dd(x) >= 5) };
+  const D = S.map(dd).filter(v => v != null), avgD = D.length ? D.reduce((a, b) => a + b, 0) / D.length : null;
+  const J = S.map(x => x.body && x.body.j).filter(v => v != null && v > 0), T = S.map(x => x.body && x.body.tp).filter(v => v != null), avg = a => a.length ? a.reduce((x, y) => x + y, 0) / a.length : null;
+  const longest = Math.max(0, ...S.filter(x => x.made && dd(x) != null).map(dd));
+  let run = 0, bestRun = 0; for (const h of H) { run = 0; for (const x of h.shots || []) { run = x[0] ? run + 1 : 0; bestRun = Math.max(bestRun, run); } }
+  const a = H.reduce((t, h) => t + (h.a || 0), 0), c = H.reduce((t, h) => t + (h.c || 0), 0), days = new Set(H.map(h => String(h.date || '').slice(0, 10))).size;
+  let M = []; try { M = medals(); } catch (e) {}
+  return { Z, avgD, jAvg: avg(J), jMax: J.length ? Math.max(...J) : null, tp: avg(T), longest: longest || null, bestRun, a, c, n: H.length, days, med: M.filter(m => m[2]), medN: M.length };
+}
+function drawCard() {
+  const C = PF_CARD; if (!C) return null; const K = cardStats(), W = 1080, Hh = 1610, cv = document.createElement('canvas'); cv.width = W; cv.height = Hh; const x = cv.getContext('2d');
+  const F = (w, z) => `${w} ${z}px Barlow, 'Barlow Condensed', Arial, sans-serif`, f1 = v => v == null ? '–' : v.toFixed(1).replace('.', ',');
+  const ovr = C.ovr ?? 0, tier = ovr >= 85 ? ['#f5d77a', '#b8860b', 'LENDA'] : ovr >= 75 ? ['#ffd34d', '#c58a00', 'OURO'] : ovr >= 60 ? ['#dfe6ee', '#8a96a3', 'PRATA'] : ['#e7a46b', '#8b5a2b', 'BRONZE'];
+  // fundo
+  const g = x.createLinearGradient(0, 0, W, Hh); g.addColorStop(0, '#1a1f2b'); g.addColorStop(0.55, '#0f1218'); g.addColorStop(1, '#1d1208'); x.fillStyle = g; x.fillRect(0, 0, W, Hh);
+  x.strokeStyle = tier[0]; x.lineWidth = 10; const rr = (a, b, w, h, r) => { x.beginPath(); x.moveTo(a + r, b); x.arcTo(a + w, b, a + w, b + h, r); x.arcTo(a + w, b + h, a, b + h, r); x.arcTo(a, b + h, a, b, r); x.arcTo(a, b, a + w, b, r); x.closePath(); };
+  rr(24, 24, W - 48, Hh - 48, 44); x.stroke();
+  // quadra ao fundo (arcos de 2, 4 e 6 m)
+  x.save(); x.globalAlpha = 0.06; x.strokeStyle = '#f26b1d'; x.lineWidth = 6; for (const r of [150, 300, 450]) { x.beginPath(); x.arc(W / 2, 140, r, 0.15 * Math.PI, 0.85 * Math.PI); x.stroke(); } x.restore();
+  // nota geral
+  x.fillStyle = tier[0]; x.font = F('800', 210); x.textAlign = 'left'; x.fillText(String(C.ovr ?? '–'), 70, 250);
+  x.font = F('700', 40); x.fillText('GERAL', 80, 305); if (C.dO) { x.fillStyle = C.dO > 0 ? '#4ade80' : '#f87171'; x.fillText(`${C.dO > 0 ? '▲' : '▼'} ${Math.abs(C.dO)} em 30 dias`, 80, 355); }
+  x.fillStyle = tier[1]; rr(W - 330, 80, 260, 70, 35); x.fill(); x.fillStyle = '#111'; x.font = F('800', 40); x.textAlign = 'center'; x.fillText(tier[2], W - 200, 130);
+  x.fillStyle = '#f26b1d'; x.beginPath(); x.arc(W - 200, 260, 78, 0, 7); x.fill(); x.strokeStyle = '#111'; x.lineWidth = 5; x.beginPath(); x.arc(W - 200, 260, 78, 0, 7); x.moveTo(W - 278, 260); x.lineTo(W - 122, 260); x.moveTo(W - 200, 182); x.lineTo(W - 200, 338); x.stroke(); x.beginPath(); x.arc(W - 290, 260, 70, -0.9, 0.9); x.stroke(); x.beginPath(); x.arc(W - 110, 260, 70, Math.PI - 0.9, Math.PI + 0.9); x.stroke();
+  // nome
+  x.textAlign = 'center'; x.fillStyle = '#fff'; let fz = 92; x.font = F('800', fz); const nm = C.name.toUpperCase(); while (x.measureText(nm).width > W - 140 && fz > 50) { fz -= 4; x.font = F('800', fz); } x.fillText(nm, W / 2, 470);
+  x.fillStyle = '#f26b1d'; x.font = F('700', 40); x.fillText(C.arch, W / 2, 525);
+  x.fillStyle = '#aab3bf'; x.font = F('500', 32); x.fillText(`${MYH().toFixed(2).replace('.', ',')} m · 70 kg · ${C.hand || (domHand() === 'E' ? 'canhoto' : 'destro')} · ${C.lvTxt}`, W / 2, 575);
+  if (C.tags && C.tags.length) { x.font = F('500', 28); x.fillText(C.tags.slice(0, 4).join(' · '), W / 2, 618); }
+  // grupos (Arremesso, Mecânica, Físico, Mental, Disciplina)
+  const GK = Object.keys(C.g || {}); const bw = (W - 140) / Math.max(1, GK.length); GK.forEach((k, i) => { const cx = 70 + bw * i + bw / 2, v = C.g[k]; x.fillStyle = 'rgba(255,255,255,0.06)'; rr(cx - bw / 2 + 8, 660, bw - 16, 150, 22); x.fill(); x.fillStyle = v == null ? '#667' : v >= 75 ? '#4ade80' : v >= 55 ? '#ffd34d' : '#f59e66'; x.font = F('800', 72); x.fillText(v ?? '–', cx, 750); x.fillStyle = '#cfd6df'; x.font = F('600', 26); x.fillText(k.toUpperCase(), cx, 790); });
+  // aproveitamento por lugar
+  x.textAlign = 'left'; x.fillStyle = '#fff'; x.font = F('800', 40); x.fillText('APROVEITAMENTO', 70, 880);
+  let y = 920; for (const [k, v] of Object.entries(K.Z)) { x.fillStyle = '#cfd6df'; x.font = F('600', 32); x.fillText(k, 70, y + 30); x.fillStyle = 'rgba(255,255,255,0.08)'; rr(300, y + 6, 560, 30, 15); x.fill(); if (v) { x.fillStyle = v[0] >= 60 ? '#4ade80' : v[0] >= 40 ? '#ffd34d' : '#f59e66'; rr(300, y + 6, Math.max(30, 560 * v[0] / 100), 30, 15); x.fill(); } x.fillStyle = '#fff'; x.textAlign = 'right'; x.font = F('700', 32); x.fillText(v ? `${v[0]}%` : '–', W - 70, y + 30); x.fillStyle = '#7d8794'; x.font = F('500', 22); x.fillText(v ? `${v[1]} arr.` : '', W - 70, y + 56); x.textAlign = 'left'; y += 64; }
+  // números
+  const box = [['Média de distância', K.avgD != null ? f1(K.avgD) + ' m' : '–'], ['Cesta mais longa', K.longest ? f1(K.longest) + ' m' : '–'], ['Salto médio', K.jAvg != null ? Math.round(K.jAvg) + ' cm' : '–'], ['Maior salto', K.jMax != null ? Math.round(K.jMax) + ' cm' : '–'],
+    ['Soltura média', K.tp != null ? f1(K.tp) + ' s' : '–'], ['Cestas seguidas', K.bestRun || '–'], ['Aproveitamento', K.a ? Math.round(100 * K.c / K.a) + '%' : '–'], ['Arremessos', K.a.toLocaleString('pt-BR')]];
+  y = 1250; box.forEach(([k, v], i) => { const w = (W - 140 - 3 * 14) / 4, cx = 70 + (i % 4) * (w + 14), yy = y + Math.floor(i / 4) * 120; x.fillStyle = 'rgba(255,255,255,0.06)'; rr(cx, yy, w, 106, 18); x.fill(); x.textAlign = 'center'; x.fillStyle = '#fff'; x.font = F('800', 44); x.fillText(String(v), cx + w / 2, yy + 54); x.fillStyle = '#9aa4b1'; x.font = F('600', 20); x.fillText(k.toUpperCase(), cx + w / 2, yy + 88); });
+  // rodapé
+  x.textAlign = 'center'; x.fillStyle = '#9aa4b1'; x.font = F('500', 26);
+  x.fillText(`${K.n} treinos · ${K.days} dias · ${K.med.length}/${K.medN} medalhas ${K.med.slice(0, 6).map(m => m[0]).join('')}${C.nba ? ` · parecido com ${C.nba[0]} (${C.nba[1]}%)` : ''}`, W / 2, Hh - 70);
+  x.fillStyle = '#5d6672'; x.font = F('500', 22); x.fillText(`Treina desde ${C.first.toLocaleDateString('pt-BR')} · atualizado em ${new Date().toLocaleDateString('pt-BR')}`, W / 2, Hh - 40);
+  return cv; }
+async function showCard() {
+  renderPerfil(); const cv = drawCard(); if (!cv) { msg('Faça um treino primeiro.'); return; }
+  const ov = document.createElement('div'); ov.style.cssText = 'position:fixed;inset:0;z-index:9999;background:rgba(0,0,0,.92);overflow:auto;padding:12px;text-align:center';
+  const url = cv.toDataURL('image/png'); ov.innerHTML = `<img src="${url}" style="width:100%;max-width:540px;border-radius:14px"><div style="display:flex;gap:8px;max-width:540px;margin:10px auto"><button id="cdSh" style="flex:1;min-height:48px">📤 Compartilhar</button><button id="cdDl" style="flex:1;min-height:48px">⬇️ Baixar</button><button id="cdX" style="flex:1;min-height:48px">Fechar</button></div>`;
+  document.body.appendChild(ov); const fname = `card-${(PF_CARD.name || 'jogador').replace(/\W+/g, '-').toLowerCase()}.png`;
+  ov.querySelector('#cdX').onclick = () => ov.remove();
+  ov.querySelector('#cdDl').onclick = () => { const a = document.createElement('a'); a.href = url; a.download = fname; a.click(); };
+  ov.querySelector('#cdSh').onclick = async () => { try { const b = await new Promise(r => cv.toBlob(r, 'image/png')), f = new File([b], fname, { type: 'image/png' }); if (navigator.canShare && navigator.canShare({ files: [f] })) await navigator.share({ files: [f], title: 'Meu card' }); else ov.querySelector('#cdDl').click(); } catch (e) {} }; }
 function renderPerfil() {
   if (!hist.length) { $('pfCard').innerHTML = '<p class="note">Seu perfil aparece depois do primeiro treino.</p>'; return; }
   const now = new Date(), past = new Date(Date.now() - 30 * 864e5);
@@ -5299,7 +5355,8 @@ function renderPerfil() {
   let nbaTop = null; try { if (M) { const R = NBAP.map(p => ({ p, s: nbaSim(M, p) })).sort((a, b) => b.s - a.s); nbaTop = R[0]; PF_LAST = { R: R.slice(0, 3) }; } } catch (e) {}
   const name = store('arremessos-nome') || 'Seu perfil', first = new Date(hist.slice().sort((a, b) => a.date < b.date ? -1 : 1)[0].date);
   const dO = G.ovr != null && G0.ovr != null ? G.ovr - G0.ovr : null;
-  $('pfCard').innerHTML = `<div class="pcard"><div class="ovr"><div><b>${G.ovr ?? '–'}</b><small>GERAL${dO ? ` ${dO > 0 ? '▲' : '▼'}${Math.abs(dO)}` : ''}</small></div></div><div><h3>${esc(name)}</h3><div class="arch">${esc(arch)}${tags.length ? ' · ' + tags.map(esc).join(' · ') : ''}</div><div class="meta">1,81 m · 70 kg${hand ? ' · ' + hand : ''} · nível ${lv.L + 1} (${LEVELS[Math.min(LEVELS.length - 1, Math.floor(lv.L / 2))]})<br>Treina desde ${esc(first.toLocaleDateString('pt-BR'))} · ${st.sessions} treinos · ${st.shots.toLocaleString('pt-BR')} arremessos${nbaTop ? `<br>Mais parecido na NBA: <b style="color:var(--ink)">${esc(nbaTop.p[0])}</b> (${nbaTop.s}%)` : ''}</div></div></div>
+  PF_CARD = { name: store('arremessos-nome') || 'Jogador', ovr: G.ovr, dO, arch, tags, hand, lvTxt: `Nível ${lv.L + 1} · ${LEVELS[Math.min(LEVELS.length - 1, Math.floor(lv.L / 2))]}`, g: G.g, A: P.A, nba: nbaTop ? [nbaTop.p[0], nbaTop.s] : null, first };
+  $('pfCard').innerHTML = `<div class="pcard"><div class="ovr"><div><b>${G.ovr ?? '–'}</b><small>GERAL${dO ? ` ${dO > 0 ? '▲' : '▼'}${Math.abs(dO)}` : ''}</small></div></div><div><h3>${esc(name)}</h3><div class="arch">${esc(arch)}${tags.length ? ' · ' + tags.map(esc).join(' · ') : ''}</div><div class="meta">${String(MYH().toFixed(2)).replace('.', ',')} m · 70 kg${hand ? ' · ' + hand : ''} · nível ${lv.L + 1} (${LEVELS[Math.min(LEVELS.length - 1, Math.floor(lv.L / 2))]})<br>Treina desde ${esc(first.toLocaleDateString('pt-BR'))} · ${st.sessions} treinos · ${st.shots.toLocaleString('pt-BR')} arremessos${nbaTop ? `<br>Mais parecido na NBA: <b style="color:var(--ink)">${esc(nbaTop.p[0])}</b> (${nbaTop.s}%)` : ''}</div></div></div>
     <div class="recs" style="grid-template-columns:repeat(5,minmax(0,1fr))">${Object.keys(PFG).map(k => `<div style="text-align:center;padding:6px 1px"><small style="font-size:10.5px;letter-spacing:-.2px">${k}</small><b>${G.g[k] ?? '–'}</b></div>`).join('')}</div>`;
   // radar
   $('pfRadar').innerHTML = radarSvg(radarVals(P.A, G.g), radarVals(P0.A, G0.g)) + '<div class="legend" style="justify-content:center"><span><i style="background:#f26b1d"></i>Agora</span><span><i style="background:#3fd0e0"></i>30 dias atrás</span></div><p class="note">Notas de 0 a 99: 50 = bom para treino em casa, 90 = excelente. Sem marcação, por isso não se compara com aproveitamento de jogo.</p>';
@@ -5360,7 +5417,7 @@ function renderPerfil() {
   $('pfTime').innerHTML = `<div class="scroll"><table class="wk rt"><tbody>${ev.slice(0, 25).map(([d, t]) => `<tr><td>${esc(t)}</td><td><small>${esc(new Date(d).toLocaleDateString('pt-BR'))}</small></td></tr>`).join('')}</tbody></table></div>`;
   PF_LAST = Object.assign(PF_LAST || {}, { P, G, name, arch, tags, lv, nbaTop, radar: radarVals(P.A, G.g), radar0: radarVals(P0.A, G0.g) });
 }
-$('pfName').value = store('arremessos-nome') || '';
+$('pfName').value = store('arremessos-nome') || ''; $('pfFull').onclick = () => { try { showCard(); } catch (e) { msg('Não deu para montar o card.'); } };
 $('pfName').onchange = () => { store('arremessos-nome', $('pfName').value.trim()); renderPerfil(); };
 $('pfRep').onclick = async () => { // relatório em imagem
   renderPerfil(); const D = PF_LAST; if (!D || !D.P) return;
