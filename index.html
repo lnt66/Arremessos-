@@ -1427,7 +1427,7 @@ $('luz').value = store('arremessos-luz') || 'auto'; $('luz').onchange = e => sto
 const FNORM = 0.4552; // distância focal ÷ largura da imagem, medida no seu vídeo de referência (aro de 0,45 m a 7 m)
 let camAutoD = null;
 try { // versão do app: aparece embaixo do título; quando você volta ao app e há versão nova publicada, ele recarrega sozinho (se não estiver analisando nem ao vivo)
-const APPV = '2026-12-22.12';
+const APPV = '2026-12-22.13';
 setTimeout(() => { const el = document.getElementById('appV'); if (el) el.textContent = 'Versão ' + APPV; }, 0);
 async function appUpd() { try { if (!/github\.io$/.test(location.hostname) || document.hidden) return; if (typeof running !== 'undefined' && running) return; if (typeof live !== 'undefined' && live) return; if (typeof PRE !== 'undefined' && PRE) return; if (typeof markMode !== 'undefined' && markMode) return; if (typeof fast !== 'undefined' && fast) return;
   const t = await (await fetch(location.pathname, { cache: 'no-store' })).text(), m = t.match(/const APPV = '([^']+)'/); if (!m || m[1] === APPV) return;
@@ -2326,7 +2326,7 @@ async function histInit() { // junta o que estiver guardado (IndexedDB, versão 
   if (!a.ok) { IDB.ok = false; fixHandsOnce(); return; }
   const fromDb = a.v || [], old = Array.isArray(b.v) ? b.v : [], ls = lsLoad(), byId = {};
   for (const h of fromDb.concat(old, ls, hist)) if (h && h.id) byId[h.id] = h;
-  hist = Object.values(byId).sort((x, y) => x.date < y.date ? -1 : 1); saneHist(); if (reset7()) { try { setTimeout(lsSave, 500); } catch (e) {} } localHist = hist.slice();
+  hist = Object.values(byId).sort((x, y) => x.date < y.date ? -1 : 1); saneHist(); if (reset7() + saneOut()) { try { setTimeout(lsSave, 500); } catch (e) {} } localHist = hist.slice();
   IDB.saved = new Map(fromDb.map(h => [h.id, byId[h.id] === h ? h : null]));
   await idbFlush();
   if (IDB.ok && IDB.saved.size === hist.length) { if (old.length) await idbReq('kv', 'readwrite', st => st.delete('historico')); try { localStorage.removeItem(LS); } catch (e) {} }
@@ -2371,7 +2371,7 @@ function saneBody(b) {
   const bad = (v, lo, hi) => v != null && !(isFinite(v) && v >= lo && v <= hi);
   if (bad(b.r, L.rMin, L.rMax)) { set('r', null); set('rr', null); } else if (b.rr != null && bad(b.rr * H, L.rMin, L.rMax)) set('rr', null);
   if (bad(b.j, 0, L.jMax)) { set('j', null); set('jr', null); } else if (bad(b.jr, 0, L.jMax / 100 / H * 1.2)) set('jr', null);
-  if (bad(b.tp, 0.08, 2.5)) set('tp', null); if (bad(b.e, 40, 185)) set('e', null); if (bad(b.k, 20, 185)) set('k', null); if (bad(b.fd, 0, 3)) set('fd', null); if (bad(b.e3, 40, 185)) set('e3', null); if (bad(b.sf, 20, 185)) set('sf', null); if (bad(b.wf, 0, 120)) set('wf', null); if (bad(b.tl, 0, 60)) set('tl', null);
+  if (bad(b.tp, 0.15, 1.8)) set('tp', null); if (bad(b.e, 50, 185)) set('e', null); if (bad(b.k, 40, 185)) set('k', null); if (bad(b.fd, 0, 1.5)) set('fd', null); if (bad(b.pz, 0, 1.2)) set('pz', null); if (bad(b.e3, 40, 185)) set('e3', null); if (bad(b.sf, 20, 185)) set('sf', null); if (bad(b.wf, 0, 120)) set('wf', null); if (bad(b.tl, 0, 60)) set('tl', null);
   return o;
 }
 function saneShot(x) { // arremesso guardado no histórico (lista compacta)
@@ -2383,6 +2383,13 @@ function saneShot(x) { // arremesso guardado no histórico (lista compacta)
 /* pedido seu (22/12/2026): os arremessos guardados acima de 8 m perdem a distância (medida errada). Vale para todo o histórico: 8 m é o limite */
 const RESET7 = '2026-12-23T03:00:00Z';
 function reset7() { let n = 0; hist = hist.map(h => { if (!h || !Array.isArray(h.shots)) return h; let d = 0; const S = h.shots.map(x => { if (Array.isArray(x) && x[1] != null && x[1] > 8) { const y = x.slice(); y[1] = y[2] = y[3] = null; if (y.length > 12) y[12] = null; d++; return y; } return x; }); if (!d) return h; n += d; return { ...h, shots: S }; }); return n; }
+/* filtro pessoal: o que foge muito do seu normal (bem além do seu maior e menor de sempre) é erro de leitura, não entra em médias, recordes nem conquistas */
+const OUTK = ['j', 'r', 'tp', 'e', 'k', 'pz', 'fd', 'e3', 'sf', 'wf', 'tl'];
+function saneOut() { let ch = 0; const V = {}; for (const h of hist) for (const x of (h && h.shots) || []) { const b = Array.isArray(x) && x[11]; if (b) for (const k of OUTK) if (b[k] != null && isFinite(b[k])) (V[k] = V[k] || []).push(b[k]); }
+  const C = {}; for (const k in V) { const a = V[k].sort((x, y) => x - y); if (a.length < 20) continue; const q1 = a[Math.floor(a.length * 0.25)], q3 = a[Math.floor(a.length * 0.75)], w = Math.max(q3 - q1, Math.abs(q3) * 0.05, 1e-3); C[k] = [q1 - 3 * w, q3 + 3 * w]; }
+  if (!Object.keys(C).length) return 0;
+  hist = hist.map(h => { if (!h || !Array.isArray(h.shots)) return h; let d = 0; const S = h.shots.map(x => { const b = Array.isArray(x) && x[11]; if (!b) return x; let nb = null; for (const k in C) if (b[k] != null && (b[k] < C[k][0] || b[k] > C[k][1])) { nb = nb || { ...b }; nb[k] = null; if (k === 'j') nb.jr = null; if (k === 'r') nb.rr = null; } if (!nb) return x; d++; const y = x.slice(); y[11] = nb; return y; }); if (!d) return h; ch += d; return { ...h, shots: S }; });
+  return ch; }
 function saneHist() { let ch = 0; hist = hist.map(h => { if (!h || !Array.isArray(h.shots)) return h; let d = 0; const S = h.shots.map(x => { const y = saneShot(x); if (y !== x) d++; return y; }); if (!d) return h; ch += d; return { ...h, shots: S }; }); return ch; }
 const unpack = x => ({ made: !!x[0], geo: x[1] == null ? null : Object.assign({ dist: x[1], dx: x[2], dz: x[3] }, x[12] ? { cx: x[12][0], cy: x[12][1], u: x[12][2] ? 1 : 0 } : {}), t: x[4] || 0, fixed: !!x[5], manual: !!x[6], fv: x[7] || null, p: x[8], rev: !!x[9], doubt: !!x[10], body: x[11] || null, arc: x[13] || null, mv: x[14] ? { ty: x[14][0] || null, fl: x[14][1] ? x[14][1].split(',') : [], nd: x[14][2] < 0 ? null : x[14][2], po: x[14][3] < 0 ? null : x[14][3], u: !!x[14][4], pose: x[14][5], mk: x[14][6] || null, uf: x[14][7] ? 1 : 0, xt: x[14][8] != null ? x[14][8] : null, fv: x[14][9] || null, cf: x[14][10] || null } : null });
 const pc = (c, a) => a ? Math.round(100 * c / a) + '%' : '–';
@@ -3153,7 +3160,7 @@ $('bForget').onclick = () => {
   $('bForget').dataset.arm = ''; $('bForget').textContent = 'Esquecer a quadra (mudei a câmera)';
   profile = JSON.parse(JSON.stringify(MY_COURT)); saveProfile(); A.relearn(); msg('Voltei para a quadra de referência. Se a câmera mudou de lugar, use "Marcar o aro" depois do próximo vídeo.');
 };
-hist = lsLoad(); if (saneHist() + reset7()) { try { lsSave(); } catch (e) {} } renderHist(); histInit(); try { renderMarks(); } catch (e) {}
+hist = lsLoad(); if (saneHist() + reset7() + saneOut()) { try { lsSave(); } catch (e) {} } renderHist(); histInit(); try { renderMarks(); } catch (e) {}
 (async () => {
   if (!window.claude || !claude.use) { $('hNote').textContent = 'Histórico guardado neste aparelho.'; return; }
   try {
@@ -7272,8 +7279,9 @@ async function jumpTest() {
     const gH = med(B.map(q => q.heel)), air = J.filter(q => q.heel < gH - len * 0.035), dtF = J.length > 1 ? (J[J.length - 1].t - J[0].t) / (J.length - 1) : 0.04;
     const tAir = air.length >= 2 ? air[air.length - 1].t - air[0].t + dtF : null, hF = tAir != null ? 9.81 * tAir * tAir / 8 * 100 : null;
     let hv = up; if (hF != null && hF > 3) hv = Math.min(up, hF * 1.15);
-    const cm = hv > 4 && hv < 80 ? Math.round(hv) : null; R.push(cm); M(cm ? `Salto ${a}: ${cm} cm` : 'Não deu para medir esse.'); say(cm ? `${cm} centímetros.` : 'Não deu para medir.', true); await sleep(2500); }
-  const ok = R.filter(x => x != null); if (!stop) { if (ok.length) { const best = Math.max(...ok); let H = []; try { H = JSON.parse(store('arremessos-salto-teste') || '[]'); } catch (e) {} const prev = H.filter(h => h.best <= 80).length ? Math.max(...H.filter(h => h.best <= 80).map(h => h.best)) : null;
+    let jPrev = []; try { jPrev = JSON.parse(store('arremessos-salto-teste') || '[]').map(h => h.best).filter(v => v > 0 && v <= 70); } catch (e) {} const jTop = jPrev.length >= 3 ? Math.max(...jPrev) + 15 : 70;
+    const cm = hv > 4 && hv <= Math.min(70, jTop) ? Math.round(hv) : null; R.push(cm); M(cm ? `Salto ${a}: ${cm} cm` : 'Não deu para medir esse.'); say(cm ? `${cm} centímetros.` : 'Não deu para medir.', true); await sleep(2500); }
+  const ok = R.filter(x => x != null); if (!stop) { if (ok.length) { const best = Math.max(...ok); let H = []; try { H = JSON.parse(store('arremessos-salto-teste') || '[]'); } catch (e) {} const prev = H.filter(h => h.best <= 70).length ? Math.max(...H.filter(h => h.best <= 70).map(h => h.best)) : null;
       H.push({ date: new Date().toISOString(), best, all: R }); store('arremessos-salto-teste', JSON.stringify(H.slice(-200)));
       M(`Melhor: ${best} cm${prev != null ? (best > prev ? ' · novo recorde!' : ` · recorde ${prev} cm`) : ''}`); say(`Melhor salto: ${best} centímetros.${prev != null && best > prev ? ' Novo recorde!' : ''}`, true); }
     else M('Não consegui medir. Fique mais longe, com o corpo inteiro na imagem.'); }
@@ -7386,7 +7394,7 @@ function renderCoach() {
       ${cats.map(c => `<div style="display:flex;align-items:center;gap:8px;margin-top:10px"><h3 style="flex:1;margin:0">${DR_CAT[c]}</h3><button data-cat="${c}" style="min-height:40px">▶ Bloco todo</button></div>` + DRILLS.filter(d => d.c === c).map(drillRow).join('')).join('')}`; }
   else if (CO_SUB === 'evo') { const Lg = drLog(), wk = Date.now() - 7 * 864e5, mWk = {}; for (const d of Lg) if (new Date(d.date).getTime() >= wk) mWk[d.c] = (mWk[d.c] || 0) + d.sec / 60;
     const days = new Set([...Lg.map(d => d.date.slice(0, 10)), ...hist.filter(x => x.coach).map(x => x.date.slice(0, 10))]); let streak = 0; for (let i = 0; i < 400; i++) { const d = new Date(Date.now() - i * 864e5).toISOString().slice(0, 10); if (days.has(d)) streak++; else if (i) break; }
-    let JT = []; try { JT = JSON.parse(store('arremessos-salto-teste') || '[]').filter(j => j.best <= 80 && afterZ(j.date)); } catch (e) {} // medidas impossíveis antigas ficam de fora const W = coWeak(by);
+    let JT = []; try { JT = JSON.parse(store('arremessos-salto-teste') || '[]').filter(j => j.best <= 70 && afterZ(j.date)); } catch (e) {} // medidas impossíveis antigas ficam de fora const W = coWeak(by);
     const rows = COACH.filter(L => !L.base && L.ok).filter(L => by[L.k]).map(L => { const o = by[L.k], ses = Object.values(o.ses).slice(-6), ev = ses.filter(q => q[1]).map(q => Math.round(100 * q[0] / q[1])), f = Object.entries(o.fix).sort((a, b) => b[1] - a[1])[0];
       const trend = ev.length >= 2 ? ev[ev.length - 1] - ev[0] : null;
       return `<tr><td>${esc(L.n)}</td><td>${L.d === 'm' ? (Lv[L.k] || 0) + 1 : '–'}</td><td>${pct(o.c, o.n)}</td><td>${o.okn ? pct(o.ok, o.okn) : '–'}</td><td>${ev.length >= 2 ? `<small>${ev.join('→')}</small> ${trend > 0 ? '📈' : trend < 0 ? '📉' : ''}` : '–'}</td><td>${f ? FIX_TXT[f[0]] : '✓'}</td></tr>`; }).join('');
