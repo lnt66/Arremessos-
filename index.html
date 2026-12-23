@@ -1427,7 +1427,7 @@ $('luz').value = store('arremessos-luz') || 'auto'; $('luz').onchange = e => sto
 const FNORM = 0.4552; // distância focal ÷ largura da imagem, medida no seu vídeo de referência (aro de 0,45 m a 7 m)
 let camAutoD = null;
 try { // versão do app: aparece embaixo do título; quando você volta ao app e há versão nova publicada, ele recarrega sozinho (se não estiver analisando nem ao vivo)
-const APPV = '2026-12-22.6';
+const APPV = '2026-12-22.7';
 setTimeout(() => { const el = document.getElementById('appV'); if (el) el.textContent = 'Versão ' + APPV; }, 0);
 async function appUpd() { try { if (!/github\.io$/.test(location.hostname) || document.hidden) return; if (typeof running !== 'undefined' && running) return; if (typeof live !== 'undefined' && live) return; if (typeof PRE !== 'undefined' && PRE) return; if (typeof markMode !== 'undefined' && markMode) return; if (typeof fast !== 'undefined' && fast) return;
   const t = await (await fetch(location.pathname, { cache: 'no-store' })).text(), m = t.match(/const APPV = '([^']+)'/); if (!m || m[1] === APPV) return;
@@ -1618,7 +1618,6 @@ function hzStep(src, vw, vh, t) {
   for (let y = 0; y < ch; y++) for (let x = 0; x < cw; x++) { let v = 0; for (let k = -2; k <= 2 && !v; k++) { const Y = y + k; if (Y >= 0 && Y < ch) v = dh[Y * cw + x]; } dd[y * cw + x] = v; }
   if (comps(dd).some(c => c.a > 12 * barea)) HZ.big = t;
   const CB = comps(o).filter(c => c.a >= AMIN * barea && c.a <= 3 * barea && Math.max(c.bw, c.bh) <= 2.6 * ball), ok = CB.some(c => c.cy < rimy);
-  /* esquerda/direita: bola perto da altura do aro, em cm a partir do centro do aro */ for (const c of CB) if (c.cy > rimy - 1.8 * ball && c.cy < rimy + 0.6 * ball) { (HZ.lx = HZ.lx || []).push([t, ((x0 + c.cx * S) - h.cx * vw) / wp * 45]); if (HZ.lx.length > 300) HZ.lx.splice(0, 100); }
   if (ok && t - HZ.big > 0.6) HZ.hits.push(t);
   if (HZ.hits.length >= NEED && t - HZ.last > RFR) { HZ.last = t; HZ.hits = []; HZ.n++; if (HZ.up) HZ.ev.push(t); else guiaHit(t); }
 }
@@ -1645,9 +1644,7 @@ function guiaHit(t) { /* um arremesso percebido pelo contador do aro */
   try { if (fin2) { if (GV().on) say('Vamos ver…', false); } else if (PROG && PROG.started && !PROG.done) progShot(sh); else if (!PROG) liveTalk(sh, []); } catch (e) { console.error(e); }
   const bEnd = !!PROG && (PROG.i !== bi || PROG.done); guiaSave();
   setTimeout(() => { /* cesta ou não: a rede se mexeu logo depois? (testado nos seus vídeos: acerta quase todos) */ if (!live) return; const mx = HZ.ns.filter(q => q[0] >= t - 0.1 && q[0] <= t + 1.8).reduce((m, q) => Math.max(m, q[1]), 0), made = mx >= 0.07;
-    const LX = (HZ.lx || []).filter(q => q[0] >= t - 0.4 && q[0] <= t + 1.2).map(q => q[1]).sort((a, b) => a - b), lr = LX.length >= 2 ? Math.round(LX[LX.length >> 1]) : null;
-    HZ.mk = HZ.mk || []; HZ.mk.push({ t, made, bi, lr });
-    if (GV().lr && lr != null && !(GAME && GAME.on) && Math.abs(lr) < 60) say(Math.abs(lr) <= 4 ? 'Centro.' : `${lr < 0 ? 'Esquerda' : 'Direita'} ${Math.abs(lr)}.`, false); if (GAME && GAME.on && !PROG) { gameShot(made); return; } if (fin2 && PROG && !PROG.done) { finMade(made); return; } if (GV().ce) { const pc = (c, n) => Math.round(100 * c / Math.max(1, n));
+    HZ.mk = HZ.mk || []; HZ.mk.push({ t, made, bi }); if (GAME && GAME.on && !PROG) { gameShot(made); return; } if (fin2 && PROG && !PROG.done) { finMade(made); return; } if (GV().ce) { const pc = (c, n) => Math.round(100 * c / Math.max(1, n));
       let tx = made ? 'Cesta.' : 'Errou.';
       if (bEnd && bi >= 0) { const B = HZ.mk.filter(x => x.bi === bi), c = B.filter(x => x.made).length; tx += ` No bloco: ${c} de ${B.length}, ${pc(c, B.length)} por cento.`; } /* aproveitamento do bloco que acabou */
       const ev = GV().tot || 10, A2 = HZ.mk.length, C2 = HZ.mk.filter(x => x.made).length; if (A2 % ev === 0) tx += ` Aproveitamento: ${C2} de ${A2}, ${pc(C2, A2)} por cento.`; /* do treino todo, de tempo em tempo */
@@ -2368,7 +2365,7 @@ let per = 0, openDet = null, mapMode = 'cur', mapView = store('arremessos-mapa-v
 // ---------- valores fisicamente impossíveis são anulados (não entram em recordes, médias, conquistas nem mapa) ----------
 // recorde de salto sem medida maluca: ignora o que passa muito do seu normal (e tudo acima de 60 cm)
 function jCut(v) { const a = v.filter(x => x != null && isFinite(x) && x > 0).sort((x, y) => x - y); if (a.length < 8) return 60; const q1 = a[Math.floor(a.length * 0.25)], q3 = a[Math.floor(a.length * 0.75)]; return Math.min(60, q3 + 2 * Math.max(4, q3 - q1)); }
-function plaus() { const H = MYH(); return { rMin: 1.2, rMax: Math.min(3.6, H * 1.33 + 0.95), jMax: 60, dMax: 7.5 }; } /* na sua quadra não existe arremesso acima de 7,5 m */ // salto num arremesso acima de 60 cm não é real (erro de medida) // soltura: no máximo o alcance em pé + o maior salto possível
+function plaus() { const H = MYH(); return { rMin: 1.2, rMax: Math.min(3.6, H * 1.33 + 0.95), jMax: 60, dMax: 8 }; } /* na sua quadra não existe arremesso acima de 8 m */ // salto num arremesso acima de 60 cm não é real (erro de medida) // soltura: no máximo o alcance em pé + o maior salto possível
 function saneBody(b) {
   if (!b || typeof b !== 'object') return b; const L = plaus(), H = MYH(); let o = b; const set = (k, v) => { if (o === b) o = { ...b }; o[k] = v; };
   const bad = (v, lo, hi) => v != null && !(isFinite(v) && v >= lo && v <= hi);
@@ -2387,22 +2384,9 @@ function saneHist() { let ch = 0; hist = hist.map(h => { if (!h || !Array.isArra
 const unpack = x => ({ made: !!x[0], geo: x[1] == null ? null : Object.assign({ dist: x[1], dx: x[2], dz: x[3] }, x[12] ? { cx: x[12][0], cy: x[12][1], u: x[12][2] ? 1 : 0 } : {}), t: x[4] || 0, fixed: !!x[5], manual: !!x[6], fv: x[7] || null, p: x[8], rev: !!x[9], doubt: !!x[10], body: x[11] || null, arc: x[13] || null, mv: x[14] ? { ty: x[14][0] || null, fl: x[14][1] ? x[14][1].split(',') : [], nd: x[14][2] < 0 ? null : x[14][2], po: x[14][3] < 0 ? null : x[14][3], u: !!x[14][4], pose: x[14][5], mk: x[14][6] || null, uf: x[14][7] ? 1 : 0, xt: x[14][8] != null ? x[14][8] : null, fv: x[14][9] || null, cf: x[14][10] || null } : null });
 const pc = (c, a) => a ? Math.round(100 * c / a) + '%' : '–';
 /* distância por metro (1 m, 2 m, 3 m…), e o lance livre separado */
-const exK = (d, ll) => d == null || d > 7.5 ? null : (ll || (d >= 4.1 && d <= 4.3 && ll !== false)) && Math.abs(d - 4.2) < 0.35 ? 4.2 : Math.round(d);
+const exK = (d, ll) => d == null || d > 8 ? null : (ll || (d >= 4.1 && d <= 4.3 && ll !== false)) && Math.abs(d - 4.2) < 0.35 ? 4.2 : Math.round(d);
 const exL = k => k === 4.2 ? 'Lance livre (4,2 m)' : k === 0 ? 'Debaixo da cesta' : k + ' m';
 const isLLs = s => !!(s && s.mv && (s.mv.fl || []).includes('llp')), isLLx = x => { const m = x && x[14]; return !!(m && String(m[1] || '').split(',').includes('llp')); };
-/* mapa do aro (como o Noah): cada arremesso vira um ponto — esquerda/direita no aro × altura do arco. Agrupado no meio = arremesso consistente */
-function rimMapHTML(L) { L = L.filter(x => x.lr != null && x.a != null); if (L.length < 5) return '';
-  const sd = v => { const m = v.reduce((a, b) => a + b, 0) / v.length; return Math.sqrt(v.reduce((t, x) => t + (x - m) ** 2, 0) / v.length); }, mean = v => v.reduce((a, b) => a + b, 0) / v.length;
-  const lrs = L.map(x => x.lr), arcs = L.map(x => x.a * 100), mlr = mean(lrs), slr = sd(lrs), sar = sd(arcs), mk = L.filter(x => x.m);
-  const W = 300, H = 170, X = v => W / 2 + Math.max(-40, Math.min(40, v)) / 40 * (W / 2 - 14), Y = cm => H - 14 - Math.max(0, Math.min(120, cm)) / 120 * (H - 28);
-  const dots = L.slice(-150).map(x => `<circle cx="${X(x.lr).toFixed(1)}" cy="${Y(x.a * 100).toFixed(1)}" r="4" fill="${x.m ? '#3ddc84' : '#ff5a5a'}" fill-opacity=".75"/>`).join('');
-  const side = v => Math.abs(v) < 2 ? 'no centro' : `${Math.abs(Math.round(v))} cm para a ${v > 0 ? 'direita' : 'esquerda'}`;
-  const nota = slr <= 6 ? 'ótima' : slr <= 10 ? 'boa' : slr <= 15 ? 'regular' : 'para melhorar';
-  return `<h3>Mapa do aro: esquerda/direita e arco</h3><svg viewBox="0 0 ${W} ${H}" style="width:100%;max-width:420px;background:#0e1117;border-radius:10px" role="img" aria-label="Mapa do aro">
-    <line x1="${W / 2}" y1="6" x2="${W / 2}" y2="${H - 10}" stroke="#ff8a00" stroke-dasharray="4 4"/><line x1="${X(-22.5)}" y1="${H - 12}" x2="${X(22.5)}" y2="${H - 12}" stroke="#ff8a00" stroke-width="3"/>
-    <text x="6" y="14" fill="#889" font-size="10">arco alto</text><text x="6" y="${H - 18}" fill="#889" font-size="10">arco baixo</text><text x="${W - 6}" y="${H - 18}" fill="#889" font-size="10" text-anchor="end">direita →</text><text x="${W / 2 - 6}" y="${H - 18}" fill="#889" font-size="10" text-anchor="end">← esquerda</text>${dots}</svg>
-    <div class="scroll"><table class="wk rt"><tbody><tr><td>Onde a bola chega, em média</td><td><b>${side(mlr)}</b></td><td></td></tr><tr><td>Variação esquerda/direita</td><td><b>±${Math.round(slr)} cm</b></td><td><small>${nota}</small></td></tr><tr><td>Variação do arco</td><td><b>±${Math.round(sar)} cm</b></td><td></td></tr>${mk.length >= 3 ? `<tr><td>Nas cestas</td><td><b>${side(mean(mk.map(x => x.lr)))}</b></td><td><small>±${Math.round(sd(mk.map(x => x.lr)))} cm</small></td></tr>` : ''}</tbody></table></div>
-    <p class="note">Os sistemas profissionais de arremesso mostram que o que mais separa os grandes arremessadores é acertar sempre o mesmo ponto de esquerda/direita, e logo depois repetir o mesmo arco. Quanto mais juntos os pontos, melhor.${Math.abs(mlr) >= 5 ? ` Você costuma ir ${mlr > 0 ? 'para a direita' : 'para a esquerda'}: alinhe o cotovelo e o pé do arremesso com o aro.` : ''}</p>`; }
 function zonesHTML(list) {
   const M = {}; for (const s of list) { if (!s.geo || s.geo.dist == null) continue; const k = exK(s.geo.dist, isLLs(s)); if (k == null) continue; (M[k] = M[k] || { k, a: 0, c: 0 }).a++; if (s.made) M[k].c++; }
   const Z = Object.values(M).sort((a, b) => a.k - b.k).map(z => ({ n: exL(z.k), a: z.a, c: z.c }));
@@ -2457,12 +2441,12 @@ function renderHistNow() {
   const shots = H.flatMap(h => (h.shots || []).map(unpack));
   const bestS = H.filter(h => h.a >= 5).reduce((b, h) => !b || h.c / h.a > b.c / b.a ? h : b, null);
   const days = H.length;
-  const DD = shots.filter(x => x.geo && x.geo.dist != null && x.geo.dist <= 7.5).map(x => x.geo.dist), mdd = DD.length ? DD.reduce((a, b) => a + b, 0) / DD.length : null;
+  const DD = shots.filter(x => x.geo && x.geo.dist != null && x.geo.dist <= 8).map(x => x.geo.dist), mdd = DD.length ? DD.reduce((a, b) => a + b, 0) / DD.length : null;
   $('hMore').innerHTML = H.length ? `${mdd != null ? `<div><b>${mdd.toFixed(1).replace('.', ',')} m</b>distância média</div>` : ''}<div><b>${Math.round(ta / H.length)}</b>arremessos por treino</div><div><b>${bestS ? pc(bestS.c, bestS.a) : '–'}</b>melhor treino${bestS ? ' (' + esc(new Date(bestS.date).toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' })) + ')' : ''}</div><div><b>${days}</b>${days === 1 ? 'dia treinado' : 'dias treinados'}</div>` : '';
   const last = H.slice(0, 15).reverse();
   $('evo').innerHTML = last.length ? '<div class="evo">' + last.map(h => { const p = h.a ? Math.round(100 * h.c / h.a) : 0; return `<div title="${+h.c || 0}/${+h.a || 0}"><span>${p}%</span><i style="height:${p}%"></i></div>`; }).join('') + '</div><div class="evol">' + last.map(h => `<span>${esc(new Date(h.date).toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' }))}</span>`).join('') + '</div>'
     : '<p class="note">Aparece depois do primeiro treino.</p>';
-  $('zones').innerHTML = zonesHTML(shots) + (() => { try { return rimMapHTML(shots.map(x => ({ m: x.made, lr: x.arc ? x.arc.lr : null, a: x.arc ? x.arc.a : null }))); } catch (e) { return ''; } })();
+  $('zones').innerHTML = zonesHTML(shots);
   $('sessList').innerHTML = HL.length ? HL.map(h => { const p = pc(h.c, h.a), id = esc(h.id), open = openDet === h.id;
     return `<div class="sess"><div class="d">${h.coach ? '🎙 ' : ''}${esc(fmtD(h.date))}${h.coach ? ' · aula do treinador' + (coachInc() ? '' : ' (fora das estatísticas)') : ''}${cur && (h.ids || [h.id]).includes(cur.id) ? ' · atual' : ''}${(h.ids || [h.id]).every(i => (hist.find(x => x.id === i) || {}).noStats) ? ' · <b style="color:#ffd23f">fora das estatísticas</b>' : ''}<small>${esc(h.src || '')} · ${+h.c || 0} de ${+h.a || 0}${h.fix ? ' · ' + (+h.fix) + ' corrigido' + (h.fix > 1 ? 's' : '') : ''}${(() => { const LL = lsLoadAll().filter(x => x.d === ymd(h.date)); return LL.length ? ' · <b style="color:#ff8a98">🩹 ' + LL.map(x => esc(lsNome(x)) + ' ' + x.i + '/10').join(', ') + '</b>' : ''; })()}${h.part && h.vt ? ' · <b style="color:#ffc531">parou em ' + fmtT(h.vt) + ' (mande o vídeo de novo para continuar)</b>' : ''}</small></div><div class="p">${p}</div><button data-o="${id}">${open ? 'Fechar' : 'Detalhes'}</button><button data-ns="${esc((h.ids || [h.id]).join(','))}">${(h.ids || [h.id]).every(i => (hist.find(x => x.id === i) || {}).noStats) ? '📊 Voltar às estatísticas' : '📊 Tirar das estatísticas'}</button><button data-ls="${ymd(h.date)}">🩹 Lesão</button><button data-v="${id}">Mapa</button><button data-x="${id}">${delArm === h.id ? 'Confirmar apagar' : h.vids > 1 ? 'Apagar os ' + h.vids + ' vídeos' : 'Apagar treino'}</button>${open ? `<label class="row" style="flex:1 1 100%">Dia do treino <input type="date" data-dt="${esc(h.id)}" value="${ymd(h.date)}" style="font:16px Barlow,sans-serif;background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:8px;min-height:40px;padding:0 8px"></label>` : ''}${open && h.vids > 1 ? `<div class="vids" style="flex:1 1 100%"><h3 style="margin:8px 0 4px">Vídeos deste treino</h3>${h.ids.map(k => { const v = hist.find(x => x.id === k); if (!v) return ''; return `<div class="lr lr2"><span>${esc(new Date(v.date).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }))} · ${esc(v.src || 'vídeo')} · ${+v.c || 0} de ${+v.a || 0} <input type="date" data-dt="${esc(k)}" value="${ymd(v.date)}" title="mudar o dia só deste vídeo" style="font:14px Barlow,sans-serif;background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:8px;min-height:34px;padding:0 6px"></span><button data-x="${esc(k)}" class="danger" style="min-height:36px">${delArm === k ? 'Confirmar apagar' : 'Apagar este vídeo'}</button></div>`; }).join('')}</div>` : ''}${open ? sessDetail(h) : ''}</div>`; }).join('')
     : '<p class="note">Nenhum treino ' + (per ? 'neste período.' : 'salvo ainda.') + '</p>';
@@ -2999,10 +2983,9 @@ function renderRecs(H) {
       if (nd >= 5 && dir('C') > dir('L') * 1.5) html += '<p class="note">Você erra mais <b>curto</b>: use mais as pernas e solte um pouco mais alto.</p>';
       else if (nd >= 5 && dir('L') > dir('C') * 1.5) html += '<p class="note">Você erra mais <b>longo</b>: solte com o arco um pouco mais alto e menos força no braço.</p>';
       const am = av(mk), as = av(ms); if (am != null && as != null && am - as > 0.3) html += '<p class="note">Suas cestas têm o arco mais alto que os erros: arco alto funciona para você.</p>';
-      html += rimMapHTML(Aall.map(x => ({ m: x.m, lr: x.a.lr, a: x.a.a })));
     } }
   { const g = {}; for (const h of S) for (const x of shots(h)) { if (x.d == null) continue; const k = exK(x.d, x.ll); if (k == null) continue; (g[k] = g[k] || [0, 0]); g[k][0]++; g[k][1] += x.m; }
-    const ks = Object.keys(g).map(Number).sort((a, b) => a - b), md = (() => { const D = S.flatMap(h => shots(h)).filter(x => x.d != null && x.d <= 7.5).map(x => x.d); return D.length ? D.reduce((a, b) => a + b, 0) / D.length : null; })();
+    const ks = Object.keys(g).map(Number).sort((a, b) => a - b), md = (() => { const D = S.flatMap(h => shots(h)).filter(x => x.d != null && x.d <= 8).map(x => x.d); return D.length ? D.reduce((a, b) => a + b, 0) / D.length : null; })();
     html += `<h3>Por distância</h3>${md != null ? `<p class="note" style="margin:0 0 6px">Distância média dos seus arremessos: <b>${md.toFixed(1).replace('.', ',')} m</b></p>` : ''}<div class="scroll"><table class="wk rt"><tbody>${ks.map(k => `<tr><td>${exL(k)}</td><td><b>${P(g[k][1], g[k][0])}</b></td><td><small>${g[k][1]}/${g[k][0]}</small></td></tr>`).join('')}</tbody></table></div>`; }
   html += `<h3>Por lado</h3><div class="scroll"><table class="wk rt"><tbody>${grp(sideK, ['Esquerda', 'Centro', 'Direita'])}</tbody></table></div>`;
   html += `<h3>Por horário</h3><div class="scroll"><table class="wk rt"><tbody>${grp(perK, ['Manhã', 'Tarde', 'Noite'])}</tbody></table></div>`;
@@ -3351,9 +3334,7 @@ function shotArc(s) { // altura do arco acima do aro, ângulo de saída e para o
   const L = P.filter(p => p.t >= s.t).slice(0, 5); let g = null; if (L.length >= 3) { const p0 = L[0], p1 = L[L.length - 1]; g = Math.round(Math.atan2(p0.y - p1.y, Math.abs(p1.x - p0.x) + 1e-6) * 180 / Math.PI); }
   let d = null;
   if (!s.made) { const sg = Math.sign(P[0].x - h.cx) || 1, q = P.find(p => p.t > ap.t && p.y >= h.y - h.w * 0.2 && Math.abs(p.x - h.cx) < h.w * 3); if (q) { const off = (q.x - h.cx) * sg / h.w; d = off > 0.35 ? 'C' : off < -0.35 ? 'L' : 'A'; } }
-  /* esquerda/direita no aro (como o Noah): onde a bola chega na altura do aro, descendo, em relação ao centro; 45 cm = largura do aro */
-  let lr = null; { const q2 = P.find(p => p.t > ap.t && p.y >= h.y - h.w * 0.12 && Math.abs(p.x - h.cx) < h.w * 1.6); if (q2) lr = Math.round((q2.x - h.cx) / h.w * 45); }
-  return { a: +a.toFixed(2), g, d, lr };
+  return { a: +a.toFixed(2), g, d };
 }
 function setArcs() { for (const s of A.shots) { if (!s.arc) s.arc = shotArc(s); } }
 function setFeet() { const ph = proc.height || 270; for (const s of A.shots) { if (s.foot || s.manual) continue; const F = A.plPts(s.t - 0.7, s.t - 0.15).filter(g => g.pl && g.pl[3] > g.pl[1]), mdn = v => v.slice().sort((x, y) => x - y)[v.length >> 1];
@@ -3914,7 +3895,7 @@ function calLearn() { try { const P = A.shots.filter(s => s.plan && s.gm0 && s.g
     const w0 = Math.min(o.n, 150), w1 = P2.length; o.a = (o.a * w0 + f.a * w1) / (w0 + w1); o.b = (o.b * w0 + f.b * w1) / (w0 + w1); o.n = w0 + w1; o.e0 = +err0.toFixed(2); o.e1 = +err1.toFixed(2); o.date = new Date().toISOString(); store('arremessos-dcalib', JSON.stringify(o));
     return { n: P2.length, e0: err0, e1: err1 }; } catch (e) { console.error(e); return null; } }
 function applyGeo() { const dm = plaus().dMax; for (const s of A.shots) { if (s.geo && s.geo.u) continue; const g0 = shotGeo(s); s.gm0 = g0; const g = lineSnap(calApply(g0)); s.gm = g;
-  if (s.plan) { s.geo = { ...s.plan, chk: 0 }; } else if (g && g.dist <= dm) s.geo = g; else if (s.geo && !(s.geo.dist <= dm)) s.geo = null;
+  if (s.plan) { s.geo = { ...s.plan, chk: 0 }; } else if (g && g.dist <= dm && s.mv && (s.mv.fl || []).includes('llp') && Math.abs(g.dist - 4.2) < 0.9) s.geo = { ...g, cx: 0, cy: 4.2, dx: 0, dz: 4.2, dist: 4.2, ll: 1 }; /* lance livre: na marca */ else if (g && g.dist <= dm) s.geo = g; else if (s.geo && !(s.geo.dist <= dm)) s.geo = null;
   if (s.body && !s.body.hf && s.body.hv) { const nh = handRule(s.body.hv, s.geo && s.geo.dist); if (nh !== s.body.h) s.body = Object.assign({}, s.body, { h: nh }); } } } // a mão segue a distância final // distância impossível para a quadra: anulada
 // lugar do arremesso: pelos pés; se a cabeça (nariz ou topo do corpo) discordar muito, vale a cabeça, que não some no reflexo nem sai da imagem
 async function footView(i) { /* mostra o quadro e o ponto que o app usou para medir o lugar */
@@ -3957,7 +3938,7 @@ function shotGeo(s) {
 }
 // ---------- movimentos: tipo de arremesso, dribles e fintas (bola + esqueleto) ----------
 const MVT = { parado: 'Parado (set shot)', jumper: 'Jumper', catchshoot: 'Catch and shoot (recebe e arremessa)', pullup: 'Pull-up jumper (depois do drible)', onelegjumper: 'One leg jumper (sai de um pé)', stepback: 'Step back', sidestepback: 'Side step back (diagonal)', upunder: 'Up and under (finta e passa)', fadeaway: 'Fadeaway', oneleg: 'Fadeaway de uma perna', turnaround: 'Turnaround', sidestep: 'Side step', bandeja: 'Bandeja', floater: 'Floater', gancho: 'Gancho', skyhook: 'Sky hook (gancho com o braço esticado)' };
-const MVF = { llp: 'no treino de lances livres', pull: 'depois do drible', sem: 'sem drible', cross: 'crossover', hid: 'troca de mão escondida (provável entre as pernas ou por trás)', hes: 'hesitação', pf: 'pump fake', jab: 'jab step', spin: 'giro', euro: 'euro step', rev: 'bandeja reversa', fade: 'caindo para trás', run: 'correndo (runner)', hop: 'jump stop (para nos dois pés)', s12: 'passada 1-2 (stride stop)', one: 'sai de um pé só', two: 'sai dos dois pés', lean: 'inclinado para o lado (leaner)', btl: 'entre as pernas', btb: 'por trás das costas', dbl: 'step back duplo', oneh: 'uma mão só (a outra longe da bola)', quina: 'da quina (canto)', rot: 'rotina de lance livre', pgo: 'finta e um drible (pump and go)', rip: 'rip through (bola cruza o corpo)', dcross: 'crossover duplo', snatch: 'snatch back (puxa a bola para trás)', sham: 'shammgod', pound: 'dribles parado (pound)', piv: 'pivô', dside: 'side step duplo', dream: 'dream shake', fraca: 'mão fraca', scoop: 'scoop (por baixo)', froll: 'finger roll', ldir: 'entrou pela direita', clutch: 'troca de mão no ar', lesq: 'entrou pela esquerda', esc: 'drible de fuga para trás', ins: 'in and out (finta de crossover)' };
+const MVF = { llp: 'lance livre', lla: 'reconhecido pelo lugar e pelo jeito', pull: 'depois do drible', sem: 'sem drible', cross: 'crossover', hid: 'troca de mão escondida (provável entre as pernas ou por trás)', hes: 'hesitação', pf: 'pump fake', jab: 'jab step', spin: 'giro', euro: 'euro step', rev: 'bandeja reversa', fade: 'caindo para trás', run: 'correndo (runner)', hop: 'jump stop (para nos dois pés)', s12: 'passada 1-2 (stride stop)', one: 'sai de um pé só', two: 'sai dos dois pés', lean: 'inclinado para o lado (leaner)', btl: 'entre as pernas', btb: 'por trás das costas', dbl: 'step back duplo', oneh: 'uma mão só (a outra longe da bola)', quina: 'da quina (canto)', rot: 'rotina de lance livre', pgo: 'finta e um drible (pump and go)', rip: 'rip through (bola cruza o corpo)', dcross: 'crossover duplo', snatch: 'snatch back (puxa a bola para trás)', sham: 'shammgod', pound: 'dribles parado (pound)', piv: 'pivô', dside: 'side step duplo', dream: 'dream shake', fraca: 'mão fraca', scoop: 'scoop (por baixo)', froll: 'finger roll', ldir: 'entrou pela direita', clutch: 'troca de mão no ar', lesq: 'entrou pela esquerda', esc: 'drible de fuga para trás', ins: 'in and out (finta de crossover)' };
 function geoK() {
   const F = floorNow(), h = A.hoop; if (!F || !h || !proc.width) return null;
   const ph = proc.height || 270, cd = +$('cam').value || 7; return { f: h.w * cd / 0.45, ph, cd, y0: F.y0 * ph, hc: F.hc };
@@ -4200,7 +4181,17 @@ function classifyAll() {
     from = ((s.f && s.f.tc) || s.ta || s.t + 1) + 0.8;
   }
   try { planMvApply(); } catch (e) {} /* treino guiado: o movimento do plano vale */
+  try { autoLL(); } catch (e) { console.error(e); }
 }
+/* LANCE LIVRE: de frente para a cesta, perto da marca (4,2 m), parado, sem drible-movimento antes; e lances livres costumam vir em série */
+function llLike(s, loose) { if (!s || s.manual || !s.geo || s.geo.dist == null || (s.geo.u && Math.abs(s.geo.dist - 4.2) > 0.6)) return false; const c = toCourt(s.geo), d = Math.hypot(c.x, c.y), ang = Math.abs(Math.atan2(c.x, c.y) * 180 / Math.PI);
+  if (d < (loose ? 3.4 : 3.7) || d > (loose ? 5.0 : 4.7) || ang > (loose ? 20 : 14)) return false; const mv = s.mv || {}, fl = mv.fl || [];
+  if (mv.ty && !['parado', 'jumper', 'catchshoot'].includes(mv.ty)) return false; if (fl.some(f => ['cross', 'btl', 'btb', 'step', 'spin', 'euro', 'run', 'hes', 'pf', 'jab', 'dbl', 'esc', 'fade', 'lean'].includes(f))) return false; return true; }
+function autoLL() { const L = A.shots; let n = 0;
+  for (let i = 0; i < L.length; i++) { const s = L[i]; if (!s.mv) s.mv = { fl: [] }; const fl = s.mv.fl || (s.mv.fl = []); if (fl.includes('llp') && !fl.includes('lla')) continue; /* do treino de lance livre ou do plano: já é */
+    const a = llLike(s, false), nb = [L[i - 1], L[i + 1]].filter(x => x && Math.abs(x.t - s.t) < 25 && llLike(x, true)).length, ok = a || (llLike(s, true) && nb >= 1);
+    if (ok && !fl.includes('llp')) { fl.push('llp', 'lla'); n++; } else if (!ok && fl.includes('lla')) s.mv.fl = fl.filter(f => f !== 'llp' && f !== 'lla'); }
+  if (n) { try { applyGeo(); } catch (e) {} } return n; }
 // banco de jogadas: combinações conhecidas (drible → passada → arremesso) com o nome usado no basquete
 const PLAYS = [
   { n: 'Entre as pernas + side step back', ty: ['sidestepback'], all: ['btl'] },
@@ -4926,7 +4917,7 @@ const INC_BOM = ['Isso aí!', 'Mão quente!', 'Está pegando fogo!', 'Continua a
 let talkMem = { recD: null, recS: null, lastInc: 0, lastDica: 0 };
 function renderGv() { const el = $('gvBox'); if (!el) return; const so = (id, v, L2) => `<select id="${id}" style="min-height:44px;font-size:16px">${L2.map(([k, t]) => `<option value="${k}" ${String(v) === String(k) ? 'selected' : ''}>${t}</option>`).join('')}</select>`;
   el.innerHTML = `<b style="display:block;margin:8px 0 2px">O que ela fala</b>
-    ${[['cada', 'A contagem a cada arremesso ("3 de 10")'], ['avi', 'Avisos do bloco ("metade", "faltam dois")'], ['tec', 'Dicas de técnico ("cotovelo embaixo da bola", "força das pernas"…)'], ['how', 'Como fazer cada movimento, na primeira vez'], ['fim', 'O total no fim do treino'], ['ce', '“Cesta” ou “errou” depois de cada arremesso, com o aproveitamento do bloco e do treino (aproximado; o certo vem do vídeo)'], ['lr', 'Esquerda ou direita no aro depois de cada arremesso, em centímetros (“Centro”, “Direita 8”), como os sistemas profissionais (aproximado; o mapa do aro do vídeo é mais preciso)']].map(([k, t]) => `<label style="display:flex;gap:8px;align-items:center;margin:6px 0"><input type="checkbox" style="flex:none;width:22px;height:22px" data-gv="${k}" ${GV()[k] ? 'checked' : ''}> <span>${t}</span></label>`).join('')}
+    ${[['cada', 'A contagem a cada arremesso ("3 de 10")'], ['avi', 'Avisos do bloco ("metade", "faltam dois")'], ['tec', 'Dicas de técnico ("cotovelo embaixo da bola", "força das pernas"…)'], ['how', 'Como fazer cada movimento, na primeira vez'], ['fim', 'O total no fim do treino'], ['ce', '“Cesta” ou “errou” depois de cada arremesso, com o aproveitamento do bloco e do treino (aproximado; o certo vem do vídeo)']].map(([k, t]) => `<label style="display:flex;gap:8px;align-items:center;margin:6px 0"><input type="checkbox" style="flex:none;width:22px;height:22px" data-gv="${k}" ${GV()[k] ? 'checked' : ''}> <span>${t}</span></label>`).join('')}
     <label style="display:flex;gap:8px;align-items:center;margin:8px 0"><span>Total do treino a cada</span> ${so('gvTot', GV().tot, [[0, 'nunca'], [5, '5 arremessos'], [10, '10 arremessos'], [20, '20 arremessos'], [25, '25 arremessos'], [50, '50 arremessos']])}</label>
     <label style="display:flex;gap:8px;align-items:center;margin:8px 0"><span>Tempo de treino a cada</span> ${so('gvMin', GV().min, [[0, 'nunca'], [5, '5 min'], [10, '10 min'], [15, '15 min']])}</label>
     <p class="note" style="margin:4px 0">A próxima posição e o que fazer nela são sempre falados (com a voz ligada).</p>`;
