@@ -1428,7 +1428,7 @@ $('luz').value = store('arremessos-luz') || 'auto'; $('luz').onchange = e => sto
 const FNORM = 0.4552; // distância focal ÷ largura da imagem, medida no seu vídeo de referência (aro de 0,45 m a 7 m)
 let camAutoD = null;
 try { // versão do app: aparece embaixo do título; quando você volta ao app e há versão nova publicada, ele recarrega sozinho (se não estiver analisando nem ao vivo)
-const APPV = '2026-12-23.1';
+const APPV = '2026-12-23.2';
 setTimeout(() => { const el = document.getElementById('appV'); if (el) el.textContent = 'Versão ' + APPV; }, 0);
 async function appUpd() { try { if (!/github\.io$/.test(location.hostname) || document.hidden) return; if (typeof running !== 'undefined' && running) return; if (typeof live !== 'undefined' && live) return; if (typeof PRE !== 'undefined' && PRE) return; if (typeof markMode !== 'undefined' && markMode) return; if (typeof fast !== 'undefined' && fast) return;
   const t = await (await fetch(location.pathname, { cache: 'no-store' })).text(), m = t.match(/const APPV = '([^']+)'/); if (!m || m[1] === APPV) return;
@@ -3906,7 +3906,7 @@ function calLearn() { try { const P = A.shots.filter(s => s.plan && s.gm0 && s.g
     let o = null; try { o = JSON.parse(store('arremessos-dcalib') || 'null'); } catch (e) {} if (!o || o.k !== DCALK()) o = { k: DCALK(), a: 1, b: 0, n: 0 };
     const w0 = Math.min(o.n, 150), w1 = P2.length; o.a = (o.a * w0 + f.a * w1) / (w0 + w1); o.b = (o.b * w0 + f.b * w1) / (w0 + w1); o.n = w0 + w1; o.e0 = +err0.toFixed(2); o.e1 = +err1.toFixed(2); o.date = new Date().toISOString(); store('arremessos-dcalib', JSON.stringify(o));
     return { n: P2.length, e0: err0, e1: err1 }; } catch (e) { console.error(e); return null; } }
-function applyGeo() { const dm = plaus().dMax; for (const s of A.shots) { if (s.geo && s.geo.u) continue; const g0 = shotGeo(s); s.gm0 = g0; const g = lineSnap(calApply(g0)); s.gm = g;
+function applyGeo() { const dm = plaus().dMax; for (const s of A.shots) { if (s.geo && s.geo.u) continue; const g0 = shotGeo(s); s.gm0 = g0; const g = lineSnap(corrApply(calApply(g0))); s.gm = g;
   if (s.plan) { s.geo = { ...s.plan, chk: 0 }; } else if (g && g.dist <= dm && s.mv && (s.mv.fl || []).includes('llp') && Math.abs(g.dist - 4.2) < 0.9) s.geo = { ...g, cx: 0, cy: 4.2, dx: 0, dz: 4.2, dist: 4.2, ll: 1 }; /* lance livre: na marca */ else if (g && g.dist <= dm) s.geo = g; else if (s.geo && !(s.geo.dist <= dm)) s.geo = null;
   if (s.body && !s.body.hf && s.body.hv) { const nh = handRule(s.body.hv, s.geo && s.geo.dist); if (nh !== s.body.h) s.body = Object.assign({}, s.body, { h: nh }); } } } // a mão segue a distância final // distância impossível para a quadra: anulada
 // lugar do arremesso: pelos pés; se a cabeça (nariz ou topo do corpo) discordar muito, vale a cabeça, que não some no reflexo nem sai da imagem
@@ -4564,32 +4564,62 @@ function ugGeo(k) { if (!k) return null; let d, a; if (k === 'b') { d = 0.6; a =
 function ugKey(s) { const g = s.geo; if (!g || !g.u) return ''; if (g.uk) return g.uk; const d = g.dist; if (d < 1.2) return 'b'; if (Math.abs(d - 4.2) < 0.05 && Math.abs(g.cx) < 0.1) return 'll';
   const m = d < 3 ? 2 : d < 5 ? 4 : 6, sd = sideIdx(toCourt(g)); return m + '_' + sd; }
 function ugSet(s, k) { if (!k) { s.geo = null; try { applyGeo(); } catch (e) {} } else s.geo = ugGeo(k); }
-function revOpen() { if (!A.shots.length) return; let el = $('qrBox'); if (!el) { el = document.createElement('div'); el.id = 'qrBox'; el.style.cssText = 'position:fixed;inset:0;z-index:60;background:rgba(10,14,20,.98);overflow:auto;padding:10px 12px 40px;color:#fff'; el.style.setProperty('display', 'block', 'important'); (document.fullscreenElement || document.body).appendChild(el); } revDraw(); }
+function revOpen() { if (!A.shots.length) return; let el = $('qrBox'); if (!el) { el = document.createElement('div'); el.id = 'qrBox'; el.style.cssText = 'position:fixed;inset:0;z-index:60;background:#0a0e14;overflow:auto;padding:10px 12px 40px;color:#fff'; el.style.setProperty('display', 'block', 'important'); (document.fullscreenElement || document.body).appendChild(el); } revDraw(); }
 function revDraw() {
   const el = $('qrBox'); if (!el) return; const S = A.shots, c = S.filter(x => x.made).length;
   el.innerHTML = `<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;position:sticky;top:-10px;background:#0a0e14;padding:8px 0;z-index:2"><b>🔎 Revisão rápida · ${c}/${S.length}</b><button id="revX" class="primary" style="min-height:44px">✓ Concluir</button></div>
-  <small style="color:var(--mute)">Toque em Cesta/Erro para trocar. Escolha o movimento certo ou toque ✓ se estiver certo — cada um ensina o app.${LP.saved && LP.saved.length ? ' Os movimentos ainda estão sendo analisados…' : ''}</small>` +
+  <small style="color:var(--mute)">▶ Toque na foto para ver o lance. Marque distância, lado, mão e tipo com um toque: o app aprende com cada um. Toque em Cesta/Erro para trocar. Escolha o movimento certo ou toque ✓ se estiver certo — cada um ensina o app.${LP.saved && LP.saved.length ? ' Os movimentos ainda estão sendo analisados…' : ''}</small>` +
   `<div style="display:flex;gap:6px;margin-top:8px"><button id="revAddC" style="min-height:44px;flex:1">＋ Cesta que não contou</button><button id="revAddE" style="min-height:44px;flex:1">＋ Erro que não contou</button></div>` + (vKey() ? `<div style="margin-top:8px;padding:8px;border:1px solid #2b5;border-radius:10px"><small>${(() => { const P = precNow(); return P ? '📏 ' + precTxt(P) : 'Corrigiu tudo? Salve como <b>gabarito</b>: o app passa a medir a própria precisão neste vídeo (contagem, cesta/erro e distância).'; })()}</small><button id="revGab" style="min-height:44px;width:100%;margin-top:6px">📏 Está tudo certo: salvar como gabarito</button></div>` : '') +
   S.map((s, i) => { const mv = s.mv || {}, doubt = !mv.u && (mv.cf === 'baixa' || mv.cf === 'novo');
     return `<div data-i="${i}" style="margin:8px 0;padding:8px;border:1px solid ${doubt ? '#a07800' : '#334'};border-radius:10px">
     ${s.t > 0 && !live ? `<img data-th="${Math.round(s.t * 10)}" alt="" style="width:100%;max-width:320px;aspect-ratio:16/9;border-radius:8px;background:#111;display:block;margin-bottom:6px;visibility:hidden">` : ''}<div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap"><b>#${s.n}</b><span>${s.geo && s.geo.dist != null ? fmtM(s.geo.dist) : '—'}</span>
     <button data-a="m" style="min-height:40px;background:${s.made ? '#1f5e38' : '#6b1f1f'}">${s.made ? '✓ Cesta' : '✕ Erro'}</button>
-    <button data-a="del" style="min-height:40px">${revDel === i ? 'Apagar?' : '🗑'}</button>${doubt ? '<span class="fx" style="background:#7a5a00">❓ confira</span>' : ''}</div>
-    <div style="display:flex;align-items:center;gap:6px;margin-top:6px">📍 <select data-a="ug" style="min-height:40px;flex:1;max-width:70%">${UG_OPT.map(([k, n]) => `<option value="${k}" ${ugKey(s) === k ? 'selected' : ''}>${k ? n : 'Automático' + (s.geo && !s.geo.u ? ' (' + fmtM(s.geo.dist) + ' ' + SIDES[sideIdx(toCourt(s.geo))] + ')' : '')}</option>`).join('')}</select>${s.geo && s.geo.u ? '<small style="color:var(--ok)">✓ corrigido</small>' : ''}</div>
-    <div style="display:flex;align-items:center;gap:6px;margin-top:6px"><select data-a="ty" style="min-height:40px;flex:1;max-width:70%"><option value="">${mv.pose ? '– movimento' : 'sem o corpo'}</option>${Object.entries(MVT).map(([k, v]) => `<option value="${k}" ${mv.ty === k ? 'selected' : ''}>${v}</option>`).join('')}</select>
+    <button data-a="del" style="min-height:40px">${revDel === i ? 'Apagar?' : '🗑'}</button>${doubt ? '<span class="fx" style="background:#7a5a00">❓ confira</span>' : ''}</div>${qkHtml(s)}
+    <div style="display:flex;align-items:center;gap:6px;margin-top:6px"><select data-a="ty" style="min-height:40px;flex:1;max-width:70%"><option value="">${mv.pose ? 'Outro tipo…' : 'Outro tipo…'}</option>${Object.entries(MVT).map(([k, v]) => `<option value="${k}" ${mv.ty === k ? 'selected' : ''}>${v}</option>`).join('')}</select>
     ${mv.u ? '<small style="color:var(--ok)">✓ conferido</small>' : mv.ty ? '<button data-a="ok" style="min-height:40px">✓ Certo</button>' : ''}</div></div>`; }).join('');
-  $('revX').onclick = () => { el.remove(); revDel = null; render(); saveCur(); };
+  $('revX').onclick = () => { el.remove(); revDel = null; try { applyGeo(); } catch (e) {} render(); saveCur(); const n = corrLoad().P.length; if (n) msg(`📐 O app guardou ${n} correções de distância desta câmera e já usa nos arremessos medidos perto desses lugares.`); };
   const gb = $('revGab'); if (gb) gb.onclick = () => { const P = gabSave(); revDraw(); if (P) msg('📏 Gabarito salvo. ' + precTxt(P).replace(/<[^>]+>/g, '')); };
   setTimeout(() => { paintTh(); revThumbs(); }, 50);
-  for (const [id, mk] of [['revAddC', true], ['revAddE', false]]) $(id).onclick = () => { const t = S.length ? S[S.length - 1].t + 1 : 1; A.addManual(mk, t); saveCur(); revDraw(); el.scrollTop = el.scrollHeight; msg('Incluído no fim da lista: escolha o lugar dele (📍).'); };
+  for (const [id, mk] of [['revAddC', true], ['revAddE', false]]) $(id).onclick = () => { const t = S.length ? S[S.length - 1].t + 1 : 1; A.addManual(mk, t); saveCur(); revDraw(); el.scrollTop = el.scrollHeight; msg('Incluído no fim da lista: marque a distância e o lado dele.'); };
   for (const box of el.querySelectorAll('[data-i]')) { const i = +box.dataset.i, s = S[i];
     box.querySelector('[data-a=m]').onclick = () => { A.review(i, !s.made); saveCur(); revDraw(); };
-    box.querySelector('[data-a=ug]').onchange = e => { ugSet(s, e.target.value); render(); saveCur(); revDraw(); };
+    for (const q of box.querySelectorAll('[data-q]')) q.onclick = () => { qkSet(s, q.dataset.q, q.dataset.v); saveCur(); revDraw(); };
+    const im = box.querySelector('img[data-th]'); if (im) im.onclick = () => revClip(im, s);
     box.querySelector('[data-a=del]').onclick = () => { if (revDel !== i) { revDel = i; return revDraw(); } revDel = null; A.remove(i); saveCur(); revDraw(); };
     box.querySelector('[data-a=ty]').onchange = e => { s.mv = Object.assign({ fl: [] }, s.mv || {}, { ty: e.target.value || null, u: 1 }); mvdbAdd(s.mv); saveCur(); revDraw(); };
     const okb = box.querySelector('[data-a=ok]'); if (okb) okb.onclick = () => { s.mv = Object.assign({}, s.mv, { u: 1, uf: 1 }); mvdbAdd(s.mv); saveCur(); revDraw(); }; }
 }
 let revDel = null;
+/* marcação rápida na revisão: distância, lado, mão e tipo com um toque; cada correção ensina o app */
+const QK_D = [['b', 'Bandeja'], [1, '1 m'], [2, '2 m'], [3, '3 m'], [4, '4 m'], ['ll', 'Lance livre'], [5, '5 m'], [6, '6 m'], [7, '7 m']], QK_T = [['parado', 'Parado'], ['jumper', 'Jumper'], ['catchshoot', 'Recebe e arremessa'], ['pullup', 'Pull-up'], ['stepback', 'Step back'], ['fadeaway', 'Fadeaway'], ['bandeja', 'Bandeja'], ['floater', 'Floater'], ['gancho', 'Gancho']];
+function qkSide(s) { const g = s.geo; if (!g || g.dist == null) return 1; if (g.uk === 'll' || g.ll) return 1; return sideIdx(toCourt(g)); }
+function qkDist(s) { const g = s.geo; if (!g || g.dist == null || !g.u) return null; if (g.ll || g.uk === 'll') return 'll'; if (g.dist < 0.9) return 'b'; return Math.round(g.dist); }
+function qkHtml(s) { const b = (q, v, on, t) => `<button data-q="${q}" data-v="${v}" style="min-height:40px;padding:0 10px;${on ? 'background:#f26b1d;color:#111;font-weight:700' : ''}">${t}</button>`, row = (t, h) => `<div style="display:flex;gap:5px;flex-wrap:wrap;align-items:center;margin-top:6px"><small style="width:52px;color:var(--mute)">${t}</small>${h}</div>`;
+  const qd = qkDist(s), sd = qkSide(s), hd = s.body && s.body.hf ? s.body.h : null, ty = s.mv && s.mv.u ? s.mv.ty : null;
+  return row('Distância', QK_D.map(([v, t]) => b('d', v, String(qd) === String(v), t)).join('')) + row('Lado', [['0', 'Esquerda'], ['1', 'Frente'], ['2', 'Direita']].map(([v, t]) => b('s', v, s.geo && s.geo.u && qd !== 'll' && qd !== 'b' && String(sd) === v, t)).join(''))
+    + row('Mão', b('h', 'D', hd === 'D', 'Direita') + b('h', 'E', hd === 'E', 'Esquerda')) + row('Tipo', QK_T.map(([v, t]) => b('t', v, ty === v, t)).join('')); }
+function qkGeo(d, sd) { if (d === 'b') return { ...ugGeo('b'), uk: 'b' }; if (d === 'll') return { ...ugGeo('ll'), ll: 1 }; const a = [-45, 0, 45][sd] * Math.PI / 180, cx = +(d * Math.sin(a)).toFixed(2), cy = +(d * Math.cos(a)).toFixed(2); return { dist: d, cx, cy, dx: cx, dz: cy, u: 1, qk: 1 }; }
+function qkSet(s, q, v) {
+  if (q === 'd' || q === 's') { const d0 = qkDist(s), d = q === 'd' ? (v === 'b' || v === 'll' ? v : +v) : (d0 == null || d0 === 'b' || d0 === 'll' ? (s.geo && s.geo.dist ? Math.max(1, Math.round(s.geo.dist)) : 4) : d0), sd = q === 's' ? +v : qkSide(s);
+    s.geo = qkGeo(d, sd); if (d === 'll') { s.mv = Object.assign({ fl: [] }, s.mv || {}); if (!(s.mv.fl || []).includes('llp')) s.mv.fl = [...(s.mv.fl || []), 'llp']; } corrAdd(s); }
+  else if (q === 'h') s.body = Object.assign({}, s.body || {}, { h: v, hf: 1 });
+  else if (q === 't') { s.mv = Object.assign({ fl: [] }, s.mv || {}, { ty: v, u: 1 }); mvdbAdd(s.mv); }
+  try { render(); } catch (e) {} }
+/* aprendizado da distância: guarda o par (o que o app mediu → o que era) e corrige os próximos arremessos que forem medidos perto daquele lugar */
+const CORRK = 'arremessos-ucorr';
+function corrLoad() { try { const o = JSON.parse(store(CORRK) || 'null'); return o && o.k === DCALK() ? o : { k: DCALK(), P: [] }; } catch (e) { return { k: DCALK(), P: [] }; } }
+function corrAdd(s, truth) { try { const m = s.gm0, t = truth || s.geo; if (!m || m.cx == null || m.cy == null || !t || t.cx == null) return; const o = corrLoad(); const id = (cur && cur.id || '') + '@' + (+s.t).toFixed(1);
+  o.P = o.P.filter(p => p[4] !== id); o.P.push([+m.cx.toFixed(2), +m.cy.toFixed(2), +t.cx.toFixed(2), +t.cy.toFixed(2), id, truth ? 0 : 1]); o.P = o.P.slice(-500); store(CORRK, JSON.stringify(o)); } catch (e) {} }
+function corrApply(g) { if (!g || g.cx == null || g.cy == null) return g; const o = corrLoad(); if (o.P.length < 3) return g;
+  const N = o.P.map(p => [Math.hypot(p[0] - g.cx, p[1] - g.cy), p]).filter(q => q[0] < 1.6).sort((a, b) => a[0] - b[0]).slice(0, 8); if (N.length < 3) return g;
+  let w = 0, ox = 0, oy = 0; for (const [d, p] of N) { const k = (p[5] ? 2 : 1) / (0.3 + d); w += k; ox += k * (p[2] - p[0]); oy += k * (p[3] - p[1]); } ox /= w; oy /= w; const m = Math.hypot(ox, oy); if (m > 3) { ox *= 3 / m; oy *= 3 / m; }
+  const cx = g.cx + ox, cy = Math.max(0.2, g.cy + oy), d = Math.hypot(cx, cy); return { ...g, cx, cy, dx: cx, dz: cy, dist: d, lrn: N.length }; }
+function corrFromPlan() { /* treino guiado: o lugar pedido também ensina (se ficou perto do medido) */ let n = 0; for (const s of A.shots) if (s.plan && s.gm0 && s.gm0.cx != null && s.plan.cx != null && Math.hypot(s.plan.cx - s.gm0.cx, s.plan.cy - s.gm0.cy) < 2.5) { corrAdd(s, s.plan); n++; } return n; }
+/* vídeo do arremesso na revisão: toque na foto e ele toca o lance */
+function revClip(im, s) { if (!vid || !vid.src || vid.srcObject) return; let v = im.nextElementSibling && im.nextElementSibling.tagName === 'VIDEO' ? im.nextElementSibling : null;
+  if (!v) { v = document.createElement('video'); v.muted = true; v.playsInline = true; v.setAttribute('playsinline', ''); v.src = vid.src; v.style.cssText = 'width:100%;max-width:320px;aspect-ratio:16/9;border-radius:8px;background:#000;display:block;margin-bottom:6px'; im.after(v); im.style.display = 'none'; v.onclick = () => revClipGo(v, s); }
+  revClipGo(v, s); }
+function revClipGo(v, s) { const a = Math.max(0, s.t - 2.5), b = s.t + 1.2; const go = () => { v.currentTime = a; v.play().catch(() => {}); }; v.ontimeupdate = () => { if (v.currentTime >= b) { v.pause(); } }; if (v.readyState >= 1) go(); else v.onloadedmetadata = go; }
 /* ---- gabarito: a conferência que você fez vira a resposta certa do vídeo, e o app mede a própria precisão contra ela ---- */
 const vKey = () => cur && cur.fname ? guiaKey(cur.fname) + '|' + Math.round(+(vid && vid.duration) || 0) : null;
 const jget = k => { try { return JSON.parse(store(k) || '{}') || {}; } catch (e) { return {}; } };
@@ -7998,6 +8028,7 @@ async function bgBody(file, info, cfg) {
   let nDesc = 0; for (let i = A.shots.length - 1; i >= 0; i--) { const x = A.shots[i]; if (x.naoArr && !x.made && !x.rev && !x.fixed && !x.manual) { A.remove(i); nDesc++; } else if (x.naoArr) delete x.naoArr; } // o esqueleto viu que não foi arremesso (bola quicando, passe): sai da contagem e do mapa
   if (nb < 0 && !BODY_RETRY) { BODY_RETRY = 1; const go = () => { window.removeEventListener('online', go); BODY_RETRY = 0; if (BODY_ARGS) bgBody(...BODY_ARGS); }; window.addEventListener('online', go); } // sem internet: tenta de novo sozinho quando a internet voltar
   for (const fn of [setFeet, learnFloor, applyGeo, classifyAll, renderFloor, render, saveCur]) { try { fn(); } catch (e) { console.error(e); } }
+  try { corrFromPlan(); } catch (e) {}
   try { autoSnap(true); const P = precNow(); if (P) { precLog(P); setTimeout(() => msg('📏 Este vídeo tem gabarito. ' + precTxt(P).replace(/<[^>]+>/g, '')), 4000); } } catch (e) {}
   try { const nm = planMvApply(); if (nm) setTimeout(() => msg(`🦴 O esqueleto aprendeu ${nm} movimentos com este treino guiado (cada jogada com o nome certo). Nos próximos vídeos de treino livre ele reconhece melhor os seus movimentos.`), 11000); } catch (e) { console.error(e); }
   try { const L = calLearn(); if (L) { applyGeo(); render(); setTimeout(() => msg(`📐 Calibração da distância aprendida com este treino guiado (${L.n} arremessos): o erro médio cai de ${L.e0.toFixed(1).replace('.', ',')} m para ${L.e1.toFixed(1).replace('.', ',')} m. Já vale para os próximos vídeos de treino livre.`), 7000); } } catch (e) { console.error(e); }
