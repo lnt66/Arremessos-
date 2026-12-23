@@ -1427,7 +1427,7 @@ $('luz').value = store('arremessos-luz') || 'auto'; $('luz').onchange = e => sto
 const FNORM = 0.4552; // distância focal ÷ largura da imagem, medida no seu vídeo de referência (aro de 0,45 m a 7 m)
 let camAutoD = null;
 try { // versão do app: aparece embaixo do título; quando você volta ao app e há versão nova publicada, ele recarrega sozinho (se não estiver analisando nem ao vivo)
-const APPV = '2026-12-22.8';
+const APPV = '2026-12-22.9';
 setTimeout(() => { const el = document.getElementById('appV'); if (el) el.textContent = 'Versão ' + APPV; }, 0);
 async function appUpd() { try { if (!/github\.io$/.test(location.hostname) || document.hidden) return; if (typeof running !== 'undefined' && running) return; if (typeof live !== 'undefined' && live) return; if (typeof PRE !== 'undefined' && PRE) return; if (typeof markMode !== 'undefined' && markMode) return; if (typeof fast !== 'undefined' && fast) return;
   const t = await (await fetch(location.pathname, { cache: 'no-store' })).text(), m = t.match(/const APPV = '([^']+)'/); if (!m || m[1] === APPV) return;
@@ -3898,7 +3898,7 @@ function calLearn() { try { const P = A.shots.filter(s => s.plan && s.gm0 && s.g
     const w0 = Math.min(o.n, 150), w1 = P2.length; o.a = (o.a * w0 + f.a * w1) / (w0 + w1); o.b = (o.b * w0 + f.b * w1) / (w0 + w1); o.n = w0 + w1; o.e0 = +err0.toFixed(2); o.e1 = +err1.toFixed(2); o.date = new Date().toISOString(); store('arremessos-dcalib', JSON.stringify(o));
     return { n: P2.length, e0: err0, e1: err1 }; } catch (e) { console.error(e); return null; } }
 function applyGeo() { const dm = plaus().dMax; for (const s of A.shots) { if (s.geo && s.geo.u) continue; const g0 = shotGeo(s); s.gm0 = g0; const g = lineSnap(calApply(g0)); s.gm = g;
-  if (s.plan) { s.geo = { ...s.plan, chk: 0 }; } else if (g && g.dist <= dm && s.mv && (s.mv.fl || []).includes('llp') && Math.abs(g.dist - 4.2) < 0.9) s.geo = { ...g, cx: 0, cy: 4.2, dx: 0, dz: 4.2, dist: 4.2, ll: 1 }; /* lance livre: na marca */ else if (g && g.dist <= dm) s.geo = g; else if (s.geo && !(s.geo.dist <= dm)) s.geo = null;
+  if (s.plan) { s.geo = { ...s.plan, chk: 0 }; } else if (g && g.dist <= dm && s.mv && (s.mv.fl || []).includes('llp') && Math.abs(g.dist - 4.2) < 0.9) s.geo = { ...g, cx: 0, cy: 4.2, dx: 0, dz: 4.2, dist: 4.2, ll: 1 }; /* lance livre: na marca */ else if (g && g.dist <= dm) s.geo = g.dist > 7 ? { ...g, chk: 1 } : g; /* entre 7 e 8 m: provável erro de leitura, fica para conferir */ else if (s.geo && !(s.geo.dist <= dm)) s.geo = null;
   if (s.body && !s.body.hf && s.body.hv) { const nh = handRule(s.body.hv, s.geo && s.geo.dist); if (nh !== s.body.h) s.body = Object.assign({}, s.body, { h: nh }); } } } // a mão segue a distância final // distância impossível para a quadra: anulada
 // lugar do arremesso: pelos pés; se a cabeça (nariz ou topo do corpo) discordar muito, vale a cabeça, que não some no reflexo nem sai da imagem
 async function footView(i) { /* mostra o quadro e o ponto que o app usou para medir o lugar */
