@@ -629,6 +629,12 @@ body[data-t="coach"] .coCs{display:flex!important;margin:2px 0 10px;gap:6px}.coC
         <div id="me"></div>
         <p class="note">Tudo aqui é aprendido sozinho, a cada vídeo, sem você confirmar nada. O seu jeito de arremessar ajuda a reconhecer arremessos mesmo quando você tapa o começo da jogada.</p>
         <div class="btns"><button id="bForget">Esquecer a quadra (mudei a câmera)</button></div>
+        <details style="margin-top:10px"><summary style="min-height:44px;display:flex;align-items:center;font-weight:700">🧹 Recomeçar partes do aprendizado</summary>
+          <label style="display:flex;gap:8px;margin:8px 0"><input type="checkbox" id="rsCal" checked style="flex:none;width:22px;height:22px"><span><b>Calibração antiga da distância</b> <small>(recomendado: a correção nova, pelas suas marcações, substitui)</small></span></label>
+          <label style="display:flex;gap:8px;margin:8px 0"><input type="checkbox" id="rsDist" style="flex:none;width:22px;height:22px"><span><b>Distâncias dos vídeos antigos</b> <small>(medidas do jeito velho; os arremessos continuam contando, só a distância sai. Treinos guiados e o que você marcou à mão ficam)</small></span></label>
+          <label style="display:flex;gap:8px;margin:8px 0"><input type="checkbox" id="rsCorr" style="flex:none;width:22px;height:22px"><span><b>Correções de distância que você marcou</b> <small>(só se marcou errado)</small></span></label>
+          <label style="display:flex;gap:8px;margin:8px 0"><input type="checkbox" id="rsMv" style="flex:none;width:22px;height:22px"><span><b>Aprendizado dos movimentos</b> <small>(tipos de arremesso; só se ele estiver errando quase sempre)</small></span></label>
+          <button id="bRsGo" class="danger" style="min-height:44px;width:100%">Recomeçar o que está marcado</button></details>
       </div>
       <div class="card" data-tab="ajustes">
         <h2>Como gravar</h2>
@@ -1428,7 +1434,7 @@ $('luz').value = store('arremessos-luz') || 'auto'; $('luz').onchange = e => sto
 const FNORM = 0.4552; // distância focal ÷ largura da imagem, medida no seu vídeo de referência (aro de 0,45 m a 7 m)
 let camAutoD = null;
 try { // versão do app: aparece embaixo do título; quando você volta ao app e há versão nova publicada, ele recarrega sozinho (se não estiver analisando nem ao vivo)
-const APPV = '2026-12-23.3';
+const APPV = '2026-12-23.4';
 setTimeout(() => { const el = document.getElementById('appV'); if (el) el.textContent = 'Versão ' + APPV; }, 0);
 async function appUpd() { try { if (!/github\.io$/.test(location.hostname) || document.hidden) return; if (typeof running !== 'undefined' && running) return; if (typeof live !== 'undefined' && live) return; if (typeof PRE !== 'undefined' && PRE) return; if (typeof markMode !== 'undefined' && markMode) return; if (typeof fast !== 'undefined' && fast) return;
   const t = await (await fetch(location.pathname, { cache: 'no-store' })).text(), m = t.match(/const APPV = '([^']+)'/); if (!m || m[1] === APPV) return;
@@ -3167,6 +3173,12 @@ function renderLearn() {
   }
   if (extraRows) $('me').innerHTML += '<div style="margin-top:6px"></div>' + extraRows;
 }
+$('bRsGo').onclick = () => { const b = $('bRsGo'); if (b.dataset.arm !== '1') { b.dataset.arm = '1'; b.textContent = 'Toque de novo para confirmar'; return; } b.dataset.arm = ''; b.textContent = 'Recomeçar o que está marcado'; const done = [];
+  if ($('rsCal').checked) { store('arremessos-dcalib', ''); done.push('calibração antiga'); }
+  if ($('rsCorr').checked) { store('arremessos-ucorr', ''); done.push('suas correções de distância'); }
+  if ($('rsMv').checked) { store('arremessos-mvdb', '[]'); done.push('aprendizado dos movimentos'); }
+  if ($('rsDist').checked) { let n = 0; hist = hist.map(h => { if (!h || !Array.isArray(h.shots) || h.guia || /guiad|Ao vivo/i.test(h.src || '')) return h; let d = 0; const S = h.shots.map(x => { if (!Array.isArray(x) || x[1] == null || x[6] || (x[12] && x[12][2])) return x; const y = x.slice(); y[1] = y[2] = y[3] = null; if (y.length > 12) y[12] = null; d++; return y; }); if (!d) return h; n += d; return { ...h, shots: S }; }); lsSave(); if (col) for (const h of hist) chain = chain.then(() => col.doc(h.id).set(h)).catch(() => {}); done.push(`distância de ${n} arremessos antigos`); }
+  try { applyGeo(); render(); } catch (e) {} renderHist(); msg(done.length ? 'Recomeçado: ' + done.join(', ') + '.' : 'Nada marcado.'); };
 $('bForget').onclick = () => {
   if ($('bForget').dataset.arm !== '1') { $('bForget').dataset.arm = '1'; $('bForget').textContent = 'Confirmar: esquecer a quadra'; return; }
   $('bForget').dataset.arm = ''; $('bForget').textContent = 'Esquecer a quadra (mudei a câmera)';
@@ -3767,7 +3779,7 @@ function lineQuick(fr) {
     const box = document.createElement('div'); box.id = 'lmBox';
     box.innerHTML = `<div class="lmTop"><b id="lqTxt"></b></div><div class="lmView" id="lqView"><canvas id="lqC" style="position:absolute;touch-action:none"></canvas><canvas id="lqL" width="240" height="240" style="position:absolute;right:8px;top:8px;width:120px;height:120px;border:2px solid #ffd23f;border-radius:10px;display:none"></canvas></div><div class="lmBtns"><button id="lqAuto">🪄 Encaixar sozinho</button><button id="lqFull">Marcação completa</button><button id="lqX">Cancelar</button><button class="main" id="lqOk">✓ Está certo</button></div>`;
     (live && document.fullscreenElement ? document.fullscreenElement : document.body).appendChild(box); // ao vivo: dentro da tela cheia da câmera (não sai da tela cheia nem do modo deitado)
-    if (!live) try { box.requestFullscreen({ navigationUI: 'hide' }).then(() => screen.orientation.lock('landscape')).catch(() => {}); } catch (e) {}
+    if (!live) try { box.requestFullscreen({ navigationUI: 'hide' }).catch(() => {}); /* não gira a tela */ } catch (e) {}
     const V = box.querySelector('#lqView'), C = box.querySelector('#lqC'), x = C.getContext('2d'), L = box.querySelector('#lqL'), lx = L.getContext('2d'); C.width = W; C.height = H;
     const lay = () => { const r = V.getBoundingClientRect(), s = Math.min(r.width / W, r.height / H); C.style.width = W * s + 'px'; C.style.height = H * s + 'px'; C.style.left = (r.width - W * s) / 2 + 'px'; C.style.top = (r.height - H * s) / 2 + 'px'; };
     const fitH = () => homog(WP.map((w, i) => [w[0], w[1], hp[i][0], hp[i][1]]));
@@ -3828,7 +3840,7 @@ function lineMarker(file, opt = {}) { // abre a tela de marcação; resolve true
     const box = document.createElement('div'); box.id = 'lmBox';
     box.innerHTML = `<div class="lmTop"><b id="lmTxt"></b><span id="lmN"></span></div><div class="lmView" id="lmView"><canvas id="lmC"></canvas><div class="lmZoom"><button id="lmZi">＋</button><button id="lmZo">－</button><button id="lmZ0">Tudo</button></div></div><div class="lmBtns"><button id="lmUndo">Desfazer</button><button id="lmSkip">Pular</button><button class="main" id="lmNext">Próximo</button><button id="lmX">Cancelar</button></div>`;
     (live && document.fullscreenElement ? document.fullscreenElement : document.body).appendChild(box); // ao vivo: dentro da tela cheia da câmera (não sai da tela cheia nem do modo deitado) LMK = { pts, S, box };
-    if (!live) try { box.requestFullscreen({ navigationUI: 'hide' }).then(() => screen.orientation.lock('landscape')).catch(() => {}); } catch (e) {}
+    if (!live) try { box.requestFullscreen({ navigationUI: 'hide' }).catch(() => {}); /* não gira a tela */ } catch (e) {}
     const V = box.querySelector('#lmView'), C = box.querySelector('#lmC'), cx = C.getContext('2d'); C.width = W; C.height = H;
     // zoom de foto: dois dedos aumentam, um dedo arrasta, um toque marca o ponto
     let z = 1, tx = 0, ty = 0;
