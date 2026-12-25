@@ -201,7 +201,7 @@ body[data-t="coach"] .coCs{display:flex!important;margin:2px 0 10px;gap:6px}.coC
 <div class="wrap">
   <h1>Contador de <span>Arremessos</span></h1>
   <div id="appV" style="font-size:12px;color:var(--mute);margin:-8px 0 8px"></div>
-  <nav class="tabs" id="tabs" aria-label="Seções"><button data-t="treino" class="on">Treino</button><button data-t="aovivo">Ao vivo</button><button data-t="perfil">Perfil</button><button data-t="stats">Estatísticas</button><button data-t="hist">Histórico</button><button data-t="coach" hidden>Treinador</button><button data-t="trein">Treinos</button><button data-t="lesoes">Lesões</button><button data-t="iverson">Iverson</button><button data-t="jordan">Jordan</button><button data-t="cassell">Cassell</button><button data-t="livingston">Livingston</button><button data-t="tec">Técnica</button><button data-t="conq">Conquistas</button><button data-t="comp">NBA</button><button data-t="quadra">Quadra</button><button data-t="ajustes">Ajustes</button></nav>
+  <nav class="tabs" id="tabs" aria-label="Seções"><button data-t="treino" class="on">Treino</button><button data-t="aovivo">Ao vivo</button><button data-t="perfil">Perfil</button><button data-t="stats">Estatísticas</button><button data-t="hist">Histórico</button><button data-t="coach" hidden>Treinador</button><button data-t="trein">Treinos</button><button data-t="lesoes">Lesões</button><button data-t="tec">Técnica</button><button data-t="conq">Conquistas</button><button data-t="comp">NBA</button><button data-t="quadra">Quadra</button><button data-t="ajustes">Ajustes</button></nav>
   <div class="grid">
     <section data-tab="treino">
       <div class="chip" id="chip" hidden><span class="dot" id="dot"></span><span id="status">Procurando aro…</span></div>
@@ -478,10 +478,7 @@ body[data-t="coach"] .coCs{display:flex!important;margin:2px 0 10px;gap:6px}.coC
         <h2>Dicas para você</h2>
         <div id="tcTips"></div>
       </div>
-      <div class="card" data-tab="iverson jordan cassell livingston">
-        <h2 id="ivTitle">Allen Iverson · The Answer</h2>
-        <div id="ivBox"></div>
-      </div>
+      <div hidden><h2 id="ivTitle"></h2><div id="ivBox"></div></div>
       <div class="card" data-tab="coach" id="coHojeC">
         <h2>🏀 Treino de hoje</h2>
         <div id="coHoje"></div>
@@ -536,6 +533,10 @@ body[data-t="coach"] .coCs{display:flex!important;margin:2px 0 10px;gap:6px}.coC
         <div id="pgRes"><p class="note">Faça o primeiro treino guiado.</p></div>
       </div>
       <div class="card" data-tab="comp">
+        <h2>⚔️ Duelo NBA</h2>
+        <div id="duel"></div>
+      </div>
+      <div class="card" data-tab="comp">
         <h2>Seu estilo de jogo</h2>
         <div id="style"><p class="note">Aparece depois do primeiro treino.</p></div>
       </div>
@@ -547,12 +548,12 @@ body[data-t="coach"] .coCs{display:flex!important;margin:2px 0 10px;gap:6px}.coC
         <div id="nbaOne"></div>
       </div>
       <div class="card" data-tab="comp">
-        <h2>Sua evolução na comparação</h2>
-        <div id="nbaEvo"><p class="note">A cada semana o app guarda com quem você mais se parecia.</p></div>
+        <details><summary style="font-weight:700;min-height:40px">Sua evolução na comparação</summary>
+        <div id="nbaEvo"><p class="note">A cada semana o app guarda com quem você mais se parecia.</p></div></details>
       </div>
       <div class="card" data-tab="comp">
-        <h2>Mecânica do arremesso</h2>
-        <div id="comp"><p class="note">Aparece depois de alguns arremessos analisados com o reconhecimento do corpo ligado.</p></div>
+        <details><summary style="font-weight:700;min-height:40px">Mecânica do arremesso</summary>
+        <div id="comp"><p class="note">Aparece depois de alguns arremessos analisados com o reconhecimento do corpo ligado.</p></div></details>
       </div>
       <div class="card" data-tab="lesoes">
         <h2>🩺 Como você está hoje?</h2>
@@ -1435,7 +1436,7 @@ $('luz').value = store('arremessos-luz') || 'auto'; $('luz').onchange = e => sto
 const FNORM = 0.4552; // distância focal ÷ largura da imagem, medida no seu vídeo de referência (aro de 0,45 m a 7 m)
 let camAutoD = null;
 try { // versão do app: aparece embaixo do título; quando você volta ao app e há versão nova publicada, ele recarrega sozinho (se não estiver analisando nem ao vivo)
-const APPV = '2026-12-24.1';
+const APPV = '2026-12-24.2';
 setTimeout(() => { const el = document.getElementById('appV'); if (el) el.textContent = 'Versão ' + APPV; }, 0);
 async function appUpd() { try { if (!/github\.io$/.test(location.hostname) || document.hidden) return; if (typeof running !== 'undefined' && running) return; if (typeof live !== 'undefined' && live) return; if (typeof PRE !== 'undefined' && PRE) return; if (typeof markMode !== 'undefined' && markMode) return; if (typeof fast !== 'undefined' && fast) return;
   const t = await (await fetch(location.pathname, { cache: 'no-store' })).text(), m = t.match(/const APPV = '([^']+)'/); if (!m || m[1] === APPV) return;
@@ -1652,7 +1653,7 @@ function guiaHit(t) { /* um arremesso percebido pelo contador do aro */
   try { if (fin2) { if (GV().on) say('Vamos ver…', false); } else if (PROG && PROG.started && !PROG.done) progShot(sh); else if (!PROG) liveTalk(sh, []); } catch (e) { console.error(e); }
   const bEnd = !!PROG && (PROG.i !== bi || PROG.done); guiaSave();
   setTimeout(() => { /* cesta ou não: a rede se mexeu logo depois? (testado nos seus vídeos: acerta quase todos) */ if (!live) return; const mx = HZ.ns.filter(q => q[0] >= t - 0.1 && q[0] <= t + 1.8).reduce((m, q) => Math.max(m, q[1]), 0), made = mx >= 0.07;
-    HZ.mk = HZ.mk || []; HZ.mk.push({ t, made, bi }); if (GAME && GAME.on && !PROG) { gameShot(made); return; } if (fin2 && PROG && !PROG.done) { finMade(made); return; } if (GV().ce) { const pc = (c, n) => Math.round(100 * c / Math.max(1, n));
+    HZ.mk = HZ.mk || []; HZ.mk.push({ t, made, bi }); if (GAME && GAME.on && !PROG) { gameShot(made); return; } if (fin2 && PROG && !PROG.done) { finMade(made); return; } if (PROG && PROG.p.duel && bEnd && bi >= 0 && PROG.p.duel.R[bi]) { if (GV().on) say(duelRound(PROG.p.duel.R[bi], bi), false); return; } if (GV().ce) { const pc = (c, n) => Math.round(100 * c / Math.max(1, n));
       let tx = made ? 'Cesta.' : 'Errou.';
       if (bEnd && bi >= 0) { const B = HZ.mk.filter(x => x.bi === bi), c = B.filter(x => x.made).length; tx += ` No bloco: ${c} de ${B.length}, ${pc(c, B.length)} por cento.`; } /* aproveitamento do bloco que acabou */
       const ev = GV().tot || 10, A2 = HZ.mk.length, C2 = HZ.mk.filter(x => x.made).length; if (A2 % ev === 0) tx += ` Aproveitamento: ${C2} de ${A2}, ${pc(C2, A2)} por cento.`; /* do treino todo, de tempo em tempo */
@@ -2482,8 +2483,7 @@ function renderHistNow() {
     return `<div class="sess"><div class="d">${h.coach ? '🎙 ' : ''}${esc(fmtD(h.date))}${h.coach ? ' · aula do treinador' + (coachInc() ? '' : ' (fora das estatísticas)') : ''}${cur && (h.ids || [h.id]).includes(cur.id) ? ' · atual' : ''}${(h.ids || [h.id]).every(i => (hist.find(x => x.id === i) || {}).noStats) ? ' · <b style="color:#ffd23f">fora das estatísticas</b>' : ''}<small>${esc(h.src || '')} · ${+h.c || 0} de ${+h.a || 0}${h.fix ? ' · ' + (+h.fix) + ' corrigido' + (h.fix > 1 ? 's' : '') : ''}${(() => { const LL = lsLoadAll().filter(x => x.d === ymd(h.date)); return LL.length ? ' · <b style="color:#ff8a98">🩹 ' + LL.map(x => esc(lsNome(x)) + ' ' + x.i + '/10').join(', ') + '</b>' : ''; })()}${h.part && h.vt ? ' · <b style="color:#ffc531">parou em ' + fmtT(h.vt) + ' (mande o vídeo de novo para continuar)</b>' : ''}</small></div><div class="p">${p}</div><button data-o="${id}">${open ? 'Fechar' : 'Detalhes'}</button><button data-ns="${esc((h.ids || [h.id]).join(','))}">${(h.ids || [h.id]).every(i => (hist.find(x => x.id === i) || {}).noStats) ? '📊 Voltar às estatísticas' : '📊 Tirar das estatísticas'}</button><button data-ls="${ymd(h.date)}">🩹 Lesão</button><button data-v="${id}">Mapa</button><button data-x="${id}">${delArm === h.id ? 'Confirmar apagar' : h.vids > 1 ? 'Apagar os ' + h.vids + ' vídeos' : 'Apagar treino'}</button>${open ? `<label class="row" style="flex:1 1 100%">Dia do treino <input type="date" data-dt="${esc(h.id)}" value="${ymd(h.date)}" style="font:16px Barlow,sans-serif;background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:8px;min-height:40px;padding:0 8px"></label>` : ''}${open && h.vids > 1 ? `<div class="vids" style="flex:1 1 100%"><h3 style="margin:8px 0 4px">Vídeos deste treino</h3>${h.ids.map(k => { const v = hist.find(x => x.id === k); if (!v) return ''; return `<div class="lr lr2"><span>${esc(new Date(v.date).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }))} · ${esc(v.src || 'vídeo')} · ${+v.c || 0} de ${+v.a || 0} <input type="date" data-dt="${esc(k)}" value="${ymd(v.date)}" title="mudar o dia só deste vídeo" style="font:14px Barlow,sans-serif;background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:8px;min-height:34px;padding:0 6px"></span><button data-x="${esc(k)}" class="danger" style="min-height:36px">${delArm === k ? 'Confirmar apagar' : 'Apagar este vídeo'}</button></div>`; }).join('')}</div>` : ''}${open ? sessDetail(h) : ''}</div>`; }).join('')
     : '<p class="note">Nenhum treino ' + (per ? 'neste período.' : 'salvo ainda.') + '</p>';
   T0('stats', renderCoachStats); T0('coach', renderCoach); T0('coach', renderCoachStats); T0('coach', renderCoachMap); T0('coach', renderPers); T0('coach', renderProgresso); T0('coach', renderCoHoje); T0('coach', renderCoMeu); T0('coach', renderWeek); T0('coach', renderRaioX);
-  const T = (t, f) => { if (tab === t) try { f(); } catch (e) { console.error(e); } }; T('iverson', () => { usePly('iv'); renderIverson(); }); T('jordan', () => { usePly('mj'); renderIverson(); }); T('cassell', () => { usePly('sc'); renderIverson(); }); T('livingston', () => { usePly('sl'); renderIverson(); });
-  T('stats', () => renderEvo(H)); T('stats', renderFT); T('stats', renderLsStats); T('lesoes', renderHoje); T('stats', () => renderRecs(histDays(histS()))); T('stats', renderMvStats); T('tec', renderMvStats); T('stats', renderSeason); T('stats', renderGoals); T('comp', renderNBA); bkCheck(); T('tec', renderTec); try { if (document.body.dataset.t === 'conq') renderConq(); if (document.body.dataset.t === 'perfil') renderPerfil(); } catch (e) { console.error(e); }
+  const T = (t, f) => { if (tab === t) try { f(); } catch (e) { console.error(e); } }; T('stats', () => renderEvo(H)); T('stats', renderFT); T('stats', renderLsStats); T('lesoes', renderHoje); T('stats', () => renderRecs(histDays(histS()))); T('stats', renderMvStats); T('tec', renderMvStats); T('stats', renderSeason); T('stats', renderGoals); T('comp', renderNBA); bkCheck(); T('tec', renderTec); try { if (document.body.dataset.t === 'conq') renderConq(); if (document.body.dataset.t === 'perfil') renderPerfil(); } catch (e) { console.error(e); }
   T('quadra', renderLearn); T('aovivo', renderAvProgs);
 }
 // ---------- aulas do treinador: estatística separada, e a opção de somar (ou não) nas gerais
@@ -2800,7 +2800,40 @@ const ftm = ft => (ft / 3.281).toFixed(1).replace('.', ',') + ' m', pctS = v => 
 function zoneBars(you, them, youAcc, themAcc) {
   return ZNAME.map((z, i) => `<div class="zb"><span>${z}</span><div class="bar"><i style="width:${Math.round(100 * you[i])}%"></i>${them ? `<u style="width:${Math.round(100 * them[i])}%"></u>` : ''}</div><span>${Math.round(100 * you[i])}%${them ? '<br><small style="color:var(--cyan)">' + Math.round(100 * them[i]) + '%</small>' : ''}</span></div>`).join('');
 }
+// ---------- duelo NBA: 5 rodadas de 10, contra o aproveitamento real do jogador em cada lugar ----------
+const DUEL_TOP = ['Stephen Curry', 'Klay Thompson', 'Ray Allen', 'Dirk Nowitzki', 'Kevin Durant', 'Kobe Bryant', 'Michael Jordan', 'LeBron James', 'Allen Iverson', 'Shaquille O\'Neal'];
+function duelRounds(p) { const g = v => Math.max(1, Math.min(10, Math.round((v || 0) * 10))), six = USE6();
+  return [{ n: 'Bandeja', d: 'b', sd: null, his: g(p[11]), f: (x, d) => d < 1.4 }, { n: '2 metros', d: 'p', sd: 1, his: g(p[12]), f: (x, d) => d >= 1.4 && d < 3 }, { n: '4 metros', d: 'm', sd: 1, his: g(p[13]), f: (x, d) => d >= 3 && d < 5.2 && !isFTshot(x) },
+    { n: six ? 'Bola de 3 (6 m)' : 'Bola de 3 (5 m)', d: six ? 'l' : 'm', dm: six ? 6 : 5, sd: 1, his: g(p[15]), f: (x, d) => d >= (six ? 5.2 : 4.6) }, { n: 'Lance livre', d: 'll', sd: null, his: g(p[16]), f: x => isFTshot(x) }]; }
+const duelRecs = () => jget('arremessos-duelo');
+function renderDuel() {
+  const el = $('duel'); if (!el) return; const W = duelRecs(), sel = store('arremessos-duelo-sel'), p = NBAP.find(x => x[0] === sel) || NBAP.find(x => x[0] === 'Stephen Curry') || NBAP[0];
+  const M = myStyle(false), rd = duelRounds(p);
+  const mine = r => { if (!M) return null; const L = M.G.filter(x => r.f(x, x.geo.dist)).slice(-50); return L.length >= 5 ? Math.round(10 * L.filter(x => x.made).length / L.length) : null; };
+  const top = DUEL_TOP.filter(n => NBAP.some(x => x[0] === n)), me = W[p[0]], beat = Object.keys(W).filter(n => W[n].w > 0), next = top.find(n => !beat.includes(n));
+  el.innerHTML = `<p class="note" style="margin-top:0">50 arremessos, 5 rodadas. Ganha a rodada quem fizer mais em 10. Escolha o adversário:</p>
+    <div style="display:flex;gap:6px;flex-wrap:wrap">${[...new Set([...top, p[0]])].map(n => `<button data-op="${esc(n)}" style="min-height:44px;padding:0 10px;${n === p[0] ? 'background:#f26b1d;color:#111;font-weight:700' : ''}">${beat.includes(n) ? '🏆 ' : ''}${esc(n)}</button>`).join('')}</div>
+    <div class="scroll"><table class="wk rt"><tbody><tr><td></td><td><b>${esc(p[0].split(' ').pop())}</b></td><td><b>Você</b><br><small style="color:var(--mute)">no histórico</small></td></tr>${rd.map(r => { const m = mine(r); return `<tr><td>${r.n}</td><td>${r.his}/10</td><td style="color:${m == null ? 'var(--mute)' : m > r.his ? 'var(--ok)' : m < r.his ? 'var(--bad)' : 'inherit'}">${m == null ? '—' : m + '/10'}</td></tr>`; }).join('')}</tbody></table></div>
+    <button id="duelGo" class="main" style="width:100%;min-height:52px;font-size:17px">⚔️ Duelar contra ${esc(p[0])}</button>
+    ${me ? `<p style="margin:8px 0 0">Seu placar contra ele: <b>${me.w}</b> vitória${me.w === 1 ? '' : 's'}, <b>${me.l}</b> derrota${me.l === 1 ? '' : 's'}${me.t ? `, ${me.t} empates` : ''}. Melhor: ${me.best} cestas.</p>` : ''}
+    <p class="note">🏆 ${beat.length ? 'Já venceu: ' + beat.map(esc).join(', ') + '. ' : 'Você ainda não venceu ninguém. '}${next ? 'Próximo da fila: ' + esc(next) + '.' : 'Venceu todos da lista!'} Percentuais da carreira do jogador na NBA.</p>`;
+  for (const b of el.querySelectorAll('[data-op]')) b.onclick = () => { store('arremessos-duelo-sel', b.dataset.op); renderDuel(); };
+  $('duelGo').onclick = () => duelGo(p);
+}
+function duelGo(p) {
+  const rd = duelRounds(p), say1 = r => `${r.n}. ${p[0]} faz ${r.his} em 10. ${r.his < 10 ? `Faça ${r.his + 1} para vencer a rodada.` : 'Faça as 10 para empatar.'}`;
+  progStart({ sk: 1, fixed: 1, id: 'duel-' + p[0], name: `Duelo contra ${p[0]}`, mode: 'count', duel: { op: p[0], R: rd.map(r => ({ n: r.n, his: r.his })) }, st: rd.map(r => ({ d: r.d, dm: r.dm, sd: r.sd, n: 10, cue: say1(r) })) });
+}
+const duelMade = i => (HZ.mk || []).filter(x => x.bi === i && x.made).length; /* no guia, a cesta vem do movimento da rede */
+function duelRound(r, i) { const c = duelMade(i); return `${r.n}: você ${c}, ele ${r.his}. ${c > r.his ? 'Rodada sua.' : c < r.his ? 'Rodada dele.' : 'Empate.'}`; }
+function duelEnd(P) { /* placar por rodada; só vale com os 50 arremessos */
+  const D = P.p.duel, rs = D.R.map((r, i) => ({ ...r, c: duelMade(i), a: P.res[i].a, m: (HZ.mk || []).filter(x => x.bi === i).length })); if (rs.some(r => r.a < 10 || r.m < 8)) return 'Duelo incompleto, não entrou no placar.';
+  const win = rs.filter(r => r.c > r.his).length, lose = rs.filter(r => r.c < r.his).length, tot = rs.reduce((t, r) => t + r.c, 0), his = rs.reduce((t, r) => t + r.his, 0);
+  const res = win > lose ? 'w' : win < lose ? 'l' : tot > his ? 'w' : tot < his ? 'l' : 't', W = duelRecs(), o = W[D.op] || { w: 0, l: 0, t: 0, best: 0 }; o[res]++; o.best = Math.max(o.best, tot); W[D.op] = o; store('arremessos-duelo', JSON.stringify(W)); try { renderDuel(); } catch (e) {}
+  return `${res === 'w' ? 'Você venceu' : res === 'l' ? 'Você perdeu para' : 'Empate com'} ${D.op}! Rodadas: ${win} a ${lose}. Cestas: ${tot} contra ${his}.`;
+}
 function renderNBA() {
+  try { renderDuel(); } catch (e) { console.error(e); }
   const M = myStyle(true), MA = myStyle(false);
   if (!M) { $('style').innerHTML = '<p class="note">Preciso de pelo menos 15 arremessos com distância medida. Envie um vídeo de treino.</p>'; $('nbaSim').innerHTML = ''; renderComp(); return; }
   // ---- seu estilo, além do arremesso
@@ -2839,8 +2872,9 @@ function renderOne() {
   const p = NBAP.find(x => x[0].toLowerCase() === q) || NBAP.find(x => x[0].toLowerCase().includes(q)); const M = myStyle(true);
   if (!p) { $('nbaOne').innerHTML = '<p class="note">Jogador não encontrado entre os 650.</p>'; return; }
   if (!M) return;
-  $('nbaOne').innerHTML = `<div class="cmp"><div class="pl" style="margin-top:8px"><span class="sim">${nbaSim(M, p)}%</span><b>${esc(p[0])}</b><br><small style="color:var(--mute)">${p[1]} · ${htm(p[2])} · arremesso médio de ${ftm(p[5])} · lance livre ${pctS(p[16])} · ${pctS(p[17])} enterradas</small></div></div><div class="legend"><span><i style="background:var(--ball)"></i>Você</span><span><i style="background:var(--cyan)"></i>${esc(p[0])}</span></div>${zoneBars(M.z, p.slice(6, 11))}
+  $('nbaOne').innerHTML = `<div class="cmp"><div class="pl" style="margin-top:8px"><span class="sim">${nbaSim(M, p)}%</span><b>${esc(p[0])}</b><br><small style="color:var(--mute)">${p[1]} · ${htm(p[2])} · arremesso médio de ${ftm(p[5])} · lance livre ${pctS(p[16])} · ${pctS(p[17])} enterradas</small><br><button id="oneDuel" style="min-height:44px;margin-top:6px">⚔️ Escolher para duelo</button></div></div><div class="legend"><span><i style="background:var(--ball)"></i>Você</span><span><i style="background:var(--cyan)"></i>${esc(p[0])}</span></div>${zoneBars(M.z, p.slice(6, 11))}
    <div class="scroll"><table class="wk rt"><tbody>${ZNAME.map((z, i) => `<tr><td>${z}</td><td><b>${pctS(M.raw[i])}</b></td><td><small>${esc(p[0].split(' ').pop())}: ${pctS(p[11 + i])}</small></td></tr>`).join('')}</tbody></table></div>`;
+  $('oneDuel').onclick = () => { store('arremessos-duelo-sel', p[0]); renderDuel(); $('duel').scrollIntoView({ behavior: 'smooth', block: 'center' }); };
 }
 $('nbaQ').addEventListener('input', renderOne);
 // ---------- comparador de mecânica (perfis aproximados de arremessadores da NBA) ----------
@@ -6658,7 +6692,7 @@ async function clipPut(o) { const db = await clipDb(); if (!db) return; return n
 async function clipDel(id) { const db = await clipDb(); if (!db) return; return new Promise(res => { const t = db.transaction('c', 'readwrite'); t.objectStore('c').delete(id); t.oncomplete = res; t.onerror = res; }); }
 let clipBusy = false;
 async function ivClipsRun() { // depois da análise: guarda os lances das jogadas dele (prefere cestas e os mais parecidos)
-  if (clipBusy || !fileURL || !cur || !A.shots.length) return; clipBusy = true;
+  return; /* abas dos jogadores foram apagadas */
   try {
     const sid = cur.id, have = new Set((await clipAll()).map(c => c.id)), cand = [];
     for (const sh of A.shots) { if (!sh.mv || sh.t < 1) continue; const x = { ...sh, mv: sh.mv };
@@ -7749,9 +7783,9 @@ function progEnd(aborted) {
     let H = []; try { H = JSON.parse(store('arremessos-prog-hist') || '[]'); } catch (e) {}
     H.push({ id: P.p.id, name: P.p.name, mode: P.p.mode, date: new Date().toISOString(), a: P.a, c: P.c, out: P.out, st: P.p.st.map((s, i) => ({ n: stName(s), a: P.res[i].a, c: P.res[i].c })) }); store('arremessos-prog-hist', JSON.stringify(H.slice(-40)));
     let mtx = ''; if (P.metaN) { const ms = metaSt(P.p.id), all = P.metaOk === P.metaN; ms.seq = all ? ms.seq + 1 : 0; if (ms.seq >= 3) { ms.lv++; ms.seq = 0; mtx = ` ${P.metaOk} de ${P.metaN} metas. Rotina dominada! As metas sobem para o nível ${ms.lv + 1}.`; } else mtx = ` ${P.metaOk} de ${P.metaN} metas.${all ? ` Todas! Faltam ${3 - ms.seq} treinos assim para dominar.` : ''}`; store('arremessos-meta-' + P.p.id, JSON.stringify(ms)); }
-    if (!P.p.pers) pgSay(`${P.lastMeta || ''}Treino concluído! ${P.p.mode === 'make' ? `Você precisou de ${P.a} arremessos.` : P.p.mode === 'time' ? `${P.c} cestas em ${P.p.sec} segundos.` : GUIA_ON && !GCE() ? `${P.a} arremessos. O vídeo vai para a galeria: envie na aba Treino para a análise completa.` : `${P.c} de ${P.a}, ${pct} por cento.`}${better && P.a ? ' Novo recorde!' : ''}${gtx}${mtx}`, true);
+    if (P.p.duel) pgSay(duelEnd(P), true); else if (!P.p.pers) pgSay(`${P.lastMeta || ''}Treino concluído! ${P.p.mode === 'make' ? `Você precisou de ${P.a} arremessos.` : P.p.mode === 'time' ? `${P.c} cestas em ${P.p.sec} segundos.` : GUIA_ON && !GCE() ? `${P.a} arremessos. O vídeo vai para a galeria: envie na aba Treino para a análise completa.` : `${P.c} de ${P.a}, ${pct} por cento.`}${better && P.a ? ' Novo recorde!' : ''}${gtx}${mtx}`, true);
     $('hudL').innerHTML = `<span style="color:var(--cyan)">Treino concluído${better && P.a ? ' · novo recorde!' : ''}</span>`;
-    setTimeout(() => { if (live) liveStop(); }, 3500);
+    setTimeout(() => { if (live) liveStop(); }, P.p.duel ? 8000 : 3500);
   }
   renderProgs();
 }
