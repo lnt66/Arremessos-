@@ -258,7 +258,7 @@ body[data-t="coach"] .coCs{display:flex!important;margin:2px 0 10px;gap:6px}.coC
       </div>
       <div class="extra" id="extra"></div>
       <div class="bkrem" id="bkEmpty" hidden>📂 <b>Já usou o app antes e o histórico sumiu?</b> (limpou o navegador ou trocou de celular) Restaure a última cópia: ela está na pasta Downloads com o nome <b>arremessos-copia-…</b> (pegue a de data mais nova). <label class="btn" for="fImp" style="margin-top:6px">📂 Restaurar cópia</label></div>
-      <div class="bkrem" id="bkRem" hidden>Faz tempo que você não salva uma cópia do histórico. <button id="bkNow">Salvar cópia agora</button></div>
+      <div class="bkrem" id="bkRem" hidden>Faz mais de uma semana sem cópia do histórico no Drive. <button id="bkNow">Salvar cópia agora</button> <button id="bkDrive">📤 Enviar ao Drive</button></div>
     </section>
     <section class="side">
       <div class="card" data-tab="aovivo">
@@ -400,7 +400,8 @@ body[data-t="coach"] .coCs{display:flex!important;margin:2px 0 10px;gap:6px}.coC
         <p class="note" style="margin-top:0">Salva um arquivo com todos os treinos e tudo que o app aprendeu da sua quadra (aro, linhas, ajustes). O arquivo fica na pasta Downloads do celular, fora do navegador: se você limpar o navegador ou trocar de celular, é só restaurar.</p>
         <label class="row"><input type="checkbox" id="bkAuto"> Cópia automática: salvar sozinho em Downloads depois de cada treino (no máximo uma a cada 3 horas)</label>
         <p class="note" id="bkLast" style="margin:0"></p>
-        <div class="btns"><button id="bExp">Salvar cópia</button><label class="btn" for="fImp">Restaurar cópia</label><input type="file" id="fImp" accept=".json,application/json" hidden></div>
+        <button id="bDrive" style="width:100%;min-height:48px;margin-bottom:8px">📤 Enviar cópia ao Google Drive</button>
+        <div class="btns"><button id="bExp">Salvar cópia</button><label class="btn" for="fImp">Restaurar cópia</label><input type="file" id="fImp" accept=".json,.txt,application/json,text/plain" hidden></div>
         <div class="btns"><button class="danger" id="bWipe">Apagar todo o histórico</button></div>
       </div>
       <div class="card" data-tab="perfil">
@@ -565,7 +566,7 @@ body[data-t="coach"] .coCs{display:flex!important;margin:2px 0 10px;gap:6px}.coC
         <div class="fig"><svg id="coCourt" viewBox="0 0 100 92" aria-label="Mapa das aulas do treinador"></svg></div>
         <div id="coLines"></div>
       </div>
-      <div class="card" data-tab="coach stats" data-cs="aulas">
+      <div class="card" data-tab="coach" data-cs="aulas">
         <h2>🎙 Aulas do treinador</h2>
         <label class="row"><input type="checkbox" id="coInc"> Somar as aulas do treinador nas estatísticas gerais</label>
         <div id="coStats"></div>
@@ -1434,7 +1435,7 @@ $('luz').value = store('arremessos-luz') || 'auto'; $('luz').onchange = e => sto
 const FNORM = 0.4552; // distância focal ÷ largura da imagem, medida no seu vídeo de referência (aro de 0,45 m a 7 m)
 let camAutoD = null;
 try { // versão do app: aparece embaixo do título; quando você volta ao app e há versão nova publicada, ele recarrega sozinho (se não estiver analisando nem ao vivo)
-const APPV = '2026-12-23.6';
+const APPV = '2026-12-24.1';
 setTimeout(() => { const el = document.getElementById('appV'); if (el) el.textContent = 'Versão ' + APPV; }, 0);
 async function appUpd() { try { if (!/github\.io$/.test(location.hostname) || document.hidden) return; if (typeof running !== 'undefined' && running) return; if (typeof live !== 'undefined' && live) return; if (typeof PRE !== 'undefined' && PRE) return; if (typeof markMode !== 'undefined' && markMode) return; if (typeof fast !== 'undefined' && fast) return;
   const t = await (await fetch(location.pathname, { cache: 'no-store' })).text(), m = t.match(/const APPV = '([^']+)'/); if (!m || m[1] === APPV) return;
@@ -2015,7 +2016,9 @@ function showFix() {
 function fxDistDraw(s) { const el = $('fxDist'); if (!el) return; if (!s) { el.innerHTML = ''; return; }
   const qd = qkDist(s), sd = qkSide(s), b = (q, v, on, t) => `<button data-q="${q}" data-v="${v}" style="min-height:44px;padding:0 11px;border-radius:10px;${on ? 'background:#f26b1d;color:#111;font-weight:700;border-color:#f26b1d' : ''}">${t}</button>`;
   el.innerHTML = `<div style="display:flex;gap:5px;flex-wrap:wrap;align-items:center"><small style="color:var(--mute);margin-right:2px">Distância${s.geo && s.geo.dist != null && !s.geo.u ? ` (app: ${fmtM(s.geo.dist)})` : ''}:</small>${QK_D.map(([v, t]) => b('d', v, String(qd) === String(v), t)).join('')}</div>`
+    + (live ? '' : '<button data-tap style="min-height:48px;width:100%;margin-top:6px;border-color:#3f6">👣 Lugar errado? Tocar nos meus pés na foto</button>')
     + `<div style="display:flex;gap:5px;flex-wrap:wrap;align-items:center;margin-top:5px"><small style="color:var(--mute);margin-right:2px">Lado:</small>${[['0', 'Esquerda'], ['1', 'Frente'], ['2', 'Direita']].map(([v, t]) => b('s', v, s.geo && s.geo.u && qd !== 'll' && qd !== 'b' && String(sd) === v, t)).join('')}</div>`;
+  const tp = el.querySelector('[data-tap]'); if (tp) tp.onclick = () => { if (analyzing()) { msg('Espere a análise terminar.'); return; } footView(A.shots.indexOf(s)).catch(e => console.error(e)); };
   for (const x of el.querySelectorAll('[data-q]')) x.onclick = () => { if (analyzing()) { msg('Espere a análise terminar para marcar a distância.'); return; } qkSet(s, x.dataset.q, x.dataset.v); saveCur(); try { court(); } catch (e) {} fxDistDraw(s); }; }
 function showMv(s) {
   const el = $('fxMv'); if (!s || s.manual) { el.innerHTML = ''; return; }
@@ -2538,8 +2541,13 @@ function renderGoals() {
 }
 for (const id of ['gA', 'gP']) $(id).onchange = () => { const a = Math.max(10, +$('gA').value || 300), p = Math.min(100, Math.max(5, +$('gP').value || 40)); store('arremessos-metas', JSON.stringify({ a, p })); renderGoals(); };
 // ---------- lembrete de cópia de segurança ----------
-function bkCheck() { const last = +(store('arremessos-ultbackup') || 0), first = hist.length ? new Date(hist[0].date).getTime() : Date.now(); const ref = last || first; $('bkRem').hidden = !(hist.length >= 3 && Date.now() - ref > 7 * 864e5); }
+function bkCheck() { const last = +(store('arremessos-ultbackup') || 0), first = hist.length ? new Date(hist[0].date).getTime() : Date.now(); const ref = +(store('arremessos-drive') || 0) || first; $('bkRem').hidden = !(hist.length >= 3 && Date.now() - ref > 7 * 864e5); }
 $('bkNow').onclick = () => $('bExp').click();
+async function driveSend() { /* o Android abre o compartilhar; você escolhe o Drive. Vai como .txt porque o Chrome não compartilha .json */
+  const name = 'arremessos-copia-' + new Date().toISOString().slice(0, 10) + '.txt', f = new File([JSON.stringify(backupData())], name, { type: 'text/plain' });
+  if (!(navigator.canShare && navigator.canShare({ files: [f] }))) { msg('Este navegador não compartilha arquivos. Use "Salvar cópia" e envie o arquivo de Downloads para o Drive.'); return; }
+  try { await navigator.share({ files: [f], title: name }); store('arremessos-drive', Date.now()); store('arremessos-ultbackup', Date.now()); bkShow(); bkCheck(); msg('Cópia enviada: ' + name + '.'); } catch (e) { if (!e || e.name !== 'AbortError') msg('Não deu para compartilhar a cópia.'); } }
+$('bDrive').onclick = $('bkDrive').onclick = driveSend;
 // ---------- monitoramento de lesões e dores: registro por dia de treino e estatística ----------
 const LS_PARTES = [['tornozelo', 'Tornozelo', 1], ['pe', 'Pé', 1], ['panturrilha', 'Panturrilha', 1], ['joelho', 'Joelho', 1], ['coxa', 'Coxa (posterior/anterior)', 1], ['virilha', 'Virilha / quadril', 1], ['lombar', 'Lombar / costas', 0], ['ombro', 'Ombro', 1], ['cotovelo', 'Cotovelo', 1], ['punho', 'Punho', 1], ['dedos', 'Dedos / mão', 1], ['pescoco', 'Pescoço', 0], ['cabeca', 'Cabeça / rosto', 0], ['outro', 'Outro lugar', 0]];
 const LS_TIPO = { dor: 'dor', torcao: 'torção', pancada: 'pancada', cansaco: 'cansaço / sobrecarga', caimbra: 'cãibra', outro: 'outro' }, LS_Q = { antes: 'já tinha antes', durante: 'começou no treino', depois: 'apareceu depois' };
@@ -3932,22 +3940,31 @@ function applyGeo() { const dm = plaus().dMax; for (const s of A.shots) { if (s.
   if (s.plan) { s.geo = { ...s.plan, chk: 0 }; } else if (g && g.dist <= dm && s.mv && (s.mv.fl || []).includes('llp') && Math.abs(g.dist - 4.2) < 0.9) s.geo = { ...g, cx: 0, cy: 4.2, dx: 0, dz: 4.2, dist: 4.2, ll: 1 }; /* lance livre: na marca */ else if (g && g.dist <= dm) s.geo = g; else if (s.geo && !(s.geo.dist <= dm)) s.geo = null;
   if (s.body && !s.body.hf && s.body.hv) { const nh = handRule(s.body.hv, s.geo && s.geo.dist); if (nh !== s.body.h) s.body = Object.assign({}, s.body, { h: nh }); } } } // a mão segue a distância final // distância impossível para a quadra: anulada
 // lugar do arremesso: pelos pés; se a cabeça (nariz ou topo do corpo) discordar muito, vale a cabeça, que não some no reflexo nem sai da imagem
+function tapFeet(s, ft) { /* você tocou nos pés: a distância sai das linhas marcadas */
+  const g = floorGeo(ft); if (!g || !(g.dist > 0) || g.dist > plaus().dMax) return null; const n = lineSnap(g);
+  s.tapF = ft; s.geo = { ...n, u: 1, tp: 1 }; try { corrAdd(s); } catch (e) {} try { render(); court(); } catch (e) {} saveCur(); try { revDraw(); } catch (e) {} try { if (s === A.shots[sel]) fxDistDraw(s); } catch (e) {} return n.dist; }
 async function footView(i) { /* mostra o quadro e o ponto que o app usou para medir o lugar */
   const s = A.shots[i]; if (!s || !vid || !vid.duration) return; const b = s.body || {}, g = s.geo || {};
   const old = document.getElementById('fvBox'); if (old) old.remove(); vid.pause();
   const t = Math.max(0, s.t - 0.35); await new Promise(r => { const f = () => { vid.removeEventListener('seeked', f); r(); }; vid.addEventListener('seeked', f); vid.currentTime = t; setTimeout(r, 1500); });
   const W = Math.min(innerWidth - 16, 900), H = Math.round(W * (vid.videoHeight || 9) / (vid.videoWidth || 16));
-  const box = document.createElement('div'); box.id = 'fvBox'; box.style.cssText = 'position:fixed;inset:0;z-index:9999;background:#000d;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:8px';
+  const box = document.createElement('div'); box.id = 'fvBox'; box.style.cssText = 'position:fixed;inset:0;z-index:9999;background:#000;overflow:auto;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:8px';
   const c = document.createElement('canvas'); c.width = W; c.height = H; c.style.cssText = 'max-width:100%;touch-action:pinch-zoom'; const x = c.getContext('2d'); x.drawImage(vid, 0, 0, W, H);
   const dot = (p, col, lab) => { if (!p || p[0] == null) return; const X = p[0] * W, Y = p[1] * H; x.lineWidth = 3; x.strokeStyle = '#000'; x.fillStyle = col; x.beginPath(); x.arc(X, Y, 9, 0, 7); x.fill(); x.stroke(); x.font = 'bold 15px sans-serif'; x.lineWidth = 4; x.strokeText(lab, X + 12, Y + 5); x.fillText(lab, X + 12, Y + 5); };
   if (A.hoop) { const hn = hoopNorm(); if (hn) { x.strokeStyle = '#3cf'; x.lineWidth = 2; x.beginPath(); x.ellipse(hn.cx * W, hn.y * H, hn.w * W / 2, hn.w * W / 8, 0, 0, 7); x.stroke(); } }
-  dot(b.f, '#3f6', 'pés (esqueleto)'); if (s.foot && s.foot !== b.f) dot(s.foot, '#fc3', 'pés (contorno)'); dot(b.nz, '#39f', 'ombros');
   const SRC = { plano: 'o lugar que o treino guiado pediu (exato)', esq: 'os pés achados pelo esqueleto (verde)', sil: 'o contorno do corpo (amarelo)', cab: 'a cabeça e os ombros (os pés não apareceram)' };
   const tx = document.createElement('div'); tx.style.cssText = 'color:#fff;max-width:900px;margin:8px 0;font-size:16px';
-  tx.innerHTML = `<b>Arremesso ${i + 1}: ${g.dist != null ? g.dist.toFixed(1).replace('.', ',') + ' m' : 'sem lugar'}</b>${g.ln ? ' (ajustado à linha de ' + g.ln + ' m; medido ' + String(g.d0).replace('.', ',') + ' m)' : ''}${g.cal ? ' · com a calibração dos seus treinos guiados' : ''}${g.chk ? '<br><b style="color:var(--warn,#ffc531)">⚠ Os pés e o corpo discordam neste arremesso: confira.</b>' : ''}${s.gm && g.src === 'plano' ? '<br><small>O app tinha medido ' + s.gm.dist.toFixed(1).replace('.', ',') + ' m.</small>' : ''}<br>Medido por: ${g.u ? 'você (corrigido à mão)' : SRC[g.src] || '—'}.<br><small>O ponto verde precisa estar no chão, embaixo dos seus pés, no quadro logo antes do salto. Se estiver na sombra, na outra pessoa ou longe dos pés, me conte o que aparece.</small>`;
+  tx.innerHTML = `<b>Arremesso ${i + 1}: ${g.dist != null ? g.dist.toFixed(1).replace('.', ',') + ' m' : 'sem lugar'}</b>${g.ln ? ' (ajustado à linha de ' + g.ln + ' m; medido ' + String(g.d0).replace('.', ',') + ' m)' : ''}${g.cal ? ' · com a calibração dos seus treinos guiados' : ''}${g.chk ? '<br><b style="color:var(--warn,#ffc531)">⚠ Os pés e o corpo discordam neste arremesso: confira.</b>' : ''}${s.gm && g.src === 'plano' ? '<br><small>O app tinha medido ' + s.gm.dist.toFixed(1).replace('.', ',') + ' m.</small>' : ''}<br>Medido por: ${g.tp ? 'seu toque nos pés' : g.u ? 'você (corrigido à mão)' : SRC[g.src] || '—'}.<br><small>Um toque aproxima, o outro marca. Se você não aparece bem, use os botões de 0,2 s.</small>`;
   const bt = document.createElement('div'); bt.className = 'btns'; bt.innerHTML = '<button id="fvPrev" style="min-height:48px">◀ 0,2 s</button><button id="fvNext" style="min-height:48px">0,2 s ▶</button><button class="primary" id="fvOk" style="min-height:48px">Fechar</button>';
-  box.append(c, tx, bt); document.body.appendChild(box);
-  const step = async dt => { vid.currentTime = Math.max(0, vid.currentTime + dt); await new Promise(r => { const f = () => { vid.removeEventListener('seeked', f); r(); }; vid.addEventListener('seeked', f); setTimeout(r, 1200); }); x.drawImage(vid, 0, 0, W, H); dot(b.f, '#3f6', 'pés (esqueleto)'); if (s.foot && s.foot !== b.f) dot(s.foot, '#fc3', 'pés (contorno)'); dot(b.nz, '#39f', 'ombros'); };
+  const how = document.createElement('div'); how.style.cssText = 'color:#3f6;font-weight:700;font-size:16px;margin:0 0 8px;text-align:center'; how.textContent = 'Lugar errado? Toque nos seus pés na foto.';
+  box.append(how, c, tx, bt); document.body.appendChild(box);
+  /* toque 1 aproxima, toque 2 marca */
+  let Z = null; const paint = () => { x.clearRect(0, 0, W, H); if (Z) { const k = 3; x.drawImage(vid, Z.x * vid.videoWidth, Z.y * vid.videoHeight, vid.videoWidth / k, vid.videoHeight / k, 0, 0, W, H); } else { x.drawImage(vid, 0, 0, W, H); dot(b.f || s.foot, '#f54', 'o app achou'); if (s.tapF) dot(s.tapF, '#3f6', 'você'); } };
+  paint(); box._paint = () => { Z = null; paint(); };
+  c.onclick = e => { const r = c.getBoundingClientRect(), u = (e.clientX - r.left) / r.width, v = (e.clientY - r.top) / r.height;
+    if (!Z) { Z = { x: Math.min(2 / 3, Math.max(0, u - 1 / 6)), y: Math.min(2 / 3, Math.max(0, v - 1 / 6)) }; paint(); how.textContent = 'Agora toque exatamente nos pés.'; return; }
+    const ft = [Z.x + u / 3, Z.y + v / 3]; Z = null; const d = tapFeet(s, ft); paint(); how.textContent = d == null ? 'Não deu para medir nesse ponto (acima do chão ou longe demais). Toque de novo.' : `✓ ${d.toFixed(1).replace('.', ',')} m. Salvo. Se não for, toque de novo.`; };
+  const step = async dt => { vid.currentTime = Math.max(0, vid.currentTime + dt); await new Promise(r => { const f = () => { vid.removeEventListener('seeked', f); r(); }; vid.addEventListener('seeked', f); setTimeout(r, 1200); }); box._paint(); };
   box.querySelector('#fvPrev').onclick = () => step(-0.2); box.querySelector('#fvNext').onclick = () => step(0.2); box.querySelector('#fvOk').onclick = () => box.remove(); }
 function shotGeo(s) {
   const b = s.body || {}, fo = (b.f && b.f[1] < 0.995) ? b.f : (!b.f ? s.foot : null); // pé "fora da imagem" (perna cortada) não vale
@@ -4605,6 +4622,7 @@ function revDraw() {
   for (const [id, mk] of [['revAddC', true], ['revAddE', false]]) $(id).onclick = () => { const t = S.length ? S[S.length - 1].t + 1 : 1; A.addManual(mk, t); saveCur(); revDraw(); el.scrollTop = el.scrollHeight; msg('Incluído no fim da lista: marque a distância e o lado dele.'); };
   for (const box of el.querySelectorAll('[data-i]')) { const i = +box.dataset.i, s = S[i];
     box.querySelector('[data-a=m]').onclick = () => { A.review(i, !s.made); saveCur(); revDraw(); };
+    const tp = box.querySelector('[data-tap]'); if (tp) tp.onclick = () => footView(i).catch(e => console.error(e));
     for (const q of box.querySelectorAll('[data-q]')) q.onclick = () => { qkSet(s, q.dataset.q, q.dataset.v); saveCur(); revDraw(); };
     const im = box.querySelector('img[data-th]'); if (im) im.onclick = () => revClip(im, s);
     box.querySelector('[data-a=del]').onclick = () => { if (revDel !== i) { revDel = i; return revDraw(); } revDel = null; A.remove(i); saveCur(); revDraw(); };
@@ -4618,7 +4636,7 @@ function qkSide(s) { const g = s.geo; if (!g || g.dist == null) return 1; if (g.
 function qkDist(s) { const g = s.geo; if (!g || g.dist == null || !g.u) return null; if (g.ll || g.uk === 'll') return 'll'; if (g.dist < 0.9) return 'b'; return Math.round(g.dist); }
 function qkHtml(s) { const b = (q, v, on, t) => `<button data-q="${q}" data-v="${v}" style="min-height:40px;padding:0 10px;${on ? 'background:#f26b1d;color:#111;font-weight:700' : ''}">${t}</button>`, row = (t, h) => `<div style="display:flex;gap:5px;flex-wrap:wrap;align-items:center;margin-top:6px"><small style="width:52px;color:var(--mute)">${t}</small>${h}</div>`;
   const qd = qkDist(s), sd = qkSide(s), hd = s.body && s.body.hf ? s.body.h : null, ty = s.mv && s.mv.u ? s.mv.ty : null;
-  return row('Distância', QK_D.map(([v, t]) => b('d', v, String(qd) === String(v), t)).join('')) + row('Lado', [['0', 'Esquerda'], ['1', 'Frente'], ['2', 'Direita']].map(([v, t]) => b('s', v, s.geo && s.geo.u && qd !== 'll' && qd !== 'b' && String(sd) === v, t)).join(''))
+  return (live ? '' : '<button data-tap style="min-height:44px;width:100%;margin-top:6px;border-color:#3f6">👣 Tocar nos meus pés na foto</button>') + row('Distância', QK_D.map(([v, t]) => b('d', v, String(qd) === String(v), t)).join('')) + row('Lado', [['0', 'Esquerda'], ['1', 'Frente'], ['2', 'Direita']].map(([v, t]) => b('s', v, s.geo && s.geo.u && qd !== 'll' && qd !== 'b' && String(sd) === v, t)).join(''))
     + row('Mão', b('h', 'D', hd === 'D', 'Direita') + b('h', 'E', hd === 'E', 'Esquerda')) + row('Tipo', QK_T.map(([v, t]) => b('t', v, ty === v, t)).join('')); }
 function qkGeo(d, sd) { if (d === 'b') return { ...ugGeo('b'), uk: 'b' }; if (d === 'll') return { ...ugGeo('ll'), ll: 1 }; const a = [-45, 0, 45][sd] * Math.PI / 180, cx = +(d * Math.sin(a)).toFixed(2), cy = +(d * Math.cos(a)).toFixed(2); return { dist: d, cx, cy, dx: cx, dz: cy, u: 1, qk: 1 }; }
 function qkSet(s, q, v) {
